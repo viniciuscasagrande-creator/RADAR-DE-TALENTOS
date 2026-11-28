@@ -1,6 +1,10 @@
 'use strict';
-/* RADAR Home 3.0 — presentation-only progressive enhancement.
- * Reuses original nodes and IDs. No API writes, storage changes or fake metrics.
+/* RADAR Home 3.0 — Fluxo Unificado na Visão Geral (1 Única Tela Executiva):
+ * 1. Topo + KPIs Executivos + Categorias + Filtros por Faixa de Seguidores
+ * 2. Quadro Consolidado Multi-Mídia & Ranking
+ * 3. Ficha 360° Oficial do Artista Selecionado (4 Mídias + Curva de Evolução)
+ * 4. Talentos em Crescimento / Aceleração
+ * 5. Mapa de Audiência Geográfica do Artista (Estado -> Cidade -> Raio em km)
  */
 (() => {
   const ready = () => {
@@ -16,7 +20,6 @@
       return node;
     };
 
-    // Aplica o logo oficial em alta definição na barra lateral e no hero banner da Visão Geral
     const mark = document.querySelector('.sidebar .radar-mark');
     if (mark && !mark.querySelector('svg') && !mark.querySelector('img')) {
       mark.textContent = '';
@@ -33,11 +36,11 @@
     heroArt.src = '/radar-hero-banner.svg';
     heroArt.alt = 'Radar de Talentos — Inteligência de mercado';
     const heroText = el('div', 'home3-hero-text');
-    const eyebrow = el('div', 'home3-intro-eyebrow', 'INTELIGÊNCIA ARTÍSTICA · VISÃO GERAL EXECUTIVA');
+    const eyebrow = el('div', 'home3-intro-eyebrow', 'INTELIGÊNCIA ARTÍSTICA · VISÃO GERAL UNIFICADA');
     const copy = el(
       'p',
       'home3-intro-copy',
-      'Descubra, compare e analise talentos nas 4 mídias (Instagram, Spotify, YouTube e TikTok). Indicadores verificados com fonte, data e evidência.'
+      'Filtre por categoria e faixa de seguidores, compare as 4 mídias (Instagram, Spotify, YouTube e TikTok) com variação no período, consulte a Ficha 360°, descubra talentos em crescimento e analise o Mapa Geográfico por Estado, Cidade e Raio.'
     );
     heroText.append(eyebrow, copy);
     heroLeft.append(heroArt, heroText);
@@ -45,24 +48,16 @@
     const quick = el('nav', 'home3-quick');
     quick.setAttribute('aria-label', 'Atalhos do painel executivo');
     const links = [
-      ['★ Ficha 360° em Destaque', '#studio-ficha-360'],
-      ['▥ Ranking Multi-Mídia', '#studio-compare-content'],
-      ['⚡ Simular Show & Ingressos', '#simular-show'],
-      ['⌖ Audiência Geográfica', '/audience.html'],
-      ['↗ Oportunidade Comercial', '/commercial.html'],
-      ['✓ Prospecção Rápida', '/discovery.html']
+      ['🔍 Filtros & Porte', '#studio-filters-bar'],
+      ['▥ Quadro & Ranking', '#studio-compare-content'],
+      ['★ Ficha 360° do Artista', '#studio-ficha-360'],
+      ['📈 Talentos em Crescimento', '#studio-emerging-panel'],
+      ['⌖ Mapa Geográfico (UF · Cidade · Raio)', '#geography']
     ];
     links.forEach(([title, href]) => {
       const a = el('a', null, title);
       a.href = href;
-      if (href === '#simular-show') {
-        a.addEventListener('click', e => {
-          e.preventDefault();
-          if (typeof window.openRadarShowSimulator === 'function') {
-            window.openRadarShowSimulator(null, null, 100);
-          }
-        });
-      } else if (href.startsWith('#')) {
+      if (href.startsWith('#')) {
         a.addEventListener('click', e => {
           const target = document.querySelector(href);
           if (target) {
@@ -78,7 +73,7 @@
     if (headline) headline.after(heroBanner);
     else overview.prepend(heroBanner);
 
-    // Mantém os cards de Categorias Nacionais (#category-scope + #kpis) visíveis na Home principal logo abaixo dos 4 KPIs Executivos
+    // Mantém os cards das 8 Categorias Nacionais logo abaixo dos 4 KPIs Executivos
     const execKpis = document.getElementById('executive-kpis');
     const catScope = document.getElementById('category-scope');
     const catKpis = document.getElementById('kpis');
@@ -88,58 +83,41 @@
       execKpis.after(catWrap);
     }
 
-    // Mantém tanto a Ficha 360° quanto o Ranking e a Tabela Multi-Mídia visíveis simultaneamente na página inicial!
-    const comparePanel = studio.querySelector('.studio-content');
-    const artistPanel = studio.querySelector('.studio-ficha-360');
-    if (comparePanel) comparePanel.hidden = false;
-    if (artistPanel) artistPanel.hidden = false;
-
-    // Gaveta inferior para o mapa territorial completo e tabelas legadas (aberta por padrão para clique direto nos estados e municípios)
-    const advanced = el('details', 'home3-advanced');
-    advanced.id = 'home3-advanced';
-    advanced.open = true;
-    const summary = el('summary', 'home3-advanced-heading');
-    const sumTitle = el('strong', null, 'Mapa Territorial na Home, Evolução Histórica e Filtros Completos');
-    const sumInfo = el('span', null, 'Clique para expandir o mapa do Brasil, filtros por município/raio e tabela paginada');
-    summary.append(sumTitle, sumInfo);
-    advanced.append(summary);
-    const shell = el('div', 'home3-advanced-body');
-    advanced.append(shell);
-    main.append(advanced);
-
-    const selectors = [
+    // Oculta a 2ª Ficha 360° duplicada (#overview .overview-20-grid), tabela bruta auxiliar (#current-media) e blocos redundantes
+    for (const duplicateSel of [
       '#overview .overview-20-grid',
-      '#overview .filter-panel',
-      '#overview #message',
-      '#overview #audience-kpis',
+      '#overview .subbar',
       'main > #current-media',
-      'main > .geo-grid',
-      'main > .detail-grid',
-      'main > #coverage-panel'
-    ];
-    for (const sel of selectors) {
-      const node = document.querySelector(sel);
-      if (node) shell.append(node);
+      'main > #coverage-panel',
+      'main > .detail-grid'
+    ]) {
+      const dupNode = document.querySelector(duplicateSel);
+      if (dupNode) {
+        dupNode.hidden = true;
+        dupNode.style.display = 'none';
+      }
     }
-    const filters = advanced.querySelector('.filter-panel');
-    if (filters) filters.open = false;
-    const subbar = overview.querySelector('.subbar');
-    if (subbar) shell.prepend(subbar);
 
-    const advancedAnchor = document.querySelector('a[href="#geography"]');
-    advancedAnchor?.addEventListener('click', () => {
-      advanced.open = true;
-    });
-    for (const href of ['#ranking', '#coverage-panel']) {
-      document.querySelector(`.sidebar a[href="${href}"]`)?.addEventListener('click', () => {
-        advanced.open = true;
-      });
+    // Mantém os elementos de formulário legados (#filters, #message, #audience-kpis) sincronizados em background para o motor do mapa
+    const hiddenSyncHost = el('div');
+    hiddenSyncHost.id = 'home3-advanced';
+    hiddenSyncHost.hidden = true;
+    hiddenSyncHost.style.display = 'none';
+    for (const sel of ['#overview .filter-panel', '#overview #audience-kpis']) {
+      const node = document.querySelector(sel);
+      if (node) hiddenSyncHost.append(node);
     }
-    const onHash = () => {
-      if (['#geography', '#ranking', '#coverage-panel', '#growth-panel'].includes(location.hash)) advanced.open = true;
-    };
-    window.addEventListener('hashchange', onHash);
-    onHash();
+    main.append(hiddenSyncHost);
+
+    // Posiciona o Mapa de Audiência Geográfica no fechamento da Visão Geral (logo após o Painel Integrado)
+    const geoGrid = document.querySelector('main > .geo-grid');
+    const msgBanner = document.querySelector('#overview #message');
+    if (geoGrid) {
+      studio.after(geoGrid);
+      if (msgBanner) {
+        geoGrid.before(msgBanner);
+      }
+    }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
   else ready();

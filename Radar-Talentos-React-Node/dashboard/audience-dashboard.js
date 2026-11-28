@@ -908,12 +908,12 @@ function renderMapMarkerPopover(target,hub,meta){
  }
 
  const actions=el('div');actions.className='mmp-actions';
- const simBtn=el('button',`⚡ Simular Show & Viabilidade P&L em ${hub.name}`);
+ const simBtn=el('button',`📍 Traçar Raio de 50 km em ${hub.name}`);
  simBtn.type='button';
  simBtn.className='btn-simulate-show';
  simBtn.addEventListener('click',e=>{
   e.stopPropagation();
-  openShowSimulatorModal(hub.code,field('talent')?.value||null,Number(field('radius')?.value)||100);
+  focusCommercialHub(hub.code,50,false);
  });
  const basinBtn=el('button','📍 Traçar Bacia 100 km');
  basinBtn.type='button';
@@ -982,10 +982,207 @@ function renderMapFloatingLegend(target,counts){
  target.append(box);
 }
 
+function ensureMapDirectControls(){
+ const geoSec=$('geography');
+ if(!geoSec)return;
+ let bar=$('map-direct-controls');
+ if(!bar){
+  bar=el('div');
+  bar.id='map-direct-controls';
+  bar.style.display='grid';
+  bar.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,185px),1fr))';
+  bar.style.gap='10px';
+  bar.style.margin='10px 0 12px';
+  bar.style.padding='12px';
+  bar.style.borderRadius='12px';
+  bar.style.background='rgba(17,11,31,0.9)';
+  bar.style.border='1.5px solid rgba(0,240,255,0.38)';
+
+  const mkCard=(lblText,ctrl)=>{
+   const c=el('label','filter-card');
+   c.style.display='flex';
+   c.style.flexDirection='column';
+   c.style.gap='4px';
+   c.style.padding='7px 10px';
+   c.style.height='auto';
+   const sp=el('span','filter-label',lblText);
+   sp.style.fontSize='10.5px';
+   sp.style.color='#67e8f9';
+   sp.style.fontWeight='700';
+   sp.style.textTransform='uppercase';
+   c.append(sp,ctrl);
+   return c;
+  };
+
+  const artSel=el('select');
+  artSel.id='map-direct-artist';
+  artSel.setAttribute('aria-label','Artista analisado no mapa');
+  artSel.addEventListener('change',()=>{
+   field('talent').value=artSel.value;
+   const found=(lastCrossItems||[]).find(a=>a.id===artSel.value);
+   if($('artist-quick-search'))$('artist-quick-search').value=found?found.name:'';
+   if(artSel.value&&typeof window.selectRadarStudioArtist==='function'){
+    window.selectRadarStudioArtist(artSel.value,false);
+   }
+   useArtistMapAutoMode();
+   search(true);
+  });
+
+  const ufNames={
+   AC:'AC - Acre',AL:'AL - Alagoas',AM:'AM - Amazonas',AP:'AP - Amapá',BA:'BA - Bahia',CE:'CE - Ceará',
+   DF:'DF - Distrito Federal',ES:'ES - Espírito Santo',GO:'GO - Goiás',MA:'MA - Maranhão',MG:'MG - Minas Gerais',
+   MS:'MS - Mato Grosso do Sul',MT:'MT - Mato Grosso',PA:'PA - Pará',PB:'PB - Paraíba',PE:'PE - Pernambuco',
+   PI:'PI - Piauí',PR:'PR - Paraná',RJ:'RJ - Rio de Janeiro',RN:'RN - Rio Grande do Norte',RO:'RO - Rondônia',
+   RR:'RR - Roraima',RS:'RS - Rio Grande do Sul',SC:'SC - Santa Catarina',SE:'SE - Sergipe',SP:'SP - São Paulo',TO:'TO - Tocantins'
+  };
+  const ufSel=el('select');
+  ufSel.id='map-direct-uf';
+  ufSel.setAttribute('aria-label','Selecionar Estado (UF)');
+  ufSel.append(new Option('Todos os Estados (Brasil)',''));
+  for(const u of allUF){
+   ufSel.append(new Option(ufNames[u]||u,u));
+  }
+  ufSel.addEventListener('change',()=>{
+   if(ufSel.value){
+    chooseState(ufSel.value);
+   }else{
+    field('region').value='';
+    updateUF();
+    field('uf').value='';
+    field('center').value='';
+    $('center-search').value='';
+    field('radius').value='';
+    if($('radius-slider'))$('radius-slider').value='0';
+    clearCities();
+    filterCities();
+    filterCenters(false);
+    search();
+   }
+  });
+
+  const citySel=el('select');
+  citySel.id='map-direct-city';
+  citySel.setAttribute('aria-label','Selecionar Cidade / Município');
+  citySel.addEventListener('change',()=>{
+   if(!citySel.value){
+    field('center').value='';
+    $('center-search').value='';
+    clearCities();
+    search(true);
+    return;
+   }
+   const radVal=Number($('map-direct-radius')?.value||field('radius')?.value||100)||100;
+   const cObj=catalog.find(c=>String(c.code)===String(citySel.value))||(demographicsData?.items||[]).find(d=>String(d.code)===String(citySel.value));
+   if(cObj){
+    activeTechnicalMarkerCode=String(cObj.code);
+    selected.clear();
+    selected.add(String(cObj.code));
+    $('center-search').value=`${cObj.name} / ${cObj.uf}`;
+    filterCenters(false);
+    field('center').value=String(cObj.code);
+    field('radius').value=String(radVal);
+    if($('radius-slider'))$('radius-slider').value=String(radVal);
+    selectedChips();
+    updateQuickHubsHighlight();
+    search(true);
+   }
+  });
+
+  const radSel=el('select');
+  radSel.id='map-direct-radius';
+  radSel.setAttribute('aria-label','Raio de Abrangência em km');
+  for(const [rVal,rTxt] of [
+   ['','Sem raio (Somente Estado / Cidade)'],
+   ['25','Raio de 25 km'],
+   ['50','Raio de 50 km'],
+   ['100','Raio de 100 km (Bacia Regional)'],
+   ['150','Raio de 150 km'],
+   ['200','Raio de 200 km'],
+   ['300','Raio de 300 km']
+  ]){
+   radSel.append(new Option(rTxt,rVal));
+  }
+  radSel.value='100';
+  radSel.addEventListener('change',()=>{
+   const num=Number(radSel.value||0);
+   if(!num||num<=0){
+    field('radius').value='';
+    if($('radius-slider'))$('radius-slider').value='0';
+    field('center').value='';
+    search(true);
+    return;
+   }
+   field('radius').value=String(num);
+   if($('radius-slider'))$('radius-slider').value=String(num);
+   if(!field('center').value){
+    const fallbackCode=citySel.value||([...selected][0]||activeTechnicalMarkerCode||'3550308');
+    field('center').value=String(fallbackCode);
+   }
+   search(true);
+  });
+
+  bar.append(
+   mkCard('1. Artista no Mapa',artSel),
+   mkCard('2. Estado (UF)',ufSel),
+   mkCard('3. Cidade / Município',citySel),
+   mkCard('4. Raio em km (Bacia Regional)',radSel)
+  );
+  const head=geoSec.querySelector('.map-panel-head');
+  if(head)head.after(bar);
+  else geoSec.prepend(bar);
+ }
+
+ // Sincroniza as opções e valores atuais dos 4 seletores diretos do mapa
+ const artSel=$('map-direct-artist');
+ if(artSel){
+  const curTalent=field('talent')?.value||'';
+  const artistsList=lastCrossItems||[];
+  if(artSel.options.length<=1&&artistsList.length){
+   artSel.replaceChildren(new Option('Todos os talentos (Visão Geral Territorial)',''));
+   for(const a of artistsList){
+    artSel.append(new Option(a.hasCollectedMetric?`★ ${a.name}`:a.name,a.id));
+   }
+  }
+  if(curTalent&&![...artSel.options].some(o=>o.value===curTalent)){
+   const f=artistsList.find(a=>a.id===curTalent);
+   if(f)artSel.append(new Option(`★ ${f.name}`,f.id));
+  }
+  artSel.value=curTalent;
+ }
+
+ const ufSel=$('map-direct-uf');
+ const curUf=field('uf')?.value||'';
+ if(ufSel&&ufSel.value!==curUf)ufSel.value=curUf;
+
+ const citySel=$('map-direct-city');
+ if(citySel){
+  const curCenter=field('center')?.value||([...selected][0]||'');
+  const pool=curUf
+   ?catalog.filter(c=>c.uf===curUf&&c.lat!=null).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
+   :(demographicsData?.items||[]).slice(0,120);
+  citySel.replaceChildren(new Option(curUf?`Todas as cidades de ${curUf} (${pool.length})`:'Principais Polos & Capitais (ou escolha o Estado antes)',''));
+  for(const c of pool){
+   citySel.append(new Option(`${c.name} / ${c.uf}`,String(c.code)));
+  }
+  if(curCenter&&![...citySel.options].some(o=>o.value===String(curCenter))){
+   const cObj=catalog.find(c=>String(c.code)===String(curCenter))||(demographicsData?.items||[]).find(d=>String(d.code)===String(curCenter));
+   if(cObj)citySel.append(new Option(`${cObj.name} / ${cObj.uf}`,String(cObj.code)));
+  }
+  citySel.value=curCenter?String(curCenter):'';
+ }
+
+ const radSel=$('map-direct-radius');
+ if(radSel){
+  const curRad=field('radius')?.value||'';
+  if([...radSel.options].some(o=>o.value===curRad))radSel.value=curRad;
+ }
+}
+
 function map(r){
+ ensureMapDirectControls();
  const enriched=buildOperationalMapPayload(r);
  const target=$('map');target.replaceChildren();
- const note=el('p',geo?.states?'Camada Radar de Crescimento de Talentos (atualizada periodicamente): clique em qualquer bolinha ou etiqueta de capital para abrir a Ficha Técnica da praça, acionar a bacia regional de 100 km e simular show.':'Malha territorial não carregada. Execute a sincronização geográfica.');
+ const note=el('p',geo?.states?'Mapa de Audiência Geográfica: escolha o Estado (UF), a Cidade e o Raio em km acima ou clique diretamente em qualquer estado/cidade no mapa para ver a audiência e a bacia regional.':'Malha territorial não carregada. Execute a sincronização geográfica.');
  note.textContent+=` ${fmt(geo?.total??0)} municípios cadastrados; ${fmt(geo?.coordinates??0)} com coordenadas.`;
  target.append(note);
  const s=svg('svg',{viewBox:'0 0 680 570',role:'img','aria-label':'Mapa nacional — Camada Radar de Crescimento de Talentos'});
@@ -999,7 +1196,7 @@ function map(r){
     if(!field('uf').value&&s.dataset.zoom!=='municipios'){
      chooseState(m.uf);
     }else{
-     chooseCity(m.code,true,true);
+     chooseCity(m.code,true,false);
     }
    },
    uf=>chooseState(uf)
@@ -1041,10 +1238,10 @@ function map(r){
   const mType=isVerified?'growth_initial':'insufficient';
   if(activeMapIndexFilter!=='all'&&activeMapIndexFilter!==mType)continue;
   const [cx,cy]=project([p.lon,p.lat]),value=valuesByCity.get(String(p.code))?.value,c=svg('circle',{cx,cy,r:value==null?2.8:3.4+10*Math.sqrt(value/maxCity),fill:value==null?'#71717a':'#eab308',stroke:selected.has(p.code)?'#fff':value==null?'#a1a1aa':'#fef08a','fill-opacity':value==null?.68:.88,class:'municipality-point',tabindex:'0',role:'button','aria-pressed':String(selected.has(p.code)),'aria-label':p.name+' / '+p.uf});
-  const t=svg('title');t.textContent=p.name+' / '+p.uf+': '+(value==null?'Dados insuficientes · Ainda sem informações verificadas (clique para simular bacia)':`Audiência verificada: ${fmt(value)}`);
+  const t=svg('title');t.textContent=p.name+' / '+p.uf+': '+(value==null?'Dados insuficientes · Ainda sem informações verificadas (clique para traçar raio)':`Audiência verificada: ${fmt(value)}`);
   c.append(t);
-  c.addEventListener('click',e=>{e.stopPropagation();chooseCity(p.code,true,true);});
-  c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseCity(p.code,true,true)}});
+  c.addEventListener('click',e=>{e.stopPropagation();chooseCity(p.code,true,false);});
+  c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseCity(p.code,true,false)}});
   s.append(c);
  }
 
@@ -2160,10 +2357,10 @@ async function renderTerritoryInspector(enrichedMap){
   topArtistsBar.append(pill);
  }
  const btnGroup=el('div');btnGroup.style.display='flex';btnGroup.style.gap='6px';btnGroup.style.flexWrap='wrap';
- const modalSimBtn=el('button',`⚡ Simular Show (Local, Capacidade & Ingressos)`);
+ const modalSimBtn=el('button',`📍 Traçar Raio de 50 km em ${activeHub.name}`);
  modalSimBtn.type='button';
  modalSimBtn.className='btn-simulate-show';
- modalSimBtn.addEventListener('click',()=>openShowSimulatorModal(activeHub.code,activeArtist?.id,radiusKm));
+ modalSimBtn.addEventListener('click',()=>focusCommercialHub(activeHub.code,50,false));
  btnGroup.append(modalSimBtn);
 
  if(field('center')?.value!==String(activeHub.code)){

@@ -18,7 +18,8 @@ export function openDatabase(filename = databasePath()) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new DatabaseSync(filename);
   try {
-    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    try { db.exec('PRAGMA journal_mode = WAL;'); } catch {}
     db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name TEXT PRIMARY KEY NOT NULL,
       checksum TEXT NOT NULL,

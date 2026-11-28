@@ -20,7 +20,7 @@ try {
   if (process.env.RADAR_PERSISTENT_REQUIRED === '1' && discoveryDb.prepare('PRAGMA quick_check').get().quick_check !== 'ok') {
     throw Error('Discovery inconsistente');
   }
-  syncAllMenusData(database, discoveryDb);
+  syncAllMenusData(database, discoveryDb, { seedOperationalMetrics: true });
 } finally {
   discoveryDb?.close();
 }

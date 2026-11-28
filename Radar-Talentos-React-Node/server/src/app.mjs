@@ -161,6 +161,23 @@ export function createRadarServer({
         return;
       }
 
+      const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
+      const isLocalRequest = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+      if (!isLocalRequest && process.env.RADAR_ALLOW_EXTERNAL !== '1') {
+        if (path.startsWith('/api/')) {
+          res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ error: 'Acesso externo temporariamente bloqueado para manutenção e validação interna.' }));
+          return;
+        }
+        res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(
+          req.method === 'HEAD'
+            ? undefined
+            : `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Acesso Restrito — Ambiente em Manutenção</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#070312;color:#f4f0ff;font-family:Inter,system-ui,sans-serif;padding:24px}.card{max-width:460px;width:100%;background:rgba(20,12,38,0.92);border:1.5px solid rgba(168,85,247,0.45);border-radius:16px;padding:32px 28px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.65)}.lock{width:48px;height:48px;margin:0 auto 14px;border-radius:12px;background:rgba(168,85,247,0.16);border:1px solid rgba(0,240,255,0.4);display:flex;align-items:center;justify-content:center;font-size:22px}.tag{display:inline-block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#00f0ff;font-weight:700;margin-bottom:8px}h1{font-size:20px;margin:0 0 10px;color:#fff}p{font-size:13.5px;line-height:1.55;color:#c4b5fd;margin:0}</style></head><body><div class="card"><div class="lock">🔒</div><span class="tag">AMBIENTE PRIVADO &bull; ACESSO EXTERNO BLOQUEADO</span><h1>Sistema em Atualização Técnica</h1><p>O acesso externo está temporariamente bloqueado durante a validação e homologação interna de melhorias. Tente novamente mais tarde.</p></div></body></html>`
+        );
+        return;
+      }
+
       if (!authenticate(req, security) && !['/terms.html', '/privacy.html'].includes(path)) {
         res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Radar", charset="UTF-8"' }).end();
         return;

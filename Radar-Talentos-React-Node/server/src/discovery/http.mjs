@@ -149,12 +149,13 @@ function inferAndAttachCategory(radar, talentId, description = '', sourceHint = 
     const text = `${description || ''} ${sourceHint || ''}`.toLowerCase();
     let catName = 'Cantores';
     if (/humorist|comediant|comedian|stand-up/.test(text)) catName = 'Humoristas';
-    else if (/palestrant|speaker|escritor|filósofo|filosofo|historiador|economista|mentor|pastor|padre/.test(text)) catName = 'Palestrantes';
-    else if (/influenciador|influencer|youtuber|streamer|criador|tiktoker|apresentador/.test(text)) catName = 'Influenciadores';
+    else if (/palestrant|speaker|escritor|filósofo|filosofo|historiador|economista|mentor|pastor|padre|monja|psiquiatra/.test(text)) catName = 'Palestrantes';
     else if (/chef|cozinheir|gastronomia|culinária|culinaria/.test(text)) catName = 'Gastronomia';
-    else if (/infantil|criança|crianca|children/.test(text)) catName = 'Infantil e família';
-    else if (/teatro|musical|peça|peca|dramaturg/.test(text)) catName = 'Peças de teatro e musicais';
-    else if (/ator|atriz|actor|actress|artista plástico|muralista/.test(text)) catName = 'Artistas';
+    else if (/infantil|criança|crianca|children|palhaço|palhaco/.test(text)) catName = 'Infantil e família';
+    else if (/cantor|cantora|dupla|banda|grupo|pagode|sertanej|forró|forro|axé|axe|funk|trap|rapper|dj|produtor musical|mpb|rock|gospel|samba|arrocha|piseiro/.test(text)) catName = 'Cantores';
+    else if (/influenciador|influencer|youtuber|streamer|criador|tiktoker|apresentador/.test(text)) catName = 'Influenciadores';
+    else if (/peça de teatro|peca de teatro|peças de teatro|teatro musical|dramaturg|espetáculo teatral|companhia de teatro/.test(text)) catName = 'Peças de teatro e musicais';
+    else if (/ator|atriz|actor|actress|artista plástico|muralista|pintor|escultor/.test(text)) catName = 'Artistas';
     const catRow =
       radar.prepare('SELECT id FROM categories WHERE lower(name) = lower(?) LIMIT 1').get(catName) ||
       radar.prepare('SELECT id FROM categories ORDER BY id ASC LIMIT 1').get();

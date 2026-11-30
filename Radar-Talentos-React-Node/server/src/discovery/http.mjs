@@ -993,11 +993,11 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
 }
 
 /**
- * Matriz de Validação Individual por Plataforma (YouTube, Spotify, Instagram, TikTok):
+ * Matriz de Validação Individual por Plataforma (YouTube, Spotify, Deezer, Instagram, TikTok):
  * Somente perfis com confirmed=true alimentam rankings e indicadores comerciais.
  */
 export function buildPlatformValidationMatrix(db, candidate) {
-  const networks = ['YouTube', 'Spotify', 'Instagram', 'TikTok'];
+  const networks = ['YouTube', 'Spotify', 'Deezer', 'Instagram', 'TikTok'];
   const profiles = candidate?.profiles || [];
   return networks.map(network => {
     const p = profiles.find(x => x.network === network) || null;
@@ -1130,6 +1130,8 @@ export async function confirmSinglePlatformAndReprocess(db, radar, { id, profile
     confirmOpenProfile(db, id, { profileId: p.id, evidence: indepEv, attested: true });
     if (p.network === 'Spotify' && radar && c.radar_id) {
       await autoCollectSpotifyForCandidate(radar, c.radar_id, [p], indepEv, fetcher);
+    } else if (['Deezer', 'Instagram', 'TikTok'].includes(p.network) && radar && c.radar_id) {
+      await autoCollectPublicWebMetricsForCandidate(db, radar, id, c.radar_id, indepEv, reviewer, fetcher).catch(() => {});
     }
   }
 
@@ -1287,6 +1289,9 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
   const ytBatch = await collectYoutube(db, { force: Boolean(force), fetcher }).catch(() => ({ collected: 0 }));
   let ytExtra = 0;
   let spExtra = 0;
+  let dzExtra = 0;
+  let igExtra = 0;
+  let ttExtra = 0;
   let pendingApproved = 0;
   let newlyFedTalents = 0;
   let intradayRefreshed = 0;
@@ -1317,11 +1322,14 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
       pendingApproved++;
       ytExtra += ap.youtubeCollected || 0;
       spExtra += ap.spotifyCollected || 0;
+      dzExtra += ap.deezerCollected || 0;
+      igExtra += ap.instagramCollected || 0;
+      ttExtra += ap.tiktokCollected || 0;
       if (!refreshedNames.includes(ap.name)) refreshedNames.push(ap.name);
     } catch {}
   }
 
-  // Etapa 2: Prospecção automática dos talentos do catálogo sem métrica verificada
+  // Etapa 2: Prospecção automática nas APIs externas dos talentos do catálogo sem métrica nas 5 mídias
   const catFilter = typeof category === 'string' ? category.trim() : '';
   const candidatesToEnrich = radar
     .prepare(
@@ -1335,16 +1343,19 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
            WHERE tc.talent_id = t.id AND lower(c.name) = lower(?)
          ))
          AND (
-           NOT EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.value IS NOT NULL)
+           ? = 1
+           OR NOT EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.value IS NOT NULL)
            OR NOT EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.network = 'Spotify' AND mc.value IS NOT NULL)
+           OR NOT EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.network = 'Deezer' AND mc.value IS NOT NULL)
            OR NOT EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.network = 'YouTube' AND mc.value >= 1000)
          )
        ORDER BY
          CASE WHEN EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.value IS NOT NULL) THEN 1 ELSE 0 END ASC,
+         CASE WHEN EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.network = 'Deezer' AND mc.value IS NOT NULL) THEN 1 ELSE 0 END ASC,
          t.name ASC
        LIMIT ?`
     )
-    .all(talentFilter, talentFilter, catFilter, catFilter, Math.max(1, Number(limit) || 6));
+    .all(talentFilter, talentFilter, catFilter, catFilter, force ? 1 : 0, Math.max(1, Number(limit) || 6));
 
   for (const tal of candidatesToEnrich) {
     try {
@@ -1354,10 +1365,10 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
         (gSearch?.external || []).find(e => e?.profiles?.length > 0 && e.name?.toLowerCase().includes(tal.name.toLowerCase().split(' ')[0])) ||
         null;
       const extraProfiles = [];
-      if (process.env.YOUTUBE_API_KEY) {
-        let ytChans = Array.isArray(gSearch?.youtubeChannels) && gSearch.youtubeChannels.length
-          ? gSearch.youtubeChannels
-          : await searchYoutube(tal.name, { fetcher }).catch(() => []);
+      if (Array.isArray(gSearch?.youtubeChannels) && gSearch.youtubeChannels[0]?.url) {
+        extraProfiles.push({ network: 'YouTube', url: gSearch.youtubeChannels[0].url });
+      } else if (process.env.YOUTUBE_API_KEY) {
+        let ytChans = await searchYoutube(tal.name, { fetcher }).catch(() => []);
         if (!ytChans?.length) {
           try {
             const ytHtml = await fetcher(
@@ -1377,45 +1388,54 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
           extraProfiles.push({ network: 'YouTube', url: ytChans[0].url });
         }
       }
+      if (Array.isArray(gSearch?.deezerArtists) && gSearch.deezerArtists[0]?.url) {
+        extraProfiles.push({ network: 'Deezer', url: gSearch.deezerArtists[0].url });
+      }
+      if (Array.isArray(gSearch?.crossValidation?.profiles)) {
+        for (const cp of gSearch.crossValidation.profiles) {
+          if (cp?.network && cp?.url && !extraProfiles.some(ep => ep.network === cp.network)) {
+            extraProfiles.push({ network: cp.network, url: cp.url });
+          }
+        }
+      }
       const spComm = radar.prepare("SELECT url FROM commercial_accounts WHERE talent_id = ? AND network = 'Spotify' LIMIT 1").get(tal.id);
-      if (spComm?.url && /^https:\/\/open\.spotify\.com\/artist\/[A-Za-z0-9]{22}$/.test(spComm.url)) {
+      if (spComm?.url && /^https:\/\/open\.spotify\.com\/artist\/[A-Za-z0-9]{22}$/.test(spComm.url) && !extraProfiles.some(ep => ep.network === 'Spotify')) {
         extraProfiles.push({ network: 'Spotify', url: spComm.url });
       }
-      if (ext?.external_id) {
-        const ap = await approveAndSendToRadar(
-          db,
-          radar,
-          {
-            source: ext.source || 'wikidata',
-            external_id: ext.external_id,
-            radarId: tal.id,
-            evidence: extraProfiles[0]?.url || ext.evidence_url || null,
-            extraProfiles
-          },
-          { reviewer: 'auto-engine', fetcher }
-        );
-        ytExtra += ap.youtubeCollected || 0;
-        spExtra += ap.spotifyCollected || 0;
-        if ((ap.youtubeCollected || 0) + (ap.spotifyCollected || 0) > 0 && !refreshedNames.includes(tal.name)) {
-          refreshedNames.push(tal.name);
-        }
-      } else if (extraProfiles.length) {
-        const ap = await approveAndSendToRadar(
-          db,
-          radar,
-          {
-            name: tal.name,
-            radarId: tal.id,
-            evidence: extraProfiles[0].url,
-            extraProfiles
-          },
-          { reviewer: 'auto-engine', fetcher }
-        );
-        ytExtra += ap.youtubeCollected || 0;
-        spExtra += ap.spotifyCollected || 0;
-        if ((ap.youtubeCollected || 0) + (ap.spotifyCollected || 0) > 0 && !refreshedNames.includes(tal.name)) {
-          refreshedNames.push(tal.name);
-        }
+      const ap = await approveAndSendToRadar(
+        db,
+        radar,
+        ext?.external_id
+          ? {
+              source: ext.source || 'wikidata',
+              external_id: ext.external_id,
+              radarId: tal.id,
+              evidence: extraProfiles[0]?.url || ext.evidence_url || null,
+              extraProfiles
+            }
+          : {
+              name: tal.name,
+              radarId: tal.id,
+              evidence:
+                extraProfiles[0]?.url ||
+                `https://www.wikidata.org/wiki/Special:Search?search=${encodeURIComponent(tal.name)}`,
+              extraProfiles
+            },
+        { reviewer: 'auto-engine', fetcher }
+      );
+      ytExtra += ap.youtubeCollected || 0;
+      spExtra += ap.spotifyCollected || 0;
+      dzExtra += ap.deezerCollected || 0;
+      igExtra += ap.instagramCollected || 0;
+      ttExtra += ap.tiktokCollected || 0;
+      const totalCollectedForTal =
+        (ap.youtubeCollected || 0) +
+        (ap.spotifyCollected || 0) +
+        (ap.deezerCollected || 0) +
+        (ap.instagramCollected || 0) +
+        (ap.tiktokCollected || 0);
+      if (totalCollectedForTal > 0 && !refreshedNames.includes(tal.name)) {
+        refreshedNames.push(tal.name);
       }
     } catch {}
   }
@@ -1446,6 +1466,9 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
         } else if (process.env.YOUTUBE_API_KEY) {
           const ytChans = await searchYoutube(newItem.name, { fetcher }).catch(() => []);
           if (ytChans?.[0]?.url) extraProfiles.push({ network: 'YouTube', url: ytChans[0].url });
+        }
+        if (Array.isArray(gSearch?.deezerArtists) && gSearch.deezerArtists[0]?.url) {
+          extraProfiles.push({ network: 'Deezer', url: gSearch.deezerArtists[0].url });
         }
         if (Array.isArray(gSearch?.crossValidation?.profiles)) {
           for (const cp of gSearch.crossValidation.profiles) {
@@ -1478,13 +1501,16 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
           existingNames.add(newItem.name.toLowerCase().trim());
           ytExtra += ap.youtubeCollected || 0;
           spExtra += ap.spotifyCollected || 0;
+          dzExtra += ap.deezerCollected || 0;
+          igExtra += ap.instagramCollected || 0;
+          ttExtra += ap.tiktokCollected || 0;
           if (!refreshedNames.includes(ap.name)) refreshedNames.push(ap.name);
         }
       } catch {}
     }
   }
 
-  // Etapa 4: Atualização intradiária contínua (múltiplas vezes ao dia para talentos cuja última coleta tem mais de 2 horas)
+  // Etapa 4: Atualização intradiária contínua nas 5 APIs (YouTube, Spotify, Deezer, Instagram, TikTok)
   if (!talentFilter) {
     const twoHoursAgoIso = new Date(Date.now() - 2 * 3600000).toISOString();
     const staleTalents = radar
@@ -1507,6 +1533,19 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
         if (candRow?.id) {
           const ytR = await collectYoutube(db, { candidateId: candRow.id, force: true, fetcher }).catch(() => ({ collected: 0 }));
           ytExtra += ytR.collected || 0;
+          const pubStats = await autoCollectPublicWebMetricsForCandidate(
+            db,
+            radar,
+            candRow.id,
+            st.id,
+            `https://www.wikidata.org/wiki/Special:Search?search=${encodeURIComponent(st.name)}`,
+            'auto-engine',
+            fetcher
+          ).catch(() => ({}));
+          ytExtra += pubStats.youtubeWebCollected || 0;
+          dzExtra += pubStats.deezerCollected || 0;
+          igExtra += pubStats.instagramCollected || 0;
+          ttExtra += pubStats.tiktokCollected || 0;
         }
         const spComm = radar.prepare("SELECT url, identity_source FROM commercial_accounts WHERE talent_id = ? AND network = 'Spotify' LIMIT 1").get(st.id);
         if (spComm?.url) {
@@ -1529,6 +1568,23 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
   const totalTalents = radar.prepare('SELECT count(*) n FROM talents WHERE blocked = 0').get().n;
   const totalWithMetrics = radar.prepare('SELECT count(DISTINCT talent_id) n FROM metric_current WHERE value IS NOT NULL').get().n;
   const totalMetrics = radar.prepare('SELECT count(*) n FROM metric_current WHERE value IS NOT NULL').get().n;
+  const totalCollectedNow = (ytBatch.collected || 0) + ytExtra + spExtra + dzExtra + igExtra + ttExtra;
+
+  try {
+    const nowIso = new Date().toISOString();
+    const jobId = 'motor-5-apis-sync';
+    db.prepare(
+      "INSERT INTO collection_jobs(id,source_id,query,status,created_at,updated_at) VALUES(?,'wikidata-cc0','5-apis-cycle','completed',?,?) ON CONFLICT(id) DO UPDATE SET status='completed',updated_at=excluded.updated_at"
+    ).run(jobId, nowIso, nowIso);
+    db.prepare('INSERT INTO collection_logs(id,job_id,at,status,count,message) VALUES(?,?,?,?,?,?)').run(
+      hash(`${jobId}:${nowIso}:${Math.random()}`),
+      jobId,
+      nowIso,
+      'succeeded',
+      totalCollectedNow || dist.distributed || 0,
+      `Motor de Dados (5 APIs): YT=${(ytBatch.collected || 0) + ytExtra} · SP=${spExtra} · DZ=${dzExtra} · IG=${igExtra} · TT=${ttExtra} · Distribuídos=${dist.distributed}`
+    );
+  } catch {}
 
   return {
     ok: true,
@@ -1538,9 +1594,12 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
     pendingApproved,
     newlyFedTalents,
     intradayRefreshed,
-    collected: (ytBatch.collected || 0) + ytExtra + spExtra,
+    collected: totalCollectedNow,
     youtubeCollected: (ytBatch.collected || 0) + ytExtra,
     spotifyCollected: spExtra,
+    deezerCollected: dzExtra,
+    instagramCollected: igExtra,
+    tiktokCollected: ttExtra,
     distributed: dist.distributed,
     refreshedNames,
     totalTalents,

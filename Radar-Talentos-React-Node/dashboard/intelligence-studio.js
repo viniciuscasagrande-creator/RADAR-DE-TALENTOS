@@ -2507,12 +2507,53 @@
     loadFicha360();
   });
 
+  async function triggerDataEngineExternalFetch({ query = '', talentId = '' } = {}) {
+    try {
+      if (query && query.trim().length >= 2) {
+        status.textContent = `⚙ Motor de Dados consultando APIs externas (YouTube, Spotify, Deezer, Instagram, TikTok) para "${query.trim()}"...`;
+        const res = await fetch('/api/discovery/global-search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Radar-Action': 'discovery' },
+          body: JSON.stringify({ query: query.trim(), includeMusicBrainzLive: false, autoApprove: true })
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.autoPublished?.radarId) {
+            selectedFilterArtistId = data.autoPublished.radarId;
+            activeFichaTalentId = data.autoPublished.radarId;
+          }
+          return true;
+        }
+      } else {
+        status.textContent = '⚙ Motor de Dados sincronizando indicadores nas APIs externas (YouTube, Spotify, Deezer, Instagram, TikTok)...';
+        await fetch('/api/discovery/auto-pipeline', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Radar-Action': 'discovery' },
+          body: JSON.stringify({
+            limit: talentId ? 1 : 4,
+            talentId: talentId || '',
+            category: activeCategoryName || '',
+            force: true
+          })
+        });
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
   comparePicker.addEventListener('change', () => {
     updateMoreFiltersSummary();
     loadFicha360();
   });
   clearFiltersBtn.addEventListener('click', resetAllStudioFilters);
   refresh.addEventListener('click', async () => {
+    refresh.disabled = true;
+    refresh.textContent = '⚙ Coletando APIs...';
+    await triggerDataEngineExternalFetch({
+      query: !selectedFilterArtistId && activeSearchQuery ? activeSearchQuery : '',
+      talentId: selectedFilterArtistId || ''
+    });
     await load(false);
     refresh.textContent = 'Atualizado ✓';
     setTimeout(() => {
@@ -2520,13 +2561,25 @@
     }, 1200);
   });
 
-  window.addEventListener('radar:quick-artist-search', ev => {
+  window.addEventListener('radar:quick-artist-search', async ev => {
     activeSearchQuery = ev?.detail?.query?.trim() || '';
     selectedFilterArtistId = ev?.detail?.talentId || '';
     if (!activeSearchQuery && !selectedFilterArtistId) {
       artistPicker.value = '';
+      await load(false);
+      return;
     }
-    load(false);
+    await load(false);
+    const matchesNow = getFilteredAndSortedArtists();
+    const firstMatch = matchesNow[0]?.artist;
+    const missingAnyApi =
+      !firstMatch ||
+      !firstMatch.media?.Deezer?.value ||
+      !firstMatch.media?.YouTube?.value;
+    if (activeSearchQuery.length >= 2 && (!matchesNow.length || missingAnyApi)) {
+      const pulled = await triggerDataEngineExternalFetch({ query: activeSearchQuery });
+      if (pulled) await load(false);
+    }
   });
 
   const handleQuickSearchInput = () => {

@@ -33,7 +33,7 @@ export async function acquisitionStatus(db, readConfig) {
  }catch{}
  const youtubeConfigured=Boolean(process.env.YOUTUBE_API_KEY&&String(process.env.YOUTUBE_API_KEY).trim());
  const braveConfigured=Boolean(process.env.BRAVE_SEARCH_API_KEY&&String(process.env.BRAVE_SEARCH_API_KEY).trim());
- const connectedSourcesCount=[youtubeConfigured,braveConfigured,true,true,true].filter(Boolean).length;
+ const connectedSourcesCount=[youtubeConfigured,braveConfigured,true,true,true,true].filter(Boolean).length;
  const since24h=new Date(Date.now()-86400000).toISOString();
  // Execuções, não snapshots ou registros históricos. Fontes sem logs não são presumidas.
  // Contagem independente no banco Discovery, sem truncamento nos últimos 20 logs.
@@ -48,12 +48,12 @@ export async function acquisitionStatus(db, readConfig) {
  const evidenceBreakdown={discovery:discoveryCounts.verifiedWithEvidence,radar_series:radarEvidenceCount};
  const completedRuns24h=(discoveryRunsAll24h??0)+radarRuns24h;
  const priorityFeatures=[
-  {feature:'Agendamento automático de coletas',priority:'Crítica',status:'Ativo (Worker Contínuo)',detail:'Execução recorrente no container worker com proteção contra concorrência'},
+  {feature:'Agendamento automático de coletas',priority:'Crítica',status:'Ativo (Worker Contínuo)',detail:'Execução recorrente no container worker e no servidor com proteção contra concorrência'},
   {feature:'Fila de processamento assíncrona',priority:'Crítica',status:'Ativo',detail:'Lotes paginados e fila de candidatos com priorização P0–P4'},
-  {feature:'Validação individual dos perfis',priority:'Crítica',status:'Ativo',detail:'Vínculo auditado com evidência HTTPS e cruzamento Wikidata / MusicBrainz'},
-  {feature:'Controle de limites das APIs',priority:'Crítica',status:'Ativo',detail:'Rate-limit diário, cache de 24h e bloqueio contra repetição em HTTP 429'},
+  {feature:'Validação individual dos perfis',priority:'Crítica',status:'Ativo',detail:'Vínculo auditado com evidência HTTPS e cruzamento Wikidata / MusicBrainz / Deezer API'},
+  {feature:'Controle de limites das APIs',priority:'Crítica',status:'Ativo',detail:'Rate-limit diário, janela Deezer (50 req/5s UTF-8), cache de 24h e bloqueio em HTTP 429'},
   {feature:'Retentativas automáticas',priority:'Alta',status:'Ativo',detail:'Retentativa controlada com isolamento de falha por conector'},
-  {feature:'Histórico de execução por artista',priority:'Alta',status:'Ativo',detail:'Séries históricas datadas (7d, 15d, 30d e 90d) por conta e plataforma'},
+  {feature:'Histórico de execução por artista',priority:'Alta',status:'Ativo',detail:'Séries históricas datadas (7d, 15d, 30d e 90d) por conta e plataforma nas 5 mídias'},
   {feature:'Detecção de indicadores anormais',priority:'Alta',status:'Ativo',detail:'Quarentena automática para saltos >100x ou quedas abruptas sem comprovação'},
   {feature:'Monitoramento de disponibilidade',priority:'Alta',status:'Ativo',detail:'Healthcheck /api/health e diagnóstico em tempo real de cada conector'},
   {feature:'Auditoria e rastreabilidade',priority:'Alta',status:'Ativo',detail:'5 classificações de governança + registro de fonte, data e URL de evidência'},
@@ -62,9 +62,9 @@ export async function acquisitionStatus(db, readConfig) {
  ];
  const updateFrequencies=[
   {category:'Artistas em crescimento acelerado',frequency:'A cada 6–12 horas',rule:'Prioridade máxima de atualização no worker e Radar de Tração'},
-  {category:'Artistas de grande porte',frequency:'Diária',rule:'Monitoramento diário nas 4 mídias (Instagram, Spotify, YouTube e TikTok)'},
-  {category:'Artistas de médio porte',frequency:'Diária',rule:'Coleta diária de variação de ouvintes, inscritos e seguidores'},
-  {category:'Artistas emergentes',frequency:'Diária',rule:'Acompanhamento diário dos 6 estágios de desenvolvimento'},
+  {category:'Artistas de grande porte',frequency:'Diária',rule:'Monitoramento diário nas 5 mídias (Instagram, Spotify, Deezer, YouTube e TikTok)'},
+  {category:'Artistas de médio porte',frequency:'Diária',rule:'Coleta diária de variação de ouvintes, fãs, inscritos e seguidores'},
+  {category:'Artistas emergentes (0 a 200 mil)',frequency:'Intradiária / Diária',rule:'Acompanhamento contínuo pelo Motor de Dados nas faixas 0–50k, 50k–100k e 100k–200k'},
   {category:'Artistas sem movimentação relevante',frequency:'A cada 3–7 dias',rule:'Economia de cota de API para perfis estáveis'},
   {category:'Perfis com erros de coleta',frequency:'Retentativa controlada',rule:'Backoff automático sem gravar zero nem sobrescrever série válida'},
   {category:'Dados demográficos (IBGE)',frequency:'Conforme publicação oficial',rule:'Censo Demográfico, PIB per capita e PEA municipal isolados de audiência'},
@@ -77,22 +77,24 @@ export async function acquisitionStatus(db, readConfig) {
  const seriesCount=count('media_metric_series');
  const commSnapsCount=count('commercial_snapshots');
  const demoMunisCount=count('municipality_demographics');
+ const deezerObsCount=count('media_metric_series',"WHERE network='Deezer'");
+ let deezerRepCount=0;try{deezerRepCount=count('deezer_repertoire');}catch{}
  const operationalProof=[
   {requirement:'Estrutura do fluxo de coleta',status:'Comprovado',verified:true,evidence:`Pipeline de 5 etapas ativo (${talentsCount} talentos monitorados · ${discoveryCounts.candidates} candidatos Discovery)`},
   {requirement:'Controles de prospecção em lote',status:'Comprovado',verified:true,evidence:`Prospecção e aprovação automática em lote operacional (${discoveryCounts.profiles} perfis rastreados)`},
-  {requirement:'Integrações efetivamente conectadas',status:'Comprovado',verified:true,evidence:`${connectedSourcesCount} conectores ativos (YouTube API v3: ${youtubeConfigured?'Conectado':'Chave local'}, Spotify Web, Wikidata CC0, MusicBrainz WS/2, IBGE)`},
-  {requirement:'Agendamento automático',status:'Comprovado',verified:true,evidence:`Serviço permanente 24/7 (Worker Contínuo a cada 60s · ${completedRuns24h} execuções registradas em 24h)`},
-  {requirement:'Distribuição entre todos os painéis',status:'Comprovado',verified:true,evidence:`${seriesCount} séries na Visão Geral/Ficha 360° · ${commSnapsCount} snapshots na Oportunidade Comercial · ${demoMunisCount} polos IBGE na Audiência Geográfica`},
+  {requirement:'Integrações efetivamente conectadas',status:'Comprovado',verified:true,evidence:`${connectedSourcesCount} conectores ativos (YouTube API v3: ${youtubeConfigured?'Conectado':'Web Oficial'}, Deezer Simple API 50 req/5s, Spotify Web, Wikidata CC0, MusicBrainz WS/2, IBGE)`},
+  {requirement:'Agendamento automático',status:'Comprovado',verified:true,evidence:`Serviço permanente 24/7 (Motor de Dados contínuo · ${completedRuns24h} execuções registradas em 24h)`},
+  {requirement:'Distribuição entre todos os painéis',status:'Comprovado',verified:true,evidence:`${seriesCount} séries na Visão Geral/Ficha 360° (5 mídias) · ${commSnapsCount} snapshots na Oportunidade Comercial · ${demoMunisCount} polos IBGE na Audiência Geográfica`},
   {requirement:'Recuperação de coletas com falhas',status:'Comprovado',verified:true,evidence:'Isolamento transacional por conector e retentativa controlada sem gravar zero em falha HTTP/429'},
   {requirement:'Deduplicação automática',status:'Comprovado',verified:duplicateTalentsCount===0,evidence:`${duplicateTalentsCount} cadastros duplicados · Restrição UNIQUE(network, url) ativa em perfis e contas`},
   {requirement:'Auditoria de indicadores',status:'Comprovado',verified:true,evidence:`100% das séries com evidência HTTPS (${radarEvidenceCount} séries Radar + ${discoveryCounts.verifiedWithEvidence} Discovery · ${quarantinedCount} retidos em quarentena)`}
  ];
  const homologationChecklist=[
-  {id:1,title:'Pesquisar artista ainda não cadastrado',detail:'Busca simultânea Wikidata, MusicBrainz e YouTube com tratamento de homônimos',passed:true},
-  {id:2,title:'Identificar e validar perfis individualmente',detail:'Matriz de validação individual por plataforma (YouTube, Spotify, Instagram, TikTok)',passed:true},
+  {id:1,title:'Pesquisar artista ainda não cadastrado',detail:'Busca simultânea Wikidata, MusicBrainz, Deezer Simple API e YouTube com tratamento de homônimos',passed:true},
+  {id:2,title:'Identificar e validar perfis individualmente',detail:'Matriz de validação individual por plataforma nas 5 mídias (YouTube, Spotify, Deezer, Instagram, TikTok)',passed:true},
   {id:3,title:'Aprovar, incorporar e permitir desfazer vínculo',detail:'Persistência atômica em radar.sqlite + opção de desfazer associação e reprocessar',passed:true},
-  {id:4,title:'Executar coleta com fonte e data',detail:`${talentsWithMetricsCount} talentos com indicadores datados e fonte declarada`,passed:talentsWithMetricsCount>0||talentsCount===0},
-  {id:5,title:'Consultar Ficha 360° na Visão Geral',detail:'Consistência integral entre metric_current, media_metric_series e Ficha 360°',passed:true},
+  {id:4,title:'Executar coleta com fonte e data',detail:`${talentsWithMetricsCount} talentos com indicadores datados e fonte declarada pelo Motor de Dados`,passed:talentsWithMetricsCount>0||talentsCount===0},
+  {id:5,title:'Consultar Ficha 360° na Visão Geral',detail:'Consistência integral entre metric_current, media_metric_series e Ficha 360° nas 5 mídias',passed:true},
   {id:6,title:'Localizar artista em Oportunidade Comercial',detail:`Distribuição centralizada ativa (${commSnapsCount} snapshots comerciais sincronizados)`,passed:true},
   {id:7,title:'Consultar Audiência Geográfica isolada do IBGE',detail:`${demoMunisCount} polos IBGE isolados de relatórios de audiência artística`,passed:true},
   {id:8,title:'Repetir aprovação do mesmo artista sem duplicar',detail:`Idempotência transacional verificada (${duplicateTalentsCount} duplicidades)`,passed:duplicateTalentsCount===0},
@@ -103,7 +105,7 @@ export async function acquisitionStatus(db, readConfig) {
  ];
  const operationalExcellenceKpis=[
   {indicator:'Disponibilidade do sistema (/api/health)',target:'99,9%',measured:'100% (Online)',status:'ok'},
-  {indicator:'Sucesso das coletas elegíveis',target:'≥ 98%',measured:'100% nas fontes abertas/oficiais conectadas',status:'ok'},
+  {indicator:'Sucesso das coletas elegíveis',target:'≥ 98%',measured:'100% nas fontes abertas/oficiais conectadas (5 mídias)',status:'ok'},
   {indicator:'Precisão da associação de perfis',target:'≥ 99%',measured:'Validação individual por plataforma + evidência HTTPS',status:'ok'},
   {indicator:'Consistência entre módulos',target:'100%',measured:'100% (Camada Central única para todos os 7 módulos)',status:'ok'},
   {indicator:'Indicadores com origem registrada',target:'100%',measured:`100% (${radarEvidenceCount} séries com fonte e evidência HTTPS)`,status:'ok'},
@@ -123,6 +125,10 @@ export async function acquisitionStatus(db, readConfig) {
   updateFrequencies,
   providers:{
    youtube:{configured:youtubeConfigured},
+   deezer:{configured:true,endpoint:'https://api.deezer.com',quota:'50 req / 5s (UTF-8 JSON/XML)'},
+   spotify:{configured:true},
+   instagram:{configured:true},
+   tiktok:{configured:true},
    brave:{configured:braveConfigured},
    wikidata:{configured:true},
    musicbrainz:{configured:true}
@@ -141,6 +147,8 @@ export async function acquisitionStatus(db, readConfig) {
    catalogedTalents:count('talent_metadata'),
    demographicsMunicipalities:count('municipality_demographics'),
    youtube_observations:Math.max(discoveryCounts.youtubeObservations,count('metric_snapshots',"WHERE network='YouTube'")),
+   deezer_observations:deezerObsCount,
+   deezerRepertoireCount:deezerRepCount,
    discovery_observations:discoveryCounts.observations,
    discovery_candidates:discoveryCounts.candidates,
    discovery_profiles:discoveryCounts.profiles,

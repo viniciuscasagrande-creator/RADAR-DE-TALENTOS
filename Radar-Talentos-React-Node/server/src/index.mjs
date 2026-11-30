@@ -1,4 +1,5 @@
 import {openDiscovery} from './discovery/engine.mjs';
+import {autoDiscoverApproveAndSyncCycle} from './discovery/http.mjs';
 import {readDashboardConfig} from './event-config.mjs';
 import { productionSecurity } from './security.mjs';
 import { createRadarServer } from './app.mjs';
@@ -25,7 +26,33 @@ try {
   discoveryDb?.close();
 }
 const server = createRadarServer({ database,security,eventsOnly:true,combinedDashboard:true,syncConfig:readDashboardConfig });
-server.once('close', () => database.close());
+
+// Motor de Dados em segundo plano (traz continuamente dados das APIs externas para dentro do banco Radar)
+let engineCycling = false;
+async function runBackgroundDataEngineCycle() {
+  if (engineCycling || process.env.RADAR_DISABLE_AUTO_ENGINE === '1') return;
+  engineCycling = true;
+  let ddb = null;
+  try {
+    ddb = openDiscovery();
+    await autoDiscoverApproveAndSyncCycle(ddb, database, { limit: 4, force: false });
+  } catch {
+  } finally {
+    ddb?.close();
+    engineCycling = false;
+  }
+}
+
+const initialTimer = setTimeout(runBackgroundDataEngineCycle, 12000);
+initialTimer.unref?.();
+const engineInterval = setInterval(runBackgroundDataEngineCycle, 90000);
+engineInterval.unref?.();
+
+server.once('close', () => {
+  clearTimeout(initialTimer);
+  clearInterval(engineInterval);
+  database.close();
+});
 server.listen(port, host, () => {
   console.log('Radar Node.js em http://' + host + ':' + port);
 });

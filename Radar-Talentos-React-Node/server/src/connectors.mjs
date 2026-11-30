@@ -178,3 +178,18 @@ export async function spotifyMetrics(db,job,ctx){
  const rows=[{account_id:account.id,network:'Spotify',metric:'followers',observed_on:ctx.day,value:followers,source,collected_at:collectedAt,intraday:true}];
  return {network:'Spotify',account_id:account.id,observed_on:ctx.day,collected_at:collectedAt,intraday:true,rows};
 }
+
+export async function deezerMetrics(db,job,ctx){
+ const comm=db.prepare("SELECT c.id,c.talent_id,c.network,c.url,t.name,t.blocked FROM commercial_accounts c JOIN talents t ON t.id=c.talent_id WHERE c.id=? AND c.network='Deezer'").get(job.accountId);
+ const externalId=job.externalId||(/\/artist\/(\d+)$/.exec(comm?.url||'')?.[1]??'');
+ if(!comm||comm.blocked||!/^\d{1,15}$/.test(String(externalId)))throw Error('Identificador de artista Deezer inválido');
+ const collectedAt=(ctx.now??new Date()).toISOString();
+ const source=`Deezer Simple API / ${job.authorizationRef||'api.deezer.com'}`;
+ const url=new URL(`https://api.deezer.com/artist/${externalId}`);
+ const data=await jsonResponse(url,{...ctx,headers:{Accept:'application/json; charset=utf-8'}});
+ if(String(data?.id??'')!==String(externalId))throw Error('Artista retornado pelo Deezer não corresponde à conta confirmada');
+ const fans=Number(data?.nb_fan);
+ if(!Number.isSafeInteger(fans)||fans<0)throw Error('Métrica de fãs Deezer inválida');
+ const rows=[{account_id:comm.id,network:'Deezer',metric:'followers',observed_on:ctx.day,value:fans,source,collected_at:collectedAt,intraday:true}];
+ return {network:'Deezer',account_id:comm.id,observed_on:ctx.day,collected_at:collectedAt,intraday:true,rows};
+}

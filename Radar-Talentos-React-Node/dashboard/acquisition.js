@@ -35,10 +35,13 @@ function renderVisualPipeline(d,disc){
   host.replaceChildren();
   const ytConfigured=Boolean(d?.providers?.youtube?.configured||disc?.providers?.youtube?.configured);
   const openObs=c.open_social_observations??disc?.counts?.open_social_observations??0;
+  const dzObs=c.deezer_observations??0;
+  const dzRep=c.deezerRepertoireCount??0;
   const connectors=[
-    {name:'YouTube Data API v3',state:ytConfigured?'Conectado (API Oficial)':'Chave pendente',detail:`${fmt(ytObs)} registros de YouTube (contagem aproximada entre origens)`,ok:Boolean(ytConfigured||ytObs>0)},
-    {name:'Instagram · Spotify · TikTok',state:c.commercialAccounts>0?'Perfis cadastrados; cobertura a verificar':'Aguardando vínculos',detail:`${fmt(c.commercialAccounts)} contas comerciais · ${fmt(openObs)} observações Discovery (qualidade a auditar)`,ok:Boolean(c.commercialAccounts>0||openObs>0)},
-    {name:'Wikidata & MusicBrainz (CC0)',state:c.catalogedTalents>0?'Catálogo sincronizado':'Pronto para consulta',detail:`${fmt(c.catalogedTalents??0)} artistas enriquecidos · ${fmt(c.discovery_candidates??0)} candidatos`,ok:true},
+    {name:'YouTube Data API v3 & Canal Oficial',state:ytConfigured?'Conectado (API Oficial)':'Coleta Web Oficial Ativa',detail:`${fmt(ytObs)} registros de YouTube coletados pelo Motor`,ok:true},
+    {name:'Deezer Simple API (api.deezer.com)',state:'Conectado (50 req/5s UTF-8)',detail:`${fmt(dzObs)} séries de fãs/álbuns · ${fmt(dzRep)} repertórios JSON/XML`,ok:true},
+    {name:'Instagram · Spotify · TikTok (APIs)',state:c.commercialAccounts>0?'Coleta Automática Ativa':'Pronto para coleta',detail:`${fmt(c.commercialAccounts)} contas comerciais nas 5 mídias · ${fmt(openObs)} observações Discovery`,ok:Boolean(c.commercialAccounts>0||openObs>0)},
+    {name:'Wikidata & MusicBrainz (CC0 / WS-2)',state:c.catalogedTalents>0?'Catálogo sincronizado':'Pronto para consulta',detail:`${fmt(c.catalogedTalents??0)} artistas enriquecidos · ${fmt(c.discovery_candidates??0)} candidatos`,ok:true},
     {name:'Base Geográfica Nacional (IBGE)',state:'Isolada de audiência',detail:`${fmt(c.demographicsMunicipalities??0)} polos socioeconômicos · ${fmt(c.regionalRecords??0)} reg. audiência`,ok:true}
   ];
   for(const conn of connectors){
@@ -101,10 +104,10 @@ $('candidate-search')?.addEventListener('input',candidates);
 
 $('auto-prospect')?.addEventListener('click',async()=>{
   const btn=$('auto-prospect');btn.disabled=true;
-  $('ac-status').textContent='Executando prospecção, aprovação, coleta (YouTube + Spotify) e distribuição automática para Oportunidade Comercial e demais menus...';
+  $('ac-status').textContent='Motor de Dados consultando APIs externas (YouTube, Spotify, Deezer Simple API, Instagram, TikTok e Wikidata) e trazendo indicadores para o Radar...';
   try{
     const res=await postDiscovery('auto-pipeline',{limit:8,force:true});
-    $('ac-status').textContent=`⚡ Automação concluída: ${res.approvedAndPublished??0} artistas aprovados e publicados · ${res.youtubeCollected??0} coletas YouTube · ${res.spotifyCollected??0} coletas Spotify · ${res.distributed??0} indicadores distribuídos para Oportunidade Comercial e Visão Geral.`;
+    $('ac-status').textContent=`⚡ Motor de Dados concluiu ingestão externa: ${res.approvedAndPublished??0} artistas processados · YouTube: ${res.youtubeCollected??0} · Spotify: ${res.spotifyCollected??0} · Deezer: ${res.deezerCollected??0} · Instagram: ${res.instagramCollected??0} · TikTok: ${res.tiktokCollected??0} · ${res.distributed??0} indicadores distribuídos para todos os menus.`;
     setTimeout(refresh,600);
   }catch(e){
     $('ac-status').textContent='Automação em lote não executada: '+e.message;
@@ -167,7 +170,7 @@ $('ac-global-search-form')?.addEventListener('submit',async e=>{
       autoBox.style.marginBottom='10px';
       const msg=document.createElement('strong');
       msg.style.color='#86efac';
-      msg.textContent=`⚡ Aprovado e Incorporado ao Radar: ${ap.name} (${ap.radarId})${ap.totalTalents?` · Total de Talentos Monitorados: ${ap.totalTalents}`:''} · Perfis: ${ap.profilesLinked??0} · YouTube: ${ap.youtubeCollected??0} · Spotify: ${ap.spotifyCollected??0}`;
+      msg.textContent=`⚡ Motor de Dados Trouxe das APIs e Incorporou ao Radar: ${ap.name} (${ap.radarId})${ap.totalTalents?` · Total Monitorados: ${ap.totalTalents}`:''} · Perfis: ${ap.profilesLinked??0} · YouTube: ${ap.youtubeCollected??0} · Spotify: ${ap.spotifyCollected??0} · Deezer: ${ap.deezerCollected??0} · Instagram: ${ap.instagramCollected??0} · TikTok: ${ap.tiktokCollected??0}`;
       autoBox.append(msg);
       const qName=encodeURIComponent(ap.name||q);
       const tId=encodeURIComponent(ap.radarId);

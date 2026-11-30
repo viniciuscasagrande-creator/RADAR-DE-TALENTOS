@@ -477,9 +477,10 @@ function categoryCards(rows,scope,grand=null){
  all.addEventListener('click',()=>activateCategoryFilter('','Todas as categorias',true));
  k.append(all);
  for(const c of categoryCatalog){
+  const countVal=byId.has(String(c.id))?byId.get(String(c.id)):0;
+  if(String(c.id)==='unclassified'&&(!countVal||countVal<=0))continue;
   const isPressed=field('category').value===String(c.id);
   const b=el('button');b.type='button';b.className='kpi';b.setAttribute('aria-pressed',String(isPressed));
-  const countVal=byId.has(String(c.id))?byId.get(String(c.id)):0;
   const pct=grand&&grand>0?Math.round(countVal/grand*100):0;
   b.append(
    el('span',c.name),

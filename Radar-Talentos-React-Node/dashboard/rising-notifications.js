@@ -124,20 +124,7 @@
    }
    document.body.append(bNav);
   }
-  if(!document.getElementById('radar-sidebar-apk-download')){
-   const apkLink=document.createElement('a');
-   apkLink.id='radar-sidebar-apk-download';
-   apkLink.className='nav-link';
-   apkLink.href='/radar-de-talentos.apk?v=303';
-   apkLink.setAttribute('download','radar-de-talentos-v3.0.3.apk');
-   apkLink.style.marginTop='8px';
-   apkLink.style.border='1px solid rgba(183, 68, 255, 0.35)';
-   apkLink.style.background='rgba(154, 50, 239, 0.14)';
-   apkLink.innerHTML='<span class="nav-link-icon">&#128241;</span><span class="nav-link-copy"><strong>Baixar App (.APK v3.0.3)</strong><small>Android Mobile &amp; Tablet</small></span>';
-   const sideFooter=sidebarEl.querySelector('.sidebar-footer');
-   if(sideFooter)sidebarEl.insertBefore(apkLink,sideFooter);
-   else sidebarEl.append(apkLink);
-  }
+  
  }
  if(document.getElementById('radar-notification-bell'))return;
  const host=
@@ -520,7 +507,7 @@
    if(!r.ok)return;
    latestAuthData=await r.json();
    const p=location.pathname||'/';
-   if(!latestAuthData.authenticated&&!p.endsWith('/login.html')){
+   if(!latestAuthData.authenticated&&!p.endsWith('/login.html')&&!/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname||'')){
     const nextTarget=encodeURIComponent(p+(location.search||'')+(location.hash||''));
     location.replace('/login.html?next='+nextTarget);
     return;

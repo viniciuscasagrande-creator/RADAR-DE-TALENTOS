@@ -1,9 +1,9 @@
 'use strict';
 /* RADAR — Painel Integrado da Visão Geral (Fluxo Unificado em 1 Única Tela):
-   1. Barra de Filtros Operacionais (Artista, Categoria, Mídia, Faixa de Seguidores/Porte, Mín/Máx, Ordenação e Limite)
-   2. Quadro Consolidado Multi-Mídia (Instagram, Spotify, YouTube, TikTok + Soma Consolidada + Variação ao lado) & Ranking Visual
-   3. Ficha 360° do Artista Selecionado (4 Cards Lado a Lado com Curva de Evolução Histórica e Links Oficiais)
-   4. Talentos em Crescimento / Aceleração (Foco em 100k–500k / até 2,5M e líderes de crescimento, sincronizado com Ficha 360° e Mapa)
+   1. Barra de Filtros Operacionais (Grade 4×2 uniforme: Artista, Categoria, Mídia, Faixa de Seguidores/Porte, Mín/Máx, Ordenação, Limite/Comparação e Ações)
+   2. Ficha 360° Oficial do Artista Selecionado (4 Cards Lado a Lado com Curva de Evolução Histórica e Links Oficiais)
+   3. Quadro Consolidado Multi-Mídia (100% Largura: Instagram, Spotify, YouTube, TikTok + Soma Consolidada + Variação ao lado)
+   4. Ranking Visual por Alcance/Crescimento + Talentos em Crescimento & Aceleração (Lado a Lado)
 */
 (() => {
   const main = document.querySelector('main.dashboard-main, main');
@@ -22,52 +22,69 @@
   section.setAttribute('aria-label', 'Painel consolidado da Visão Geral, Ficha 360 e Talentos em Crescimento');
 
   // =========================================================================
-  // BLOCO 1: CABEÇALHO & BARRA DE FILTROS DIRETOS (COM FAIXA DE SEGUIDORES)
+  // BLOCO 1: CABEÇALHO & BARRA DE FILTROS DIRETOS (GRADE 4x2 SIMÉTRICA)
   // =========================================================================
   const header = el('header', 'studio-header');
   header.id = 'studio-filters-bar';
+
+  const headerTop = el('div', 'studio-header-top');
   const heading = el('div');
-  const activeFilterBanner = el('div', 'studio-active-filter');
-  activeFilterBanner.hidden = true;
   heading.append(
-    el('span', 'studio-eyebrow', 'VISÃO GERAL UNIFICADA · FILTROS POR PORTE, QUADRO MULTI-MÍDIA, FICHA 360° E TALENTOS EM CRESCIMENTO'),
+    el('span', 'studio-eyebrow', 'VISÃO GERAL UNIFICADA · FILTROS POR PORTE, FICHA 360°, QUADRO MULTI-MÍDIA E TALENTOS EM CRESCIMENTO'),
     el('h2', null, 'Panorama de Talentos — 4 Mídias, Crescimento & Ficha 360°'),
     el(
       'p',
       null,
-      'Filtre por categoria, mídia e faixa de seguidores (ex.: 100 mil a 500 mil para descobrir quem está crescendo), acompanhe o ganho ou perda de seguidores ao lado de cada rede e clique em qualquer artista para atualizar a Ficha 360° e o Mapa Geográfico.'
-    ),
-    activeFilterBanner
+      'Filtre por categoria, mídia e faixa de seguidores (ex.: 100 mil a 500 mil para descobrir talentos emergentes), acompanhe o ganho ou perda de seguidores ao lado de cada rede e clique em qualquer artista para atualizar a Ficha 360° e o Mapa Geográfico.'
+    )
   );
-  header.append(heading);
+
+  // Atalhos rápidos de Faixa de Seguidores (Pills clicáveis de 1 clique no topo direito)
+  const rangeQuickBar = el('div', 'studio-range-pills');
+  const rangeLabel = el('small', null, 'Porte rápido:');
+  rangeLabel.style.color = '#c4b5fd';
+  rangeLabel.style.fontWeight = '700';
+  rangeLabel.style.fontSize = '11px';
+  rangeQuickBar.append(rangeLabel);
+
+  const rangeQuickButtons = [];
+  for (const [rVal, rText] of [
+    ['all', 'Todos os portes'],
+    ['100k_500k', '🌱 100k a 500k (Emergentes)'],
+    ['300k_500k', '📈 300k a 500k'],
+    ['500k_1m', '⚡ 500k a 1M'],
+    ['1m_2_5m', '🚀 1M a 2,5M'],
+    ['above_2m', '⭐ +2 milhões']
+  ]) {
+    const b = el('button', 'secondary-button', rText);
+    b.type = 'button';
+    b.dataset.rangePreset = rVal;
+    b.style.height = '26px';
+    b.style.padding = '0 10px';
+    b.style.fontSize = '11px';
+    b.addEventListener('click', () => {
+      followerRange.value = rVal;
+      applyRangePresetToInputs(rVal);
+      render();
+    });
+    rangeQuickButtons.push(b);
+    rangeQuickBar.append(b);
+  }
+
+  headerTop.append(heading, rangeQuickBar);
+  const activeFilterBanner = el('div', 'studio-active-filter');
+  activeFilterBanner.hidden = true;
 
   const filterGrid = el('div', 'studio-filter-grid');
-  filterGrid.style.display = 'grid';
-  filterGrid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(min(100%, 185px), 1fr))';
-  filterGrid.style.gap = '10px';
-  filterGrid.style.marginTop = '12px';
-  filterGrid.style.padding = '12px';
-  filterGrid.style.borderRadius = '12px';
-  filterGrid.style.background = 'rgba(17, 11, 31, 0.85)';
-  filterGrid.style.border = '1px solid rgba(168, 85, 247, 0.35)';
 
   const makeFilterBox = (labelTxt, controlEl) => {
-    const lbl = el('label', 'filter-card');
-    lbl.style.display = 'flex';
-    lbl.style.flexDirection = 'column';
-    lbl.style.gap = '4px';
-    lbl.style.padding = '7px 10px';
-    lbl.style.height = 'auto';
+    const lbl = el('div', 'studio-filter-card');
     const sp = el('span', 'filter-label', labelTxt);
-    sp.style.fontSize = '10.5px';
-    sp.style.color = '#d8b4fe';
-    sp.style.fontWeight = '700';
-    sp.style.textTransform = 'uppercase';
     lbl.append(sp, controlEl);
     return lbl;
   };
 
-  // 1. Filtro de Artista (Sincronizado com toda a página)
+  // 1. Filtro de Artista (Filtra a tabela quando escolhido explicitamente)
   const artistPicker = el('select');
   artistPicker.id = 'studio-artist-picker';
   artistPicker.setAttribute('aria-label', 'Selecionar artista');
@@ -109,10 +126,7 @@
   }
 
   // 5. Campos Mínimo e Máximo personalizados
-  const minMaxWrap = el('div');
-  minMaxWrap.style.display = 'grid';
-  minMaxWrap.style.gridTemplateColumns = '1fr 1fr';
-  minMaxWrap.style.gap = '6px';
+  const minMaxWrap = el('div', 'studio-dual-row');
   const minFollowersInp = el('input');
   minFollowersInp.type = 'number';
   minFollowersInp.min = '0';
@@ -140,14 +154,15 @@
     sortSelect.append(new Option(txt, val));
   }
 
-  // 7. Quantidade exibida + Comparar 2º artista
+  // 7. Quantidade exibida + Comparar 2º artista (Dual Card)
+  const limitCompareWrap = el('div', 'studio-dual-row');
   const limitSelect = el('select');
   limitSelect.id = 'studio-limit-picker';
   limitSelect.setAttribute('aria-label', 'Quantidade de artistas exibidos');
   for (const [val, txt] of [
-    ['20', 'Exibir Top 20'],
-    ['50', 'Exibir Top 50'],
-    ['300', 'Exibir Todos do Recorte']
+    ['20', 'Top 20'],
+    ['50', 'Top 50'],
+    ['300', 'Todos']
   ]) {
     limitSelect.append(new Option(txt, val));
   }
@@ -156,18 +171,14 @@
   const comparePicker = el('select');
   comparePicker.id = 'studio-compare-picker';
   comparePicker.setAttribute('aria-label', 'Comparar com 2º artista na Ficha 360°');
+  limitCompareWrap.append(limitSelect, comparePicker);
 
-  const actionsWrap = el('div');
-  actionsWrap.style.display = 'flex';
-  actionsWrap.style.gap = '6px';
-  actionsWrap.style.alignItems = 'center';
+  // 8. Ações Rápidas
+  const actionsWrap = el('div', 'studio-dual-row');
   const clearFiltersBtn = el('button', 'secondary-button', '↺ Limpar Filtros');
   clearFiltersBtn.type = 'button';
-  clearFiltersBtn.style.flex = '1';
-  clearFiltersBtn.style.height = '32px';
   const refresh = el('button', 'studio-button', '↻ Atualizar');
   refresh.type = 'button';
-  refresh.style.height = '32px';
   actionsWrap.append(clearFiltersBtn, refresh);
 
   filterGrid.append(
@@ -177,75 +188,60 @@
     makeFilterBox('4. Faixa de Seguidores / Porte', followerRange),
     makeFilterBox('5. Seguidores (Mín / Máx)', minMaxWrap),
     makeFilterBox('6. Ordenar Ranking Por', sortSelect),
-    makeFilterBox('7. Quantidade Exibida', limitSelect),
-    makeFilterBox('8. Comparar 2º Artista (360°)', comparePicker),
-    makeFilterBox('Ações Rápidas', actionsWrap)
+    makeFilterBox('7. Limite / Comparar 2º Artista', limitCompareWrap),
+    makeFilterBox('8. Execução & Limpeza', actionsWrap)
   );
-  header.append(filterGrid);
 
-  // Atalhos rápidos de Faixa de Seguidores (Pills clicáveis de 1 clique)
-  const rangeQuickBar = el('div');
-  rangeQuickBar.style.display = 'flex';
-  rangeQuickBar.style.flexWrap = 'wrap';
-  rangeQuickBar.style.gap = '6px';
-  rangeQuickBar.style.marginTop = '10px';
-  rangeQuickBar.style.alignItems = 'center';
-  const rangeLabel = el('small', null, 'Filtro rápido por porte:');
-  rangeLabel.style.color = '#c4b5fd';
-  rangeLabel.style.fontWeight = '700';
-  rangeQuickBar.append(rangeLabel);
-
-  const rangeQuickButtons = [];
-  for (const [rVal, rText] of [
-    ['all', 'Todos os portes'],
-    ['100k_500k', '🌱 100 mil a 500 mil (Emergentes)'],
-    ['300k_500k', '📈 300 mil a 500 mil'],
-    ['500k_1m', '⚡ 500 mil a 1 milhão'],
-    ['1m_2_5m', '🚀 1M a 2,5 milhões'],
-    ['above_2m', '⭐ Acima de 2 milhões']
-  ]) {
-    const b = el('button', 'secondary-button', rText);
-    b.type = 'button';
-    b.dataset.rangePreset = rVal;
-    b.style.height = '26px';
-    b.style.padding = '0 10px';
-    b.style.fontSize = '11px';
-    b.addEventListener('click', () => {
-      followerRange.value = rVal;
-      applyRangePresetToInputs(rVal);
-      render();
-    });
-    rangeQuickButtons.push(b);
-    rangeQuickBar.append(b);
-  }
-  header.append(rangeQuickBar);
+  header.append(headerTop, filterGrid, activeFilterBanner);
 
   // =========================================================================
-  // BLOCO 2: QUADRO CONSOLIDADO MULTI-MÍDIA & RANKING VISUAL
+  // BLOCO 2: FICHA 360° OFICIAL DO ARTISTA SELECIONADO (4 CARDS + GRÁFICO)
+  // =========================================================================
+  const fichaPanel = el('article', 'studio-panel studio-ficha-360');
+  fichaPanel.id = 'studio-ficha-360';
+  const fichaHead = el('div', 'studio-panel-title');
+  const fichaHeadLeft = el('div');
+  fichaHeadLeft.append(
+    el('span', 'studio-eyebrow', 'FICHA 360° DO ARTISTA EM DESTAQUE · CLIQUE EM QUALQUER ARTISTA NAS TABELAS ABAIXO PARA ALTERNAR'),
+    el('h3', null, 'Instagram · Spotify · YouTube · TikTok (Indicadores & Curva de Evolução)')
+  );
+  const fichaHeadRight = el('div', 'studio-ficha-actions');
+  fichaHeadRight.style.display = 'flex';
+  fichaHeadRight.style.gap = '8px';
+  fichaHeadRight.style.flexWrap = 'wrap';
+  const scrollToMapBtn = el('button', 'secondary-button', '⌖ Ver Audiência deste Artista no Mapa ↓');
+  scrollToMapBtn.type = 'button';
+  scrollToMapBtn.addEventListener('click', () => {
+    document.getElementById('geography')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  fichaHeadRight.append(scrollToMapBtn);
+  fichaHead.append(fichaHeadLeft, fichaHeadRight);
+  const fichaBody = el('div', 'studio-ficha-body');
+  const compareHost = el('div', 'studio-compare-host');
+  compareHost.hidden = true;
+  fichaPanel.append(fichaHead, fichaBody, compareHost);
+
+  // =========================================================================
+  // BLOCO 3: QUADRO CONSOLIDADO MULTI-MÍDIA (100% LARGURA)
   // =========================================================================
   const content = el('div', 'studio-content');
   content.id = 'studio-compare-content';
 
   const tableCard = el('article', 'studio-panel studio-table-panel');
   const tt = el('div', 'studio-panel-title');
-  tt.style.display = 'flex';
-  tt.style.justifyContent = 'space-between';
-  tt.style.alignItems = 'center';
-  tt.style.flexWrap = 'wrap';
-  tt.style.gap = '8px';
-  const ttTitle = el('h3', null, 'Quadro Consolidado Multi-Mídia (Instagram · Spotify · YouTube · TikTok + Soma & Crescimento)');
-  const ttSub = el('span', 'studio-source', 'Quantidade atual + ganho/perda no período ao lado · Clique no artista para carregar Ficha 360° e Mapa');
+  const ttTitle = el('h3', null, 'Quadro Consolidado Multi-Mídia (Instagram · Spotify · YouTube · TikTok + Soma & Crescimento ao Lado)');
+  const ttSub = el('span', 'studio-source', 'Quantidade atual + ganho/perda no período ao lado de cada rede · Clique no artista para abrir Ficha 360° e Mapa');
   tt.append(ttTitle, ttSub);
   const tableWrap = el('div', 'studio-table-scroll');
   tableCard.append(tt, tableWrap);
 
+  // =========================================================================
+  // BLOCO 4: RANKING VISUAL + TALENTOS EM CRESCIMENTO / ACELERAÇÃO (LADO A LADO)
+  // =========================================================================
+  const bottomSplit = el('div', 'studio-bottom-split');
+
   const chartCard = el('article', 'studio-panel studio-chart');
   const chartTitle = el('div', 'studio-panel-title');
-  chartTitle.style.display = 'flex';
-  chartTitle.style.justifyContent = 'space-between';
-  chartTitle.style.alignItems = 'center';
-  chartTitle.style.flexWrap = 'wrap';
-  chartTitle.style.gap = '6px';
   const chartH3 = el('h3', null, 'Ranking Visual por Alcance & Crescimento');
 
   const chartNetTabs = el('div');
@@ -280,70 +276,32 @@
   chart.setAttribute('aria-label', 'Gráfico de comparação por artista');
   chartCard.append(chartTitle, chartInfo, chart);
 
-  content.append(tableCard, chartCard);
-
-  // =========================================================================
-  // BLOCO 3: FICHA 360° OFICIAL DO ARTISTA SELECIONADO (4 CARDS + GRÁFICO)
-  // =========================================================================
-  const fichaPanel = el('article', 'studio-panel studio-ficha-360');
-  fichaPanel.id = 'studio-ficha-360';
-  const fichaHead = el('div', 'studio-panel-title');
-  const fichaHeadLeft = el('div');
-  fichaHeadLeft.append(
-    el('span', 'studio-eyebrow', 'FICHA 360° DO ARTISTA SELECIONADO · 4 MÍDIAS LADO A LADO COM EVOLUÇÃO HISTÓRICA'),
-    el('h3', null, 'Instagram · Spotify · YouTube · TikTok (Indicadores & Curva de Crescimento)')
-  );
-  const fichaHeadRight = el('div', 'studio-ficha-actions');
-  fichaHeadRight.style.display = 'flex';
-  fichaHeadRight.style.gap = '8px';
-  fichaHeadRight.style.flexWrap = 'wrap';
-  const scrollToMapBtn = el('button', 'secondary-button', '⌖ Ver Audiência deste Artista no Mapa ↓');
-  scrollToMapBtn.type = 'button';
-  scrollToMapBtn.addEventListener('click', () => {
-    document.getElementById('geography')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  fichaHeadRight.append(scrollToMapBtn);
-  fichaHead.append(fichaHeadLeft, fichaHeadRight);
-  const fichaBody = el('div', 'studio-ficha-body');
-  const compareHost = el('div', 'studio-compare-host');
-  compareHost.hidden = true;
-  fichaPanel.append(fichaHead, fichaBody, compareHost);
-
-  // =========================================================================
-  // BLOCO 4: TALENTOS EM CRESCIMENTO / ACELERAÇÃO (INTEGRADO NA VISÃO GERAL)
-  // =========================================================================
   const emergingPanel = el('article', 'studio-panel');
   emergingPanel.id = 'studio-emerging-panel';
-  emergingPanel.style.marginTop = '14px';
   const emergingHead = el('div', 'studio-panel-title');
-  emergingHead.style.display = 'flex';
-  emergingHead.style.justifyContent = 'space-between';
-  emergingHead.style.alignItems = 'center';
-  emergingHead.style.flexWrap = 'wrap';
-  emergingHead.style.gap = '8px';
   const emergingTitleBox = el('div');
   emergingTitleBox.append(
-    el('span', 'studio-eyebrow', 'DESCOBERTA DE OPORTUNIDADES · TALENTOS EM EXPANSÃO E ALTO CRESCIMENTO NAS 4 MÍDIAS'),
-    el('h3', null, '📈 Talentos em Crescimento & Aceleração (Clique no artista para abrir Ficha 360° e Mapa)')
+    el('span', 'studio-eyebrow', 'DESCOBERTA DE OPORTUNIDADES · TALENTOS EM EXPANSÃO E ACELERAÇÃO'),
+    el('h3', null, '📈 Talentos em Crescimento & Aceleração')
   );
   const emergingTabs = el('div');
   emergingTabs.style.display = 'flex';
-  emergingTabs.style.gap = '6px';
+  emergingTabs.style.gap = '5px';
   emergingTabs.style.flexWrap = 'wrap';
   let activeEmergingBand = 'all_growing';
   const emergingTabBtns = [];
   for (const [bId, bText] of [
-    ['all_growing', '🔥 Todos em Crescimento'],
-    ['100k_500k', '🌱 Emergentes (100 mil a 500 mil)'],
-    ['500k_2_5m', '⚡ Em Expansão (500 mil a 2,5M)'],
-    ['above_2_5m', '⭐ Consolidados (+2,5M)']
+    ['all_growing', '🔥 Todos'],
+    ['100k_500k', '🌱 100k–500k'],
+    ['500k_2_5m', '⚡ 500k–2,5M'],
+    ['above_2_5m', '⭐ +2,5M']
   ]) {
     const eb = el('button', 'secondary-button', bText);
     eb.type = 'button';
     eb.dataset.emBand = bId;
-    eb.style.height = '26px';
-    eb.style.padding = '0 10px';
-    eb.style.fontSize = '11px';
+    eb.style.height = '24px';
+    eb.style.padding = '0 8px';
+    eb.style.fontSize = '10.5px';
     eb.addEventListener('click', () => {
       activeEmergingBand = bId;
       renderEmergingTable();
@@ -355,25 +313,17 @@
   const emergingBody = el('div', 'studio-table-scroll');
   emergingPanel.append(emergingHead, emergingBody);
 
+  bottomSplit.append(chartCard, emergingPanel);
+  content.append(tableCard, bottomSplit);
+
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
   status.setAttribute('role', 'status');
 
-  // Ordem limpa na Visão Geral: 1. Filtros -> 2. Quadro Multi-Mídia & Ranking -> 3. Ficha 360° -> 4. Talentos em Crescimento -> (5. Mapa logo abaixo)
-  section.append(header, content, fichaPanel, emergingPanel, status);
+  section.append(header, fichaPanel, content, status);
   const subbar = overview.querySelector('.subbar');
   if (subbar) subbar.after(section);
   else overview.append(section);
 
-  const displayNames = {
-    followers: 'Seguidores',
-    subscribers: 'Inscritos',
-    monthly_listeners: 'Ouvintes mensais',
-    posts: 'Publicações',
-    views: 'Visualizações',
-    video_count: 'Vídeos',
-    likes: 'Curtidas',
-    streams: 'Streams'
-  };
   const palette = { Instagram: '#f472b6', Spotify: '#4ade80', YouTube: '#38bdf8', TikTok: '#facc15' };
   const classLabels = {
     oficial: 'API Oficial',
@@ -416,10 +366,10 @@
     catalogTalents = [],
     activeCategoryId = '',
     activeCategoryName = '',
-    filterTableToSelectedArtist = false,
+    selectedFilterArtistId = '',
     loadingId = 0,
     fichaReqId = 0,
-    activeTalentId = '';
+    activeFichaTalentId = '';
 
   const normQ = s =>
     String(s ?? '')
@@ -489,10 +439,7 @@
     const totalGrowthPct = hasAnyGrowth && totalBaseline > 0 ? Number(((totalGrowthAbs / totalBaseline) * 100).toFixed(1)) : bestGrowthPct;
     const netObj = selectedNet ? artist.media?.[selectedNet] : null;
     const relevantReach = selectedNet ? Number(netObj?.value || 0) : Math.max(totalReach, Number(artist.maxNumericValue || 0));
-    const maxSingleReach = Math.max(
-      0,
-      ...nets.map(n => Number(artist.media?.[n]?.value || 0))
-    );
+    const maxSingleReach = Math.max(0, ...nets.map(n => Number(artist.media?.[n]?.value || 0)));
     const filterReach = selectedNet ? Number(netObj?.value || 0) : maxSingleReach;
     const relevantGrowthPct = selectedNet
       ? (netObj?.growth_pct != null ? Number(netObj.growth_pct) : -9999)
@@ -501,7 +448,6 @@
       ? (netObj?.growth != null ? Number(netObj.growth) : -999999999)
       : (hasAnyGrowth ? totalGrowthAbs : -999999999);
 
-    // Classificação clara de estágio / porte conforme pedido pela Naila
     let stageBadge = { label: '⏳ Catálogo', color: '#94a3b8', bg: 'rgba(148,163,184,0.14)' };
     if (maxSingleReach > 0) {
       if (maxSingleReach >= 100_000 && maxSingleReach <= 500_000 && (bestGrowthPct || 0) >= 8) {
@@ -535,12 +481,9 @@
     };
   }
 
-  function syncArtistAcrossWholePage(talentId, scrollTarget = null) {
+  function focusArtistFichaAndMap(talentId, scrollTarget = null) {
     if (!talentId) return;
-    activeTalentId = talentId;
-    if ([...artistPicker.options].some(o => o.value === talentId)) {
-      artistPicker.value = talentId;
-    }
+    activeFichaTalentId = talentId;
     const found = crossArtists.find(a => a.id === talentId);
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');
     if (mainTalentSel) {
@@ -548,12 +491,16 @@
         mainTalentSel.add(new Option(found.name, found.id));
       }
       mainTalentSel.value = talentId;
-      mainTalentSel.dispatchEvent(new Event('change', { bubbles: true }));
     }
     const mapArtistSel = document.getElementById('map-direct-artist');
-    if (mapArtistSel && [...mapArtistSel.options].some(o => o.value === talentId)) {
+    if (mapArtistSel) {
+      if (![...mapArtistSel.options].some(o => o.value === talentId) && found) {
+        mapArtistSel.add(new Option(`★ ${found.name}`, found.id));
+      }
       mapArtistSel.value = talentId;
+      mapArtistSel.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    render();
     loadFicha360();
     if (scrollTarget) {
       scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -561,12 +508,11 @@
   }
 
   function populateArtistPickers(searchQuery = '', forceFirstOfCategory = false) {
-    // Sincroniza o seletor de categorias com #filters select[name="category"]
     const mainCatSel = document.querySelector('#filters select[name="category"]');
     if (mainCatSel && mainCatSel.options.length > 1 && categorySelect.options.length <= 1) {
       categorySelect.replaceChildren(new Option('Todas as 8 categorias', ''));
       for (const opt of mainCatSel.options) {
-        if (opt.value) categorySelect.append(new Option(opt.textContent, opt.value));
+        if (opt.value && opt.value !== 'unclassified') categorySelect.append(new Option(opt.textContent, opt.value));
       }
     }
     if (categorySelect.value !== activeCategoryId) {
@@ -590,32 +536,44 @@
     const list = [...byId.values()].sort(
       (a, b) => (b.hasCurrent ? 1 : 0) - (a.hasCurrent ? 1 : 0) || b.maxVal - a.maxVal || a.name.localeCompare(b.name, 'pt-BR')
     );
-    const prevA = forceFirstOfCategory ? '' : artistPicker.value || activeTalentId;
+
     const prevC = comparePicker.value;
     artistPicker.replaceChildren();
     artistPicker.append(new Option('Todos os artistas (Visão Geral)', ''));
     comparePicker.replaceChildren();
-    comparePicker.append(new Option('Sem 2º artista', ''));
+    comparePicker.append(new Option('Comparar: sem 2º artista', ''));
     for (const item of list) {
       artistPicker.append(new Option(item.hasCurrent ? `★ ${item.name}` : item.name, item.id));
       comparePicker.append(new Option(item.hasCurrent ? `★ ${item.name}` : item.name, item.id));
     }
+
     const qNorm = normQ(searchQuery);
     const matchedByQuery = qNorm
       ? list.find(x => normQ(x.name) === qNorm || normQ(x.id) === qNorm)?.id ||
         list.find(x => normQ(x.name).includes(qNorm) || normQ(x.id).includes(qNorm))?.id ||
         ''
       : '';
-    if (matchedByQuery && byId.has(matchedByQuery)) {
-      artistPicker.value = matchedByQuery;
-      filterTableToSelectedArtist = true;
-    } else if (prevA && byId.has(prevA)) {
-      artistPicker.value = prevA;
-    } else {
+
+    if (forceFirstOfCategory) {
+      selectedFilterArtistId = '';
       artistPicker.value = '';
+      activeFichaTalentId = list[0]?.id || '';
+    } else if (matchedByQuery && byId.has(matchedByQuery)) {
+      selectedFilterArtistId = matchedByQuery;
+      artistPicker.value = matchedByQuery;
+      activeFichaTalentId = matchedByQuery;
+    } else if (selectedFilterArtistId && byId.has(selectedFilterArtistId)) {
+      artistPicker.value = selectedFilterArtistId;
+      activeFichaTalentId = selectedFilterArtistId;
+    } else {
+      selectedFilterArtistId = '';
+      artistPicker.value = '';
+      if (!activeFichaTalentId || !byId.has(activeFichaTalentId)) {
+        activeFichaTalentId = list.find(x => x.id === 't-gusttavo-lima' && x.hasCurrent)?.id || list[0]?.id || '';
+      }
     }
+
     if (prevC && byId.has(prevC)) comparePicker.value = prevC;
-    activeTalentId = artistPicker.value || (list.find(x => x.id === 't-gusttavo-lima' && x.hasCurrent)?.id || list[0]?.id || '');
   }
 
   function buildHistorySparkline(history, net) {
@@ -663,7 +621,7 @@
   }
 
   async function loadFicha360() {
-    const tId = artistPicker.value || activeTalentId || crossArtists[0]?.id || '';
+    const tId = selectedFilterArtistId || activeFichaTalentId || crossArtists[0]?.id || '';
     if (!tId) {
       fichaBody.replaceChildren(
         el('p', 'studio-empty', 'Selecione um artista no Quadro Multi-Mídia ou nos filtros acima para abrir a Ficha 360°.')
@@ -700,7 +658,8 @@
       const found = crossArtists.find(a => a.id === talentId);
       artistPicker.append(new Option(found ? `★ ${found.name}` : talentId, talentId));
     }
-    activeTalentId = talentId;
+    activeFichaTalentId = talentId;
+    render();
     loadFicha360();
     if (scrollIntoView) {
       fichaPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -902,7 +861,6 @@
     const selNet = network.value;
     const minVal = minFollowersInp.value !== '' && Number.isFinite(Number(minFollowersInp.value)) ? Number(minFollowersInp.value) : null;
     const maxVal = maxFollowersInp.value !== '' && Number.isFinite(Number(maxFollowersInp.value)) ? Number(maxFollowersInp.value) : null;
-    const selectedTalentOnly = filterTableToSelectedArtist && artistPicker.value ? artistPicker.value : '';
 
     const enriched = crossArtists.map(a => ({
       artist: a,
@@ -910,11 +868,11 @@
     }));
 
     const filtered = enriched.filter(({ artist, meta }) => {
-      if (selectedTalentOnly && artist.id !== selectedTalentOnly) return false;
+      if (selectedFilterArtistId && artist.id !== selectedFilterArtistId) return false;
       if (selNet && artist.media?.[selNet]?.value == null && minVal != null) return false;
       if (minVal != null && meta.filterReach < minVal) return false;
       if (maxVal != null && (meta.filterReach > maxVal || meta.filterReach <= 0)) return false;
-      if (!activeCategoryId && !selectedTalentOnly && minVal == null && maxVal == null) {
+      if (!activeCategoryId && !selectedFilterArtistId && minVal == null && maxVal == null) {
         return artist.hasCollectedMetric || Object.values(artist.media || {}).some(m => m?.value != null);
       }
       return true;
@@ -973,7 +931,7 @@
       });
 
     if (!allWithMeta.length) {
-      emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado nesta faixa de crescimento. Selecione "Todos em Crescimento" acima.'));
+      emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado nesta faixa de crescimento. Selecione "Todos" acima.'));
       return;
     }
 
@@ -981,15 +939,11 @@
     const thead = el('thead'),
       trH = el('tr');
     for (const h of [
-      'Artista / Talento',
-      'Categoria',
+      'Artista / Categoria',
       'Estágio & Porte',
       'Crescimento no Período',
-      'Instagram',
-      'Spotify',
-      'YouTube',
-      'TikTok',
-      'Ficha 360° & Mapa'
+      'Alcance nas Mídias',
+      'Ação'
     ]) {
       trH.append(el('th', null, h));
     }
@@ -1003,15 +957,15 @@
       const btn = el('button', 'studio-artist-btn', a.name);
       btn.type = 'button';
       btn.addEventListener('click', () => {
-        syncArtistAcrossWholePage(a.id, fichaPanel);
+        focusArtistFichaAndMap(a.id, fichaPanel);
       });
       tdName.append(btn);
+      const catSm = el('small', null, (a.categories || []).join(' · ') || 'Catálogo');
+      catSm.style.display = 'block';
+      catSm.style.fontSize = '9.5px';
+      catSm.style.color = '#c4b5fd';
+      tdName.append(catSm);
       tr.append(tdName);
-
-      const tdCat = el('td', (a.categories || []).join(' · ') || 'Catálogo');
-      tdCat.style.fontSize = '11px';
-      tdCat.style.color = '#d8b4fe';
-      tr.append(tdCat);
 
       const tdStage = el('td');
       const stagePill = el('span', 'studio-evo-chip', meta.stageBadge.label);
@@ -1028,8 +982,8 @@
         const gStrong = el('strong', null, `${gSign}${meta.bestGrowthPct.toFixed(1).replace('.', ',')}% (${signedCompact(meta.bestGrowthAbs || 0)})`);
         gStrong.style.color = gCol;
         gStrong.style.display = 'block';
-        const gSmall = el('small', null, `Líder em ${meta.bestGrowthNet}${meta.earliestBaselineDate ? ` · ${shortDate(meta.earliestBaselineDate)} a ${shortDate(meta.latestObservedDate)}` : ''}`);
-        gSmall.style.fontSize = '10px';
+        const gSmall = el('small', null, `Líder em ${meta.bestGrowthNet}${meta.earliestBaselineDate ? ` · ${shortDate(meta.earliestBaselineDate)}→${shortDate(meta.latestObservedDate)}` : ''}`);
+        gSmall.style.fontSize = '9.5px';
         gSmall.style.color = '#a1a1aa';
         tdGrowth.append(gStrong, gSmall);
       } else {
@@ -1037,44 +991,40 @@
       }
       tr.append(tdGrowth);
 
-      for (const net of ['Instagram', 'Spotify', 'YouTube', 'TikTok']) {
-        const tdN = el('td');
+      const tdNets = el('td');
+      const netsWrap = el('div');
+      netsWrap.style.display = 'flex';
+      netsWrap.style.flexWrap = 'wrap';
+      netsWrap.style.gap = '4px';
+      for (const [net, shortLbl] of [['Instagram', 'IG'], ['Spotify', 'SP'], ['YouTube', 'YT'], ['TikTok', 'TK']]) {
         const m = a.media?.[net];
         if (m?.value != null) {
-          const st = el('strong', null, m.formatted || format(m.value));
-          st.style.color = palette[net];
-          st.style.display = 'block';
-          tdN.append(st);
-          if (m.growth != null) {
-            const gSp = el('small', null, `${signedCompact(m.growth)}${m.growth_pct != null ? ` (${m.growth_pct > 0 ? '+' : ''}${m.growth_pct.toFixed(1).replace('.', ',')}%)` : ''}`);
-            gSp.style.color = m.growth >= 0 ? '#4ade80' : '#f87171';
-            gSp.style.fontSize = '9.8px';
-            tdN.append(gSp);
-          }
-        } else {
-          tdN.textContent = '—';
-          tdN.style.color = '#71717a';
+          const pill = el('span', 'studio-evo-chip', `${shortLbl}: ${formatCompact(m.value)}`);
+          pill.style.borderColor = palette[net];
+          pill.style.color = '#fafafa';
+          netsWrap.append(pill);
         }
-        tr.append(tdN);
       }
+      tdNets.append(netsWrap);
+      tr.append(tdNets);
 
       const tdAct = el('td');
       const actWrap = el('div');
       actWrap.style.display = 'flex';
-      actWrap.style.gap = '5px';
+      actWrap.style.gap = '4px';
       const fBtn = el('button', 'secondary-button', '◉ 360°');
       fBtn.type = 'button';
       fBtn.style.height = '24px';
-      fBtn.style.padding = '0 8px';
-      fBtn.style.fontSize = '10.5px';
-      fBtn.addEventListener('click', () => syncArtistAcrossWholePage(a.id, fichaPanel));
+      fBtn.style.padding = '0 7px';
+      fBtn.style.fontSize = '10px';
+      fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
 
       const mBtn = el('button', 'secondary-button', '⌖ Mapa');
       mBtn.type = 'button';
       mBtn.style.height = '24px';
-      mBtn.style.padding = '0 8px';
-      mBtn.style.fontSize = '10.5px';
-      mBtn.addEventListener('click', () => syncArtistAcrossWholePage(a.id, document.getElementById('geography')));
+      mBtn.style.padding = '0 7px';
+      mBtn.style.fontSize = '10px';
+      mBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, document.getElementById('geography')));
 
       actWrap.append(fBtn, mBtn);
       tdAct.append(actWrap);
@@ -1087,7 +1037,6 @@
   }
 
   function render() {
-    // Atualiza estado visual dos botões rápidos de faixa de seguidores e abas de mídia
     for (const b of rangeQuickButtons) {
       const isAct = b.dataset.rangePreset === followerRange.value;
       b.setAttribute('aria-pressed', String(isAct));
@@ -1105,7 +1054,6 @@
     const limitN = Math.max(1, Number(limitSelect.value) || 50);
     const rowsToRender = filteredList.slice(0, limitN);
 
-    // Banner de filtros ativos
     const activeChips = [];
     if (activeCategoryId) activeChips.push(`Categoria: ${activeCategoryName || activeCategoryId}`);
     if (network.value) activeChips.push(`Mídia: ${network.value}`);
@@ -1114,8 +1062,8 @@
       const maxS = maxFollowersInp.value ? formatCompact(Number(maxFollowersInp.value)) : 'Sem limite';
       activeChips.push(`Porte: ${minS} a ${maxS}`);
     }
-    if (filterTableToSelectedArtist && artistPicker.value) {
-      const selArt = crossArtists.find(a => a.id === artistPicker.value);
+    if (selectedFilterArtistId) {
+      const selArt = crossArtists.find(a => a.id === selectedFilterArtistId);
       if (selArt) activeChips.push(`Artista Filtrado: ${selArt.name}`);
     }
 
@@ -1142,7 +1090,7 @@
     chart.replaceChildren();
     tableWrap.replaceChildren();
 
-    // 1. Renderiza o Ranking Visual (Barras) com valor atual, variação no período e link para o perfil
+    // 1. Renderiza o Ranking Visual (Barras)
     const barCandidates = rowsToRender.filter(({ meta }) => meta.relevantReach > 0).slice(0, 15);
     if (!barCandidates.length) {
       chart.append(
@@ -1194,13 +1142,13 @@
         row.append(label, track, el('b', 'studio-amount', formatCompact(meta.relevantReach)));
         row.style.cursor = 'pointer';
         row.addEventListener('click', () => {
-          syncArtistAcrossWholePage(a.id, fichaPanel);
+          focusArtistFichaAndMap(a.id, fichaPanel);
         });
         chart.append(row);
       }
     }
 
-    // 2. Renderiza o Quadro Consolidado Multi-Mídia (Instagram, Spotify, YouTube, TikTok + Soma Consolidada & Variação ao lado)
+    // 2. Renderiza o Quadro Consolidado Multi-Mídia (100% largura)
     if (rowsToRender.length) {
       const t = el('table', 'studio-table'),
         head = el('thead'),
@@ -1220,9 +1168,10 @@
       t.append(head);
       const body = el('tbody');
 
+      const highlightedId = selectedFilterArtistId || activeFichaTalentId;
       for (const { artist: a, meta } of rowsToRender) {
         const trRow = el('tr');
-        if (a.id === (artistPicker.value || activeTalentId)) {
+        if (a.id === highlightedId) {
           trRow.style.background = 'rgba(168, 85, 247, 0.16)';
         }
 
@@ -1230,7 +1179,7 @@
         const btn = el('button', 'studio-artist-btn', a.name);
         btn.type = 'button';
         btn.addEventListener('click', () => {
-          syncArtistAcrossWholePage(a.id, fichaPanel);
+          focusArtistFichaAndMap(a.id, fichaPanel);
         });
         tdName.append(btn);
         const metaLine = el('div');
@@ -1266,7 +1215,6 @@
             valB.style.color = palette[net] || '#fafafa';
             topLine.append(valB);
 
-            // Variação/crescimento ao lado do número!
             if (m.growth != null) {
               const gSpan = el(
                 'span',
@@ -1308,31 +1256,34 @@
           trRow.append(td);
         }
 
-        // Coluna Soma Consolidada & Crescimento Total no Período
         const tdSum = el('td');
         if (meta.totalReach > 0) {
+          const sumTop = el('div');
+          sumTop.style.display = 'flex';
+          sumTop.style.alignItems = 'baseline';
+          sumTop.style.gap = '6px';
+          sumTop.style.flexWrap = 'wrap';
           const sumB = el('strong', null, formatCompact(meta.totalReach));
           sumB.style.color = '#ffffff';
-          sumB.style.display = 'block';
-          tdSum.append(sumB);
+          sumTop.append(sumB);
           if (meta.totalGrowthAbs != null) {
             const gTotal = el(
-              'small',
+              'span',
               null,
               `${signedCompact(meta.totalGrowthAbs)}${meta.totalGrowthPct != null ? ` (${meta.totalGrowthPct > 0 ? '+' : ''}${meta.totalGrowthPct.toFixed(1).replace('.', ',')}%)` : ''}`
             );
             gTotal.style.color = meta.totalGrowthAbs >= 0 ? '#4ade80' : '#f87171';
             gTotal.style.fontWeight = '700';
             gTotal.style.fontSize = '10.5px';
-            tdSum.append(gTotal);
+            sumTop.append(gTotal);
           }
+          tdSum.append(sumTop);
         } else {
           tdSum.textContent = '—';
           tdSum.style.color = '#71717a';
         }
         trRow.append(tdSum);
 
-        // Coluna Ação Rápida: Ficha 360° e Mapa
         const tdAct = el('td');
         const actBox = el('div');
         actBox.style.display = 'flex';
@@ -1343,7 +1294,7 @@
         fBtn.style.padding = '0 7px';
         fBtn.style.fontSize = '10.5px';
         fBtn.title = `Abrir Ficha 360° de ${a.name}`;
-        fBtn.addEventListener('click', () => syncArtistAcrossWholePage(a.id, fichaPanel));
+        fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
 
         const mapBtn = el('button', 'secondary-button', '⌖ Mapa');
         mapBtn.type = 'button';
@@ -1351,7 +1302,7 @@
         mapBtn.style.padding = '0 7px';
         mapBtn.style.fontSize = '10.5px';
         mapBtn.title = `Ver audiência geográfica de ${a.name} no Mapa`;
-        mapBtn.addEventListener('click', () => syncArtistAcrossWholePage(a.id, document.getElementById('geography')));
+        mapBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, document.getElementById('geography')));
 
         actBox.append(fBtn, mapBtn);
         tdAct.append(actBox);
@@ -1365,14 +1316,13 @@
       tableWrap.append(el('p', 'studio-empty', 'Nenhum talento encontrado para os filtros selecionados.'));
     }
 
-    // 3. Renderiza a Seção Integrada de Talentos em Crescimento / Aceleração
     renderEmergingTable();
 
     status.textContent = `Exibindo ${rowsToRender.length} de ${filteredList.length} talento(s) no recorte${activeCategoryName ? ` (${activeCategoryName})` : ''}. Clique em qualquer artista para carregar a Ficha 360° e o Mapa de Audiência Geográfica.`;
   }
 
   function resetAllStudioFilters() {
-    filterTableToSelectedArtist = false;
+    selectedFilterArtistId = '';
     artistPicker.value = '';
     network.value = '';
     followerRange.value = 'all';
@@ -1509,17 +1459,19 @@
   limitSelect.addEventListener('change', render);
 
   artistPicker.addEventListener('change', () => {
-    filterTableToSelectedArtist = Boolean(artistPicker.value);
-    activeTalentId = artistPicker.value || crossArtists[0]?.id || '';
-    const found = crossArtists.find(a => a.id === artistPicker.value);
+    selectedFilterArtistId = artistPicker.value || '';
+    if (selectedFilterArtistId) {
+      activeFichaTalentId = selectedFilterArtistId;
+    }
+    const found = crossArtists.find(a => a.id === selectedFilterArtistId);
     const quickInp = document.getElementById('artist-quick-search');
     if (quickInp) quickInp.value = found ? found.name : '';
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');
     if (mainTalentSel) {
-      if (artistPicker.value && ![...mainTalentSel.options].some(o => o.value === artistPicker.value) && found) {
+      if (selectedFilterArtistId && ![...mainTalentSel.options].some(o => o.value === selectedFilterArtistId) && found) {
         mainTalentSel.add(new Option(found.name, found.id));
       }
-      mainTalentSel.value = artistPicker.value;
+      mainTalentSel.value = selectedFilterArtistId;
       mainTalentSel.dispatchEvent(new Event('change', { bubbles: true }));
     }
     render();
@@ -1532,20 +1484,20 @@
 
   document.getElementById('artist-quick-btn')?.addEventListener('click', () => {
     const q = document.getElementById('artist-quick-search')?.value?.trim() || '';
-    filterTableToSelectedArtist = Boolean(q);
+    if (!q) selectedFilterArtistId = '';
     load(false);
   });
   document.getElementById('artist-quick-search')?.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       const q = document.getElementById('artist-quick-search')?.value?.trim() || '';
-      filterTableToSelectedArtist = Boolean(q);
+      if (!q) selectedFilterArtistId = '';
       load(false);
     }
   });
   document.getElementById('artist-quick-search')?.addEventListener('input', () => {
     const q = document.getElementById('artist-quick-search')?.value?.trim() || '';
-    if (!q && filterTableToSelectedArtist) {
-      filterTableToSelectedArtist = false;
+    if (!q && selectedFilterArtistId) {
+      selectedFilterArtistId = '';
       artistPicker.value = '';
       render();
     }

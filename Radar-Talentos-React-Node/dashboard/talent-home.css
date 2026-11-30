@@ -1105,6 +1105,10 @@
   font-size: 12px;
   font-weight: 700;
 }
+.talent-home .studio-active-filter[hidden],
+.talent-home .studio-active-filter:empty {
+  display: none !important;
+}
 
 .talent-home .category-quick-drawer {
   margin-top: 10px;

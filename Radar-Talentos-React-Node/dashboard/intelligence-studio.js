@@ -656,10 +656,20 @@
   sortSelect.id = 'studio-sort-picker';
   sortSelect.setAttribute('aria-label', 'Ordenar artistas por');
   for (const [val, txt] of [
-    ['growth_pct', 'Maior crescimento percentual (%)'],
-    ['growth_abs', 'Maior crescimento absoluto (+seguidores)'],
-    ['total_reach', 'Maior alcance consolidado'],
-    ['media_reach', 'Maior alcance na plataforma selecionada']
+    ['growth_pct', '📈 Maior crescimento percentual consolidado (%)'],
+    ['growth_abs', '➕ Maior ganho absoluto de seguidores (+volume)'],
+    ['peak_net_pct', '🔥 Maior explosão em uma única mídia (% de ponta)'],
+    ['cross_media', '⚡ Mais mídias crescendo simultaneamente (efeito viral)'],
+    ['cost_benefit', '🎯 Melhor oportunidade 0–200 mil (aceleração × porte)'],
+    ['total_reach', '👑 Maior alcance total consolidado (5 mídias)'],
+    ['media_reach', '📊 Maior alcance na(s) plataforma(s) selecionada(s)'],
+    ['smallest_reach', '🌱 Menor porte / novos talentos primeiro (0 → maior)'],
+    ['net_instagram', '📸 Maior base no Instagram'],
+    ['net_spotify', '🎧 Maior base no Spotify'],
+    ['net_youtube', '▶️ Maior base no YouTube'],
+    ['net_tiktok', '🎵 Maior base no TikTok'],
+    ['net_deezer', '💿 Maior base no Deezer'],
+    ['name_asc', '🔤 Ordem alfabética (A → Z)']
   ]) {
     sortSelect.append(new Option(txt, val));
   }
@@ -1943,14 +1953,59 @@
       const aHas = x.artist.hasCollectedMetric ? 1 : 0;
       const bHas = y.artist.hasCollectedMetric ? 1 : 0;
       if (aHas !== bHas) return bHas - aHas;
+
       if (sortBy === 'growth_pct') {
         return y.meta.relevantGrowthPct - x.meta.relevantGrowthPct || y.meta.totalReach - x.meta.totalReach;
       }
       if (sortBy === 'growth_abs') {
         return y.meta.relevantGrowthAbs - x.meta.relevantGrowthAbs || y.meta.totalReach - x.meta.totalReach;
       }
+      if (sortBy === 'peak_net_pct') {
+        const xPeak = x.meta.bestGrowthPct != null ? Number(x.meta.bestGrowthPct) : -9999;
+        const yPeak = y.meta.bestGrowthPct != null ? Number(y.meta.bestGrowthPct) : -9999;
+        return yPeak - xPeak || y.meta.relevantGrowthPct - x.meta.relevantGrowthPct;
+      }
+      if (sortBy === 'cross_media') {
+        return (
+          y.meta.growingNetworksCount - x.meta.growingNetworksCount ||
+          y.meta.relevantGrowthPct - x.meta.relevantGrowthPct ||
+          y.meta.totalReach - x.meta.totalReach
+        );
+      }
+      if (sortBy === 'cost_benefit') {
+        // Prioriza artistas na janela de contratação (0 a 200k) com alta aceleração % e múltiplas mídias crescendo
+        const scoreSweetSpot = m => {
+          const isSweetTier = m.maxSingleReach > 0 && m.maxSingleReach <= 200_000 ? 1 : 0;
+          const gPct = m.relevantGrowthPct > -999 ? Math.max(0, m.relevantGrowthPct) : 0;
+          return isSweetTier * 10000 + gPct * 10 + m.growingNetworksCount * 25;
+        };
+        return scoreSweetSpot(y.meta) - scoreSweetSpot(x.meta) || y.meta.relevantGrowthPct - x.meta.relevantGrowthPct;
+      }
       if (sortBy === 'media_reach') {
         return y.meta.relevantReach - x.meta.relevantReach || y.meta.totalReach - x.meta.totalReach;
+      }
+      if (sortBy === 'smallest_reach') {
+        const xR = x.meta.maxSingleReach > 0 ? x.meta.maxSingleReach : Infinity;
+        const yR = y.meta.maxSingleReach > 0 ? y.meta.maxSingleReach : Infinity;
+        return xR - yR || y.meta.relevantGrowthPct - x.meta.relevantGrowthPct;
+      }
+      if (sortBy === 'net_instagram') {
+        return (Number(y.artist.media?.Instagram?.value) || -1) - (Number(x.artist.media?.Instagram?.value) || -1);
+      }
+      if (sortBy === 'net_spotify') {
+        return (Number(y.artist.media?.Spotify?.value) || -1) - (Number(x.artist.media?.Spotify?.value) || -1);
+      }
+      if (sortBy === 'net_youtube') {
+        return (Number(y.artist.media?.YouTube?.value) || -1) - (Number(x.artist.media?.YouTube?.value) || -1);
+      }
+      if (sortBy === 'net_tiktok') {
+        return (Number(y.artist.media?.TikTok?.value) || -1) - (Number(x.artist.media?.TikTok?.value) || -1);
+      }
+      if (sortBy === 'net_deezer') {
+        return (Number(y.artist.media?.Deezer?.value) || -1) - (Number(x.artist.media?.Deezer?.value) || -1);
+      }
+      if (sortBy === 'name_asc') {
+        return x.artist.name.localeCompare(y.artist.name, 'pt-BR');
       }
       return y.meta.totalReach - x.meta.totalReach || y.meta.maxSingleReach - x.meta.maxSingleReach || x.artist.name.localeCompare(y.artist.name, 'pt-BR');
     });

@@ -6,6 +6,7 @@ export const FREE_MOTOR_CAPABILITIES={
  Instagram:{locate_profile:true,identify_artist:true,official_link:true,followers:'Parcial (observação ou importação autorizada)',monthly_listeners:'—',automated_collection:'Limitada',municipal_audience:'Não (exige relatório fornecido pelo artista)'},
  YouTube:{locate_profile:true,identify_artist:true,official_link:true,subscribers:'Automático (YouTube Data API v3)',monthly_listeners:'—',automated_collection:'Operacional (inscritos e visualizações públicas)',municipal_audience:'Apenas com YouTube Analytics autorizado ou relatório do artista'},
  Spotify:{locate_profile:true,identify_artist:true,official_link:true,followers:'Limitado (observação ou importação autorizada)',monthly_listeners:'Parcial (observação ou relatório Spotify for Artists)',automated_collection:'Limitada',municipal_audience:'Não (exige relatório fornecido pelo artista)'},
+ Deezer:{locate_profile:true,identify_artist:true,official_link:true,followers:'Automático (Deezer Simple API pública — nb_fan e nb_album, 50 req/5s UTF-8 JSON/XML)',monthly_listeners:'—',automated_collection:'Operacional (API aberta sem chave)',municipal_audience:'Não (API pública fornece indicadores nacionais e discografia)'},
  TikTok:{locate_profile:true,identify_artist:true,official_link:true,followers:'Parcial (observação ou importação autorizada)',monthly_listeners:'—',automated_collection:'Limitada',municipal_audience:'Não (exige relatório fornecido pelo artista)'}
 };
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/^@/,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -45,7 +46,7 @@ function rank(name,q){
 function local(db,sql,q){if(!db)return [];let results=[];for(const r of db.prepare(sql).iterate()){const score=rank(r.name,q);if(score<99){results.push({...r,score});if(results.length>100)results.sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name)).splice(40);}}return results.sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name)).slice(0,40).map(({score,...r})=>r);}
 async function api(params,fetcher){const u=new URL('https://www.wikidata.org/w/api.php');u.search=new URLSearchParams({format:'json',formatversion:'2',...params});const r=await fetcher(u,{headers:{'User-Agent':process.env.RADAR_WIKIDATA_USER_AGENT||'RadarDeTalentos/1.0 (https://radar-de-talentos-nu.vercel.app/)','Accept':'application/json'},signal:AbortSignal.timeout(10000),redirect:'error'});if(!r.ok)throw Error('Wikidata HTTP '+r.status);const data=await r.json();if(data.error)throw Error('Wikidata indisponível');return data;}
 function vals(e,p){return (e.claims?.[p]??[]).filter(c=>c.rank!=='deprecated'&&c.mainsnak?.snaktype==='value').map(c=>c.mainsnak.datavalue?.value);}
-function profileHints(e){const out=[];const fields=[['Instagram','P2003',/^[A-Za-z0-9_.]{1,30}$/,'https://instagram.com/'],['YouTube','P2397',/^UC[A-Za-z0-9_-]{22}$/,'https://youtube.com/channel/'],['Spotify','P1902',/^[A-Za-z0-9]{22}$/,'https://open.spotify.com/artist/'],['TikTok','P7085',/^[A-Za-z0-9_.]{1,24}$/,'https://tiktok.com/@']];for(const [network,p,re,base] of fields){for(const v of vals(e,p)){if(typeof v==='string'&&re.test(v))out.push({network,url:base+v,observations:[]});}}return [...new Map(out.map(x=>[x.url,x])).values()];}
+function profileHints(e){const out=[];const fields=[['Instagram','P2003',/^[A-Za-z0-9_.]{1,30}$/,'https://instagram.com/'],['YouTube','P2397',/^UC[A-Za-z0-9_-]{22}$/,'https://youtube.com/channel/'],['Spotify','P1902',/^[A-Za-z0-9]{22}$/,'https://open.spotify.com/artist/'],['TikTok','P7085',/^[A-Za-z0-9_.]{1,24}$/,'https://tiktok.com/@'],['Deezer','P2722',/^\d{1,15}$/,'https://deezer.com/artist/']];for(const [network,p,re,base] of fields){for(const v of vals(e,p)){if(typeof v==='string'&&re.test(v))out.push({network,url:base+v,observations:[]});}}return [...new Map(out.map(x=>[x.url,x])).values()];}
 function officialWebsite(e){for(const v of vals(e,'P856')){if(typeof v==='string'){try{const u=new URL(v);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}}}return null;}
 function entity(e){if(!e||e.missing||!qid(e.id))return null;const types=vals(e,'P31').map(x=>x?.id);const occupations=vals(e,'P106');const profiles=profileHints(e);const site=officialWebsite(e);if(!types.some(x=>['Q5','Q215380','Q2088357','Q5741069','Q216337','Q43229'].includes(x))||types.includes('Q5')&&!occupations.length&&!profiles.length&&!site)return null;const name=e.labels?.pt?.value??e.labels?.en?.value??Object.values(e.labels??{})[0]?.value;if(typeof name!=='string'||!name.trim()||name.length>500)return null;const mbids=vals(e,'P434').filter(mbid);return {external_id:e.id,name,description:e.descriptions?.pt?.value??e.descriptions?.en?.value??'',evidence_url:'https://www.wikidata.org/wiki/'+e.id,official_website:site,musicbrainz_id:mbids[0]??null,profiles,state:'pending_identity',source:WIKI};}
 async function entities(ids,fetcher){if(!ids.length)return [];const data=await api({action:'wbgetentities',ids:ids.join('|'),props:'labels|descriptions|claims',languages:'pt|en',languagefallback:'1'},fetcher);if(!data.entities||typeof data.entities!=='object')throw Error('Resposta inválida');return ids.map(id=>entity(data.entities[id])).filter(Boolean);}
@@ -69,7 +70,105 @@ export function extractSocialProfileFromUrl(rawUrl){
  if(host==='tiktok.com'&&segs.length===1&&/^@[A-Za-z0-9_.]{1,24}$/.test(segs[0])){
   return {network:'TikTok',url:`https://tiktok.com/${segs[0]}`,observations:[]};
  }
+ if(host==='deezer.com'){
+  const artIdx=segs.indexOf('artist');
+  if(artIdx>=0&&/^\d{1,15}$/.test(segs[artIdx+1]??'')){
+   return {network:'Deezer',url:`https://deezer.com/artist/${segs[artIdx+1]}`,observations:[]};
+  }
+ }
  return null;
+}
+
+// Controle de cota oficial da API Simples do Deezer: máximo de 50 solicitações a cada 5 segundos (UTF-8)
+const deezerWindowTimestamps=[];
+export function checkDeezerQuota(nowMs=Date.now()){
+ while(deezerWindowTimestamps.length&&nowMs-deezerWindowTimestamps[0]>=5000){
+  deezerWindowTimestamps.shift();
+ }
+ if(deezerWindowTimestamps.length>=50){
+  return {allowed:false,remaining:0,windowMs:5000,limit:50};
+ }
+ deezerWindowTimestamps.push(nowMs);
+ return {allowed:true,remaining:50-deezerWindowTimestamps.length,windowMs:5000,limit:50};
+}
+
+export const DEEZER_API_SPEC={
+ baseUrl:'https://api.deezer.com',
+ pattern:'https://api.deezer.com/version/service/id/method/?parameters',
+ quota:{requests:50,perSeconds:5,description:'50 solicitações a cada 5 segundos'},
+ encoding:'UTF-8',
+ rfc:'http://tools.ietf.org/html/rfc2279',
+ formats:{
+  json:{accept:'application/json; charset=utf-8',ext:'.json'},
+  jsonp:{accept:'application/json; charset=utf-8',ext:'.json'},
+  xml:{accept:'application/xml, text/xml; charset=utf-8',ext:'.xml'},
+  php:{accept:'application/xml, application/json; charset=utf-8',ext:'.php'}
+ }
+};
+
+export async function searchDeezerSimpleApi(query,{index=0,limit=5,output='json',fetcher=fetch}={}){
+ const q=queryText(query);
+ const fmtKey=String(output||'json').toLowerCase();
+ const fmtSpec=DEEZER_API_SPEC.formats[fmtKey]||DEEZER_API_SPEC.formats.json;
+ const quota=checkDeezerQuota();
+ if(!quota.allowed)throw Error('Cota da API Deezer excedida (máximo 50 solicitações a cada 5 segundos)');
+ const u=new URL('https://api.deezer.com/search/artist/');
+ const params=new URLSearchParams({q,index:String(Math.max(0,Number(index)||0)),limit:String(Math.min(50,Math.max(1,Number(limit)||5)))});
+ if(fmtKey!=='json')params.set('output',fmtKey);
+ u.search=params;
+ const r=await fetcher(u,{
+  headers:{
+   'Accept':fmtSpec.accept,
+   'Accept-Charset':'utf-8',
+   'User-Agent':process.env.RADAR_WIKIDATA_USER_AGENT||'RadarDeTalentos/1.0'
+  },
+  signal:AbortSignal.timeout(8000)
+ });
+ if(!r.ok)throw Error('Deezer API HTTP '+r.status);
+ if(fmtKey==='xml'){
+  const xmlText=await r.text();
+  const items=[];
+  const tagVal=(blk,t)=>{const m=new RegExp(`<${t}>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([^<]*))<\\/${t}>`,'i').exec(blk);return (m?.[1]??m?.[2]??'').trim();};
+  for(const m of xmlText.matchAll(/<artist>([\s\S]*?)<\/artist>/gi)){
+   const block=m[1];
+   const id=tagVal(block,'id');
+   const name=tagVal(block,'name');
+   const link=tagVal(block,'link');
+   const nbFan=tagVal(block,'nb_fan');
+   const nbAlbum=tagVal(block,'nb_album');
+   if(id&&/^\d+$/.test(id)){
+    items.push({
+     id:Number(id),
+     name,
+     url:`https://deezer.com/artist/${id}`,
+     link:link||`https://www.deezer.com/artist/${id}`,
+     nb_fan:nbFan&&/^\d+$/.test(nbFan)?Number(nbFan):null,
+     nb_album:nbAlbum&&/^\d+$/.test(nbAlbum)?Number(nbAlbum):null,
+     network:'Deezer',
+     source:'deezer-simple-api-xml'
+    });
+   }
+  }
+  return {status:'ok',format:'xml',encoding:'UTF-8',quota,rawXml:xmlText,artists:items};
+ }
+ const data=await r.json();
+ const list=Array.isArray(data?.data)?data.data:[];
+ const artists=list
+  .filter(x=>x?.id&&/^\d+$/.test(String(x.id)))
+  .map(x=>({
+   id:Number(x.id),
+   name:String(x.name||'').trim(),
+   url:`https://deezer.com/artist/${x.id}`,
+   link:x.link||`https://www.deezer.com/artist/${x.id}`,
+   nb_fan:Number.isSafeInteger(Number(x.nb_fan))?Number(x.nb_fan):null,
+   nb_album:Number.isSafeInteger(Number(x.nb_album))?Number(x.nb_album):null,
+   picture_medium:x.picture_medium||null,
+   radio:Boolean(x.radio),
+   tracklist:x.tracklist||`https://api.deezer.com/artist/${x.id}/top?limit=50`,
+   network:'Deezer',
+   source:'deezer-simple-api'
+  }));
+ return {status:'ok',format:fmtKey,encoding:'UTF-8',quota,total:data?.total??artists.length,artists};
 }
 
 function mbProfilesFromRelations(relations){
@@ -164,7 +263,7 @@ export function crossValidateIdentity({name,wikidata=[],musicbrainz=[],braveProf
  for(const b of braveProfiles)add(b.network,b.url,BRAVE);
  for(const lp of localProfiles)if(lp?.network&&lp?.url)add(lp.network,lp.url,lp.source||'radar-catalog');
  const profiles=[...byNet.values()];
- const networksCovered=['Instagram','YouTube','Spotify','TikTok'].map(net=>({
+ const networksCovered=['Instagram','YouTube','Spotify','Deezer','TikTok'].map(net=>({
   network:net,
   located:profiles.some(p=>p.network===net),
   profiles:profiles.filter(p=>p.network===net),
@@ -247,7 +346,21 @@ export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBra
    }
   }catch{}
  }
-   if(!result.youtubeChannels?.length&&fetcher===fetch){try{const ytHtml=await fetcher(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=EgIQAg%253D%253D`,{headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'},signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.text():'');const mUc=/"channelId":"(UC[A-Za-z0-9_-]{22})"/i.exec(ytHtml);if(mUc?.[1]){const url=`https://youtube.com/channel/${mUc[1]}`;result.youtubeChannels=[{network:'YouTube',id:mUc[1],title:q,url,source:'youtube-web-channel'}];localProfiles.push({network:'YouTube',url,source:'youtube-web-channel'});}}catch{}}result.crossValidation=crossValidateIdentity({name:q,wikidata:result.external,musicbrainz:result.musicbrainz,braveProfiles:result.brave.profiles,localProfiles});
+   if(!result.youtubeChannels?.length&&fetcher===fetch){try{const ytHtml=await fetcher(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=EgIQAg%253D%253D`,{headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'},signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.text():'');const mUc=/"channelId":"(UC[A-Za-z0-9_-]{22})"/i.exec(ytHtml);if(mUc?.[1]){const url=`https://youtube.com/channel/${mUc[1]}`;result.youtubeChannels=[{network:'YouTube',id:mUc[1],title:q,url,source:'youtube-web-channel'}];localProfiles.push({network:'YouTube',url,source:'youtube-web-channel'});}}catch{}}
+   if(fetcher===fetch){
+    try{
+     const dzRes=await searchDeezerSimpleApi(q,{index:0,limit:5,output:'json',fetcher});
+     if(dzRes?.artists?.length){
+      result.deezerArtists=dzRes.artists;
+      result.sources.deezer='ok';
+      const bestDz=dzRes.artists.find(a=>norm(a.name)===norm(q))||dzRes.artists.find(a=>norm(a.name).includes(norm(q)))||dzRes.artists[0];
+      if(bestDz)localProfiles.push({network:'Deezer',url:bestDz.url,source:'deezer-simple-api'});
+     }
+    }catch{
+     result.sources.deezer='unavailable';
+    }
+   }
+   result.crossValidation=crossValidateIdentity({name:q,wikidata:result.external,musicbrainz:result.musicbrainz,braveProfiles:result.brave.profiles,localProfiles});
  return result;
 }
 export async function saveWikidata(db,id,{fetcher=fetch}={}){if(!qid(id))throw Error('Identificador Wikidata inválido');const [row]=await entities([id],fetcher);if(!row)throw Error('Entidade não elegível');source(db,WIKI);const candidateId=hash(WIKI,id);const prior=db.prepare('SELECT id FROM candidates WHERE id=?').get(candidateId);if(prior)return detail(db,candidateId); // não alterar perfil anterior sem revisão

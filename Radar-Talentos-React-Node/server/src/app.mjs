@@ -7,6 +7,7 @@ import { acquisitionStatus } from './acquisition.mjs';
 import { getCrossMenuSummary, getDemographicsSummary, getArtistMediaStats, answerRadarAiQuery } from './menu-integration.mjs';
 import { buildReportsHub, buildCsvDocument, runEngineExtractionForReports } from './reports.mjs';
 import { handleDiscovery } from './discovery/http.mjs';
+import { searchDeezerSimpleApi, DEEZER_API_SPEC } from './discovery/global-search.mjs';
 import { handleUsersApi } from './users.mjs';
 import { openDiscovery, listCandidates } from './discovery/engine.mjs';
 import { discoveryStatus } from './discovery.mjs';
@@ -454,7 +455,8 @@ export function createRadarServer({
           youtube: { configured: Boolean(process.env.YOUTUBE_API_KEY && String(process.env.YOUTUBE_API_KEY).trim()) },
           brave: { configured: Boolean(process.env.BRAVE_SEARCH_API_KEY && String(process.env.BRAVE_SEARCH_API_KEY).trim()) },
           wikidata: { configured: true },
-          musicbrainz: { configured: true }
+          musicbrainz: { configured: true },
+          deezer: { configured: true, spec: DEEZER_API_SPEC }
         };
         let extra = {
           sources: [],
@@ -597,6 +599,37 @@ export function createRadarServer({
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
           req.method === 'HEAD' ? undefined : JSON.stringify(hub)
         );
+        return;
+      }
+
+      if (path === '/api/radar/deezer-search') {
+        const sp = new URL(req.url, 'http://localhost').searchParams;
+        const q = (sp.get('q') || '').trim();
+        const index = Number(sp.get('index') || 0);
+        const limit = Number(sp.get('limit') || 5);
+        const output = (sp.get('output') || 'json').toLowerCase();
+        if (!q || q.length < 2) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(
+            JSON.stringify({ error: 'Informe o parâmetro q (nome do artista)', spec: DEEZER_API_SPEC })
+          );
+          return;
+        }
+        try {
+          const result = await searchDeezerSimpleApi(q, { index, limit, output });
+          if (output === 'xml' && sp.get('raw') === '1' && result.rawXml) {
+            res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              req.method === 'HEAD' ? undefined : result.rawXml
+            );
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            req.method === 'HEAD' ? undefined : JSON.stringify({ ...result, spec: DEEZER_API_SPEC })
+          );
+        } catch (err) {
+          res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' }).end(
+            JSON.stringify({ error: err.message || 'Falha ao consultar API Simples do Deezer', spec: DEEZER_API_SPEC })
+          );
+        }
         return;
       }
 

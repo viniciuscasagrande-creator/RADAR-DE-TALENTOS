@@ -45,7 +45,7 @@ export function openDatabase(filename = databasePath()) {
     db.exec(`CREATE TABLE IF NOT EXISTS metric_current (
       account_id TEXT NOT NULL,
       talent_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
-      network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok')),
+      network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok','Deezer')),
       metric TEXT NOT NULL,
       value INTEGER CHECK(value IS NULL OR value >= 0),
       observed_on TEXT,
@@ -86,7 +86,7 @@ export function openDatabase(filename = databasePath()) {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS media_metric_series (
       talent_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
-      network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok')),
+      network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok','Deezer')),
       metric TEXT NOT NULL,
       observed_on TEXT NOT NULL,
       value INTEGER NOT NULL CHECK(value >= 0),
@@ -110,6 +110,98 @@ export function openDatabase(filename = databasePath()) {
       observed_on TEXT NOT NULL,
       collected_at TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS deezer_repertoire (
+      talent_id TEXT PRIMARY KEY REFERENCES talents(id) ON DELETE CASCADE,
+      deezer_id TEXT,
+      albums_count INTEGER CHECK(albums_count IS NULL OR albums_count >= 0),
+      fans_count INTEGER CHECK(fans_count IS NULL OR fans_count >= 0),
+      radio_enabled INTEGER NOT NULL DEFAULT 1 CHECK(radio_enabled IN (0,1)),
+      top_tracks_json TEXT NOT NULL DEFAULT '[]',
+      picture_url TEXT,
+      source TEXT NOT NULL,
+      source_type TEXT NOT NULL DEFAULT 'oficial' CHECK(source_type IN ('oficial','relatorio_autorizado','observado')),
+      evidence_url TEXT NOT NULL,
+      observed_on TEXT NOT NULL,
+      collected_at TEXT NOT NULL
+    ) STRICT;`);
+
+    db.prepare("INSERT OR IGNORE INTO network_metrics(network, metric) VALUES ('Deezer', 'followers'), ('Deezer', 'albums_count')").run();
+
+    // Atualiza tabelas existentes em disco para aceitar 'Deezer' na restrição CHECK(network IN (...))
+    const needsDeezerUpgrade = tableName => {
+      const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").get(tableName);
+      return Boolean(row?.sql && !row.sql.includes("'Deezer'"));
+    };
+    if (needsDeezerUpgrade('commercial_accounts') || needsDeezerUpgrade('metric_current') || needsDeezerUpgrade('media_metric_series')) {
+      db.exec('PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE;');
+      try {
+        if (needsDeezerUpgrade('commercial_accounts')) {
+          db.exec(`
+            DROP VIEW IF EXISTS commercial_observations;
+            CREATE TABLE commercial_accounts_new (
+              id TEXT PRIMARY KEY,
+              talent_id TEXT NOT NULL REFERENCES talents(id),
+              network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok','Deezer')),
+              url TEXT NOT NULL,
+              identity_source TEXT NOT NULL,
+              UNIQUE(network,url)
+            ) STRICT;
+            INSERT INTO commercial_accounts_new SELECT id, talent_id, network, url, identity_source FROM commercial_accounts;
+            DROP TABLE commercial_accounts;
+            ALTER TABLE commercial_accounts_new RENAME TO commercial_accounts;
+            CREATE VIEW commercial_observations AS
+              SELECT a.talent_id,a.network,a.url,s.metric,s.observed_on,s.value,s.source
+              FROM commercial_accounts a JOIN commercial_snapshots s ON s.account_id=a.id;
+          `);
+        }
+        if (needsDeezerUpgrade('metric_current')) {
+          db.exec(`
+            CREATE TABLE metric_current_new (
+              account_id TEXT NOT NULL,
+              talent_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+              network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok','Deezer')),
+              metric TEXT NOT NULL,
+              value INTEGER CHECK(value IS NULL OR value >= 0),
+              observed_on TEXT,
+              collected_at TEXT NOT NULL,
+              source TEXT NOT NULL,
+              status TEXT NOT NULL DEFAULT 'available' CHECK(status IN ('available','pending_source','pending_auth','error')),
+              status_detail TEXT NOT NULL DEFAULT '',
+              PRIMARY KEY(account_id, metric)
+            ) STRICT;
+            INSERT INTO metric_current_new SELECT account_id, talent_id, network, metric, value, observed_on, collected_at, source, status, status_detail FROM metric_current;
+            DROP TABLE metric_current;
+            ALTER TABLE metric_current_new RENAME TO metric_current;
+          `);
+        }
+        if (needsDeezerUpgrade('media_metric_series')) {
+          db.exec(`
+            CREATE TABLE media_metric_series_new (
+              talent_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+              network TEXT NOT NULL CHECK(network IN ('Instagram','YouTube','Spotify','TikTok','Deezer')),
+              metric TEXT NOT NULL,
+              observed_on TEXT NOT NULL,
+              value INTEGER NOT NULL CHECK(value >= 0),
+              source TEXT NOT NULL,
+              source_type TEXT NOT NULL DEFAULT 'observado' CHECK(source_type IN ('oficial','relatorio_autorizado','observado','calculado')),
+              evidence_url TEXT NOT NULL,
+              collected_at TEXT NOT NULL,
+              methodology TEXT NOT NULL DEFAULT '',
+              PRIMARY KEY(talent_id, network, metric, observed_on, source)
+            ) STRICT;
+            INSERT INTO media_metric_series_new SELECT talent_id, network, metric, observed_on, value, source, source_type, evidence_url, collected_at, methodology FROM media_metric_series;
+            DROP TABLE media_metric_series;
+            ALTER TABLE media_metric_series_new RENAME TO media_metric_series;
+          `);
+        }
+        db.exec('COMMIT; PRAGMA foreign_keys = ON;');
+      } catch (e) {
+        try { db.exec('ROLLBACK; PRAGMA foreign_keys = ON;'); } catch {}
+        throw e;
+      }
+    }
+
+    db.exec(`
     CREATE TABLE IF NOT EXISTS metric_review_quarantine (
       id TEXT PRIMARY KEY,
       talent_id TEXT NOT NULL,

@@ -9,8 +9,8 @@ const defaultDiscoveryDb=()=>{const cfg=process.env.DISCOVERY_DB||'data/discover
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const now=()=>new Date().toISOString();
 const need=(v,label,max=500)=>{if(typeof v!=='string'||!v.trim()||v.length>max)throw Error('Inválido: '+label);return v.trim()};
-const nets={Instagram:['followers','views','likes','comments'],YouTube:['subscribers','views','likes','comments'],Spotify:['monthly_listeners','followers','streams'],TikTok:['followers','views','likes','comments']};
-const hosts={Instagram:'instagram.com',YouTube:'youtube.com',Spotify:'open.spotify.com',TikTok:'tiktok.com'};
+const nets={Instagram:['followers','views','likes','comments'],YouTube:['subscribers','views','likes','comments'],Spotify:['monthly_listeners','followers','streams'],TikTok:['followers','views','likes','comments'],Deezer:['followers','albums_count']};
+const hosts={Instagram:'instagram.com',YouTube:'youtube.com',Spotify:'open.spotify.com',TikTok:'tiktok.com',Deezer:'deezer.com'};
 export function profileUrl(network,raw){const u=new URL(need(raw,'URL',2000));if(!hosts[network]||u.protocol!=='https:'||u.username||u.password||u.port||![hosts[network],'www.'+hosts[network]].includes(u.hostname))throw Error('URL de perfil inválida');const p=u.pathname.replace(/\/$/,'');if(!p||p==='/')throw Error('Perfil sem identificador');return 'https://'+hosts[network]+p;}
 function evidenceUrl(raw){const u=new URL(need(raw,'evidência',2000));if(u.protocol!=='https:'||u.username||u.password)throw Error('Evidência HTTPS obrigatória');return u.href;}
 export function isIdentityCatalogUrl(raw){try{const h=new URL(raw).hostname.toLowerCase();return ['wikidata.org','musicbrainz.org','wikipedia.org'].some(d=>h===d||h.endsWith('.'+d));}catch{return false;}}
@@ -80,9 +80,9 @@ export function publishIdentityOnly(db,radar,id){
  const target=c.radar_id??'discovery-'+id.slice(0,32);const existing=radar.prepare('SELECT id,name,blocked FROM talents WHERE id=?').get(target);
  if(c.radar_id&&!existing)throw Error('ID Radar informado não existe');if(existing&&(existing.name!==c.name||existing.blocked))throw Error('Talento divergente');
  if(!existing&&radar.prepare('SELECT id FROM talents WHERE lower(trim(name))=lower(trim(?))').get(c.name))throw Error('Nome já cadastrado; revise e vincule o ID existente');
- const primaryMetric={Instagram:'followers',YouTube:'subscribers',Spotify:'monthly_listeners',TikTok:'followers'};
- const fallbackStatus={Instagram:'pending_source',YouTube:'pending_source',Spotify:'pending_source',TikTok:'pending_auth'};
- const fallbackLabel={Instagram:'Coleta automática restrita · Aguardando observação ou CSV autorizado',YouTube:'Canal vinculado · Aguardando coleta YouTube Data API v3',Spotify:'Fonte pendente · Ouvintes mensais exigem observação ou relatório autorizado',TikTok:'Autorização pendente · Métrica exige observação ou relatório autorizado'};
+ const primaryMetric={Instagram:'followers',YouTube:'subscribers',Spotify:'monthly_listeners',TikTok:'followers',Deezer:'followers'};
+ const fallbackStatus={Instagram:'pending_source',YouTube:'pending_source',Spotify:'pending_source',TikTok:'pending_auth',Deezer:'pending_source'};
+ const fallbackLabel={Instagram:'Coleta automática restrita · Aguardando observação ou CSV autorizado',YouTube:'Canal vinculado · Aguardando coleta YouTube Data API v3',Spotify:'Fonte pendente · Ouvintes mensais exigem observação ou relatório autorizado',TikTok:'Autorização pendente · Métrica exige observação ou relatório autorizado',Deezer:'Perfil vinculado · Aguardando coleta Deezer Simple API'};
  const stamp=now();let linked=0;
  radar.exec('BEGIN IMMEDIATE');try{
   if(!existing)radar.prepare('INSERT INTO talents(id,name,entity_type,blocked) VALUES(?,?,?,0)').run(target,c.name,'person');

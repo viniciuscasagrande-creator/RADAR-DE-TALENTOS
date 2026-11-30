@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { addOpenProfile, confirmOpenProfile, openConfirmed, recordOpenMetric, openCurrent, purgeOpen } from './open-social.mjs';
 import { suggestRadarId, purgeBulkSuggestions, prospectYoutubeBulk } from './youtube-bulk.mjs';
 import { addYoutubeProfile, confirmYoutube, confirmedYoutube, collectYoutube, youtubeCurrent, searchYoutube, purgeYoutube } from './youtube-current.mjs';
-import { globalSearch, saveWikidata, saveMusicBrainz, FREE_MOTOR_CAPABILITIES } from './global-search.mjs';
+import { globalSearch, saveWikidata, saveMusicBrainz, FREE_MOTOR_CAPABILITIES, searchDeezerSimpleApi, checkDeezerQuota, DEEZER_API_SPEC } from './global-search.mjs';
 import { openDiscovery, listCandidates, detail, review, discover, publish, publishIdentityOnly, recordAuthorizedObservation, enrich } from './engine.mjs';
 import { importNationalCsv, importRegionalCsv } from './csv-import.mjs';
 import { syncAllMenusData, distributeVerifiedDiscoveryToRadar, importOfficialAgenda, EXECUTION_PLAN_8_STEPS, formatCompactPtBr } from '../menu-integration.mjs';
@@ -593,7 +593,148 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
     }
   }
 
-  return { youtubeWebCollected, instagramCollected, tiktokCollected, discoveredLinks };
+  // 4. Deezer Simple API (https://api.deezer.com — 50 req / 5s, UTF-8 JSON/XML sem necessidade de chave)
+  let deezerCollected = 0;
+  try {
+    c = detail(db, candidateId);
+    let dzProfile = c.profiles.find(p => p.network === 'Deezer' && /\/artist\/(\d+)$/.test(p.url));
+    const normDz = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    let dzSearchMatch = null;
+    if (!dzProfile) {
+      const dzSearch = await searchDeezerSimpleApi(c.name, { index: 0, limit: 5, output: 'json', fetcher }).catch(() => null);
+      const qN = normDz(c.name);
+      dzSearchMatch =
+        (dzSearch?.artists || []).find(a => normDz(a.name) === qN) ||
+        (dzSearch?.artists || []).find(a => qN.length >= 4 && normDz(a.name).includes(qN) && (a.nb_fan || 0) >= 5) ||
+        null;
+      if (dzSearchMatch?.id) {
+        const cleanDz = `https://deezer.com/artist/${dzSearchMatch.id}`;
+        const directSrc = 'emerging-direct-discovery';
+        db.prepare("INSERT INTO sources VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1").run(
+          directSrc,
+          'licensed-file',
+          'Prospecção direta de talento com perfil oficial',
+          1,
+          1
+        );
+        const pid = hash('Deezer\0' + cleanDz);
+        db.prepare('INSERT OR IGNORE INTO profiles VALUES(?,?,?,?,?)').run(pid, candidateId, 'Deezer', cleanDz, directSrc);
+        try {
+          confirmOpenProfile(db, candidateId, {
+            profileId: pid,
+            evidence: `https://api.deezer.com/artist/${dzSearchMatch.id}`,
+            attested: true
+          });
+        } catch {}
+        c = detail(db, candidateId);
+        dzProfile = c.profiles.find(p => p.network === 'Deezer' && p.url === cleanDz);
+        discoveredLinks++;
+      }
+    }
+
+    if (dzProfile) {
+      const dzIdMatch = /\/artist\/(\d+)$/.exec(dzProfile.url);
+      const dzId = dzIdMatch?.[1];
+      if (dzId) {
+        let dzArtist = dzSearchMatch && String(dzSearchMatch.id) === String(dzId) ? dzSearchMatch : null;
+        if (!dzArtist && checkDeezerQuota().allowed) {
+          const rArt = await fetcher(`https://api.deezer.com/artist/${dzId}`, {
+            headers: { Accept: 'application/json; charset=utf-8' },
+            signal: AbortSignal.timeout(8000)
+          }).catch(() => null);
+          if (rArt?.ok) {
+            dzArtist = await rArt.json().catch(() => null);
+          }
+        }
+        const fansVal = Number.isSafeInteger(Number(dzArtist?.nb_fan)) ? Number(dzArtist.nb_fan) : null;
+        const albumsVal = Number.isSafeInteger(Number(dzArtist?.nb_album)) ? Number(dzArtist.nb_album) : null;
+        const evUrl = `https://api.deezer.com/artist/${dzId}`;
+        if (fansVal != null && fansVal > 0) {
+          try {
+            recordOpenMetric(db, candidateId, {
+              profileId: dzProfile.id,
+              metric: 'followers',
+              value: fansVal,
+              observed_at: nowIso,
+              evidence: evUrl,
+              attested: true
+            });
+          } catch {}
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: targetRadarId,
+            network: 'Deezer',
+            url: dzProfile.url,
+            externalId: String(dzId),
+            metric: 'followers',
+            value: fansVal,
+            source: 'Deezer Simple API Oficial (nb_fan)',
+            evidenceUrl: evUrl,
+            nowIso
+          });
+          deezerCollected = 1;
+        }
+        if (albumsVal != null && albumsVal >= 0) {
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: targetRadarId,
+            network: 'Deezer',
+            url: dzProfile.url,
+            externalId: String(dzId),
+            metric: 'albums_count',
+            value: albumsVal,
+            source: 'Deezer Simple API Oficial (nb_album)',
+            evidenceUrl: evUrl,
+            nowIso
+          });
+        }
+        // Coleta top faixas do artista no Deezer (/artist/{id}/top?limit=5)
+        let topTracks = [];
+        if (checkDeezerQuota().allowed) {
+          try {
+            const rTop = await fetcher(`https://api.deezer.com/artist/${dzId}/top?limit=5`, {
+              headers: { Accept: 'application/json; charset=utf-8' },
+              signal: AbortSignal.timeout(8000)
+            });
+            if (rTop?.ok) {
+              const dTop = await rTop.json();
+              if (Array.isArray(dTop?.data)) {
+                topTracks = dTop.data.slice(0, 5).map(t => ({
+                  id: t.id || null,
+                  title: t.title_short || t.title || 'Faixa',
+                  rank: Number.isSafeInteger(Number(t.rank)) ? Number(t.rank) : null,
+                  duration: Number.isSafeInteger(Number(t.duration)) ? Number(t.duration) : null,
+                  album: t.album?.title || null
+                }));
+              }
+            }
+          } catch {}
+        }
+        if (fansVal != null || albumsVal != null || topTracks.length) {
+          try {
+            radar
+              .prepare(
+                'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET deezer_id=excluded.deezer_id,albums_count=COALESCE(excluded.albums_count,deezer_repertoire.albums_count),fans_count=COALESCE(excluded.fans_count,deezer_repertoire.fans_count),radio_enabled=excluded.radio_enabled,top_tracks_json=CASE WHEN excluded.top_tracks_json != "[]" THEN excluded.top_tracks_json ELSE deezer_repertoire.top_tracks_json END,picture_url=COALESCE(excluded.picture_url,deezer_repertoire.picture_url),source=excluded.source,source_type=excluded.source_type,evidence_url=excluded.evidence_url,observed_on=excluded.observed_on,collected_at=excluded.collected_at'
+              )
+              .run(
+                targetRadarId,
+                String(dzId),
+                albumsVal,
+                fansVal,
+                dzArtist?.radio ? 1 : 0,
+                JSON.stringify(topTracks),
+                dzArtist?.picture_medium || null,
+                'Deezer Simple API Oficial',
+                'oficial',
+                evUrl,
+                nowIso.slice(0, 10),
+                nowIso
+              );
+          } catch {}
+        }
+      }
+    }
+  } catch {}
+
+  return { youtubeWebCollected, instagramCollected, tiktokCollected, deezerCollected, discoveredLinks };
 }
 
 export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer = 'admin', fetcher = fetch } = {}) {
@@ -662,7 +803,7 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
               db.prepare('INSERT OR IGNORE INTO profiles VALUES(?,?,?,?,?)').run(pid, candidateId, 'YouTube', cleanYt, directSrc);
             }
           }
-        } else if (['Instagram', 'Spotify', 'TikTok'].includes(ep.network) && String(ep.url).startsWith('https://')) {
+        } else if (['Instagram', 'Spotify', 'TikTok', 'Deezer'].includes(ep.network) && String(ep.url).startsWith('https://')) {
           const cleanSocial = String(ep.url).replace('https://www.', 'https://').replace(/\/$/, '');
           if (!c.profiles.some(x => x.url === cleanSocial)) {
             try {
@@ -793,7 +934,7 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
         }
         confirmYoutube(db, candidateId, p.id, { evidence: autoEv, reviewer });
       } catch {}
-    } else if (['Instagram', 'Spotify', 'TikTok'].includes(p.network)) {
+    } else if (['Instagram', 'Spotify', 'TikTok', 'Deezer'].includes(p.network)) {
       try {
         const indepEv =
           new URL(autoEv).hostname.replace(/^www\./, '') !== new URL(p.url).hostname.replace(/^www\./, '')
@@ -836,6 +977,7 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
     platformValidationMatrix: buildPlatformValidationMatrix(db, detail(db, candidateId)),
     youtubeCollected,
     spotifyCollected,
+    deezerCollected: publicWebStats.deezerCollected || 0,
     instagramCollected: publicWebStats.instagramCollected || 0,
     tiktokCollected: publicWebStats.tiktokCollected || 0,
     distributed: dist.distributed,
@@ -1462,7 +1604,8 @@ export async function handleDiscovery(req, res, { radar, security } = {}) {
             youtube: { configured: Boolean(process.env.YOUTUBE_API_KEY && String(process.env.YOUTUBE_API_KEY).trim()) },
             brave: { configured: Boolean(process.env.BRAVE_SEARCH_API_KEY && String(process.env.BRAVE_SEARCH_API_KEY).trim()) },
             wikidata: { configured: true },
-            musicbrainz: { configured: true }
+            musicbrainz: { configured: true },
+            deezer: { configured: true, spec: DEEZER_API_SPEC }
           },
           counts: {
             candidates: dc('candidates'),
@@ -1520,6 +1663,12 @@ export async function handleDiscovery(req, res, { radar, security } = {}) {
         result = { bulk: await prospectYoutubeBulk(db, radar, { limit: lim }) };
       } else if (action === 'youtube-search') {
         result = { channels: await searchYoutube(v.query) };
+      } else if (action === 'deezer-search') {
+        result = await searchDeezerSimpleApi(v.query, {
+          index: v.index || 0,
+          limit: v.limit || 5,
+          output: v.output || 'json'
+        });
       } else if (action === 'youtube-add') {
         result = addYoutubeProfile(db, v.id, v);
       } else if (action === 'youtube-confirm') {

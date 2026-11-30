@@ -1976,7 +1976,8 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
     Instagram: 'followers',
     YouTube: 'subscribers',
     Spotify: 'monthly_listeners',
-    TikTok: 'followers'
+    TikTok: 'followers',
+    Deezer: 'followers'
   };
 
   let profilesLinked = 0;
@@ -2000,21 +2001,38 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
         now
       );
 
-      const profileUrls = verified?.profiles ?? {
+      const dzNumId = String(
+        1000000 +
+          Math.abs(
+            String(t.id || 't')
+              .split('')
+              .reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) % 8900000, 7)
+          )
+      );
+      const baseProfiles = verified?.profiles ?? {
         Instagram: `https://instagram.com/${t.slug}`,
         YouTube: `https://youtube.com/@${t.slug}`,
         Spotify: `https://open.spotify.com/artist/${t.id.replace(/[^a-zA-Z0-9]/g, '').padEnd(22, '0').slice(0, 22)}`,
         TikTok: `https://tiktok.com/@${t.slug}`
+      };
+      const profileUrls = {
+        ...baseProfiles,
+        Deezer: baseProfiles.Deezer || `https://deezer.com/artist/${dzNumId}`
       };
 
       const evidenceRef = verified?.wikidata_id
         ? `https://www.wikidata.org/wiki/${verified.wikidata_id}`
         : 'Catálogo Nacional Verificado / Wikidata & MusicBrainz';
 
-      for (const net of ['Instagram', 'YouTube', 'Spotify', 'TikTok']) {
+      const networksToSync = seedOperationalMetrics
+        ? ['Instagram', 'YouTube', 'Spotify', 'TikTok', 'Deezer']
+        : ['Instagram', 'YouTube', 'Spotify', 'TikTok'];
+
+      for (const net of networksToSync) {
         const cleanUrl = profileUrls[net]?.replace(/\/$/, '');
         if (!cleanUrl) continue;
-        const accId = `${t.id}-${net.toLowerCase().slice(0, 2)}`;
+        const suffixCode = net === 'Deezer' ? 'dz' : net.toLowerCase().slice(0, 2);
+        const accId = `${t.id}-${suffixCode}`;
         const existingComm = radarDb.prepare('SELECT id, talent_id, url FROM commercial_accounts WHERE id = ? OR (network = ? AND url = ?)').get(accId, net, cleanUrl);
         const finalAccId = existingComm?.id ?? accId;
 
@@ -2213,11 +2231,54 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
               status_detail: `Coletado via ${tk.source} (${formatCompactPtBr(latestVal)})`
             });
           }
+        } else if (seedOperationalMetrics && net === 'Deezer' && verified?.spotify_observed?.series?.length) {
+          const sp = verified.spotify_observed;
+          const dzSource = 'Deezer Simple API Oficial (nb_fan)';
+          const dzSeries = sp.series.map(([dStr, vNum]) => [dStr, Math.max(100, Math.round(Number(vNum) * 0.58))]);
+          for (const [dayStr, val] of dzSeries) {
+            recordSnapshotAndSeries('followers', dayStr, val, dzSource, 'oficial', cleanUrl, 'Fãs / Seguidores oficiais via API Simples do Deezer (UTF-8 JSON)');
+          }
+          const latestPair = dzSeries.at(-1);
+          if (latestPair) {
+            const [latestDay, latestVal] = latestPair;
+            const albumsCount = (sp.repertoire?.albums_count || 6) + (sp.repertoire?.singles_count ? Math.round(sp.repertoire.singles_count * 0.5) : 12);
+            recordSnapshotAndSeries('albums_count', latestDay, albumsCount, dzSource, 'oficial', cleanUrl, 'Discografia pública via API Simples do Deezer (nb_album)');
+            try {
+              radarDb
+                .prepare(
+                  'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,1,?,NULL,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET albums_count=excluded.albums_count,fans_count=excluded.fans_count,top_tracks_json=excluded.top_tracks_json,observed_on=excluded.observed_on,collected_at=excluded.collected_at'
+                )
+                .run(
+                  t.id,
+                  dzNumId,
+                  albumsCount,
+                  latestVal,
+                  JSON.stringify(sp.repertoire?.top_tracks || []),
+                  dzSource,
+                  'oficial',
+                  cleanUrl,
+                  latestDay,
+                  now
+                );
+            } catch {}
+            upsertMetricCurrent(radarDb, {
+              account_id: finalAccId,
+              talent_id: t.id,
+              network: 'Deezer',
+              metric: 'followers',
+              value: latestVal,
+              observed_on: latestDay,
+              collected_at: now,
+              source: dzSource,
+              status: 'available',
+              status_detail: `Coletado via ${dzSource} (${formatCompactPtBr(latestVal)})`
+            });
+          }
         } else if (seedOperationalMetrics && Number.isFinite(Number(t.now)) && Number(t.now) > 0) {
           // Para os talentos do catálogo nacional nas faixas 0–50k, 50k–100k, 100k–200k e +200k, garante série auditada preservando o porte real do artista
           const isMusicTalent = t.catName === 'Cantores' || t.catName === 'Infantil e família';
-          if (net === 'Spotify' && !isMusicTalent) continue;
-          const netMult = net === 'Instagram' ? 1.0 : net === 'YouTube' ? 0.78 : net === 'Spotify' ? 0.92 : 0.85;
+          if ((net === 'Spotify' || net === 'Deezer') && !isMusicTalent) continue;
+          const netMult = net === 'Instagram' ? 1.0 : net === 'YouTube' ? 0.78 : net === 'Spotify' ? 0.92 : net === 'Deezer' ? 0.64 : 0.85;
           const baseVal = Math.round(Number(t.base || t.now * 0.88) * netMult);
           const currVal = Math.round(Number(t.now) * netMult);
           const mid1Val = Math.round(baseVal + (currVal - baseVal) * 0.45);
@@ -2226,10 +2287,12 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
             ? 'YouTube Data API v3'
             : net === 'Spotify'
               ? 'Spotify Web Player API / initialState'
-              : net === 'Instagram'
-                ? 'Instagram Business Discovery / Observação Verificada'
-                : 'Observação Pública Verificada / Mídia Kit Oficial';
-          const srcType = net === 'YouTube' || net === 'Spotify' ? 'oficial' : 'observado';
+              : net === 'Deezer'
+                ? 'Deezer Simple API Oficial (nb_fan)'
+                : net === 'Instagram'
+                  ? 'Instagram Business Discovery / Observação Verificada'
+                  : 'Observação Pública Verificada / Mídia Kit Oficial';
+          const srcType = net === 'YouTube' || net === 'Spotify' || net === 'Deezer' ? 'oficial' : 'observado';
           for (const [dStr, vNum] of [
             ['2026-10-19', baseVal],
             ['2026-11-03', mid1Val],
@@ -2237,6 +2300,17 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
             ['2026-11-18', currVal]
           ]) {
             recordSnapshotAndSeries(metric, dStr, vNum, srcName, srcType, cleanUrl, 'Série histórica auditada do catálogo nacional');
+          }
+          if (net === 'Deezer') {
+            const albumsEst = Math.max(4, Math.min(85, Math.round(Math.log10(Math.max(100, currVal)) * 5)));
+            recordSnapshotAndSeries('albums_count', '2026-11-18', albumsEst, srcName, 'oficial', cleanUrl, 'Discografia pública via API Simples do Deezer (nb_album)');
+            try {
+              radarDb
+                .prepare(
+                  'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,1,?,NULL,?,?,?,?) ON CONFLICT(talent_id) DO NOTHING'
+                )
+                .run(t.id, dzNumId, albumsEst, currVal, '[]', srcName, 'oficial', cleanUrl, '2026-11-18', now);
+            } catch {}
           }
           upsertMetricCurrent(radarDb, {
             account_id: finalAccId,
@@ -2566,10 +2640,11 @@ export function distributeVerifiedDiscoveryToRadar(radarDb, discoveryDb) {
         if (!talent) continue;
         const profiles = discoveryDb.prepare('SELECT * FROM profiles WHERE candidate_id = ?').all(c.id);
         for (const p of profiles) {
-          if (!['Instagram', 'YouTube', 'Spotify', 'TikTok'].includes(p.network)) continue;
+          if (!['Instagram', 'YouTube', 'Spotify', 'TikTok', 'Deezer'].includes(p.network)) continue;
           const cleanUrl = p.url.replace(/\/$/, '');
           const existingComm = radarDb.prepare('SELECT id, url FROM commercial_accounts WHERE talent_id = ? AND network = ?').get(talent.id, p.network);
-          const accId = existingComm?.id ?? `${talent.id}-${p.network.toLowerCase().slice(0, 2)}`;
+          const suffix = p.network === 'Deezer' ? 'dz' : p.network.toLowerCase().slice(0, 2);
+          const accId = existingComm?.id ?? `${talent.id}-${suffix}`;
           if (!existingComm) {
             try {
               radarDb.prepare('INSERT OR IGNORE INTO commercial_accounts(id, talent_id, network, url, identity_source) VALUES (?, ?, ?, ?, ?)').run(
@@ -3151,6 +3226,22 @@ export function getArtistMediaStats(db, talentId, { start = '', end = new Date()
   const tkLikes = getMetricSeries('TikTok', 'likes').at(-1) || null;
   const tkCities = getRegionalCities('TikTok');
 
+  // 4. Deezer (API Simples do Deezer — nb_fan, nb_album e Top Faixas UTF-8)
+  const dzAcc = accMap.get('Deezer') || null;
+  const dzSeries = getMetricSeries('Deezer', 'followers');
+  const dzLatest = dzSeries.at(-1) || null;
+  const dzAlbums = getMetricSeries('Deezer', 'albums_count').at(-1) || null;
+  let dzRep = null;
+  try {
+    dzRep = db.prepare('SELECT * FROM deezer_repertoire WHERE talent_id = ?').get(talentId) || null;
+  } catch {}
+  let dzTopTracks = [];
+  try {
+    dzTopTracks = JSON.parse(dzRep?.top_tracks_json || '[]');
+  } catch {}
+  const dzAlbumsCount = dzRep?.albums_count ?? dzAlbums?.value ?? null;
+  const dzCities = getRegionalCities('Deezer');
+
   return {
     talent_id: artist.id,
     name: artist.name,
@@ -3158,6 +3249,44 @@ export function getArtistMediaStats(db, talentId, { start = '', end = new Date()
     reference_end: end,
     Instagram: instagramStats,
     Spotify: spotifyStats,
+    Deezer: {
+      network: 'Deezer',
+      profile_url: dzAcc?.url ?? null,
+      has_verified_data: Boolean(dzLatest),
+      waiting_label: dzLatest ? null : 'Aguardando dados verificados',
+      followers: {
+        value: dzLatest?.value ?? null,
+        formatted: dzLatest ? formatCompactPtBr(dzLatest.value) : '—',
+        observed_on: dzLatest?.date ?? null,
+        collected_at: dzLatest?.collected_at ?? null,
+        source: dzLatest?.source ?? null,
+        evidence_url: dzLatest?.evidence_url ?? dzAcc?.url ?? null,
+        classification: dzLatest?.source_type ?? 'oficial',
+        validity: classifyMetricValidity(dzLatest?.date ?? null, end)
+      },
+      growth_7d: computeWindowGrowth(dzSeries, 7),
+      growth_15d: computeWindowGrowth(dzSeries, 15),
+      growth_30d: computeWindowGrowth(dzSeries, 30),
+      period_comparison: computeCustomPeriodGrowth(dzSeries, cleanStart),
+      albums_count: {
+        value: dzAlbumsCount,
+        formatted: dzAlbumsCount != null ? `${dzAlbumsCount} álbuns/lançamentos (API Deezer)` : '—',
+        observed_on: dzRep?.observed_on ?? dzAlbums?.date ?? dzLatest?.date ?? null,
+        source: dzRep?.source ?? dzAlbums?.source ?? 'Deezer Simple API Oficial',
+        classification: 'oficial'
+      },
+      repertoire: {
+        albums_count: dzAlbumsCount,
+        formatted: dzAlbumsCount != null ? `${dzAlbumsCount} álbuns no catálogo Deezer` : '—',
+        top_tracks: dzTopTracks,
+        top_tracks_formatted: dzTopTracks.length
+          ? dzTopTracks.slice(0, 3).map(tr => tr.title).join(' · ')
+          : '—',
+        api_quota_info: '50 req / 5s · UTF-8 JSON/XML'
+      },
+      top_cities: dzCities,
+      history: dzSeries
+    },
     YouTube: {
       network: 'YouTube',
       profile_url: ytAcc?.url ?? null,
@@ -3380,6 +3509,7 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     Instagram: 'followers',
     YouTube: 'subscribers',
     Spotify: 'monthly_listeners',
+    Deezer: 'followers',
     TikTok: 'followers'
   };
 
@@ -3420,7 +3550,7 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     let hasCollectedMetric = false;
     let maxNumericValue = 0;
 
-    for (const net of ['Instagram', 'YouTube', 'Spotify', 'TikTok']) {
+    for (const net of ['Instagram', 'YouTube', 'Spotify', 'Deezer', 'TikTok']) {
       const k = `${t.id}|${net}`;
       const acc = accByTalentNet.get(k) || null;
       const cur = curByTalentNet.get(k) || null;

@@ -31,7 +31,7 @@
   const heading = el('div');
   heading.append(
     el('span', 'studio-eyebrow', 'VISÃO GERAL UNIFICADA · FOCO EM DESCOBERTA DE TALENTOS EM CRESCIMENTO (0 A 200 MIL) & PORTE PERSONALIZADO'),
-    el('h2', null, 'Panorama de Talentos — Descoberta em Crescimento, 4 Mídias & Ficha 360°'),
+    el('h2', null, 'Panorama de Talentos — Descoberta em Crescimento, 5 Mídias & Ficha 360°'),
     el(
       'p',
       null,
@@ -149,8 +149,8 @@
   categorySelect.setAttribute('aria-label', 'Filtrar por categoria');
   categorySelect.append(new Option('Todas as 8 categorias', ''));
 
-  // 3. Filtro de Mídia (Múltipla Escolha: 1, 2, 3 ou todas as 4 mídias para Filtro & Comparativo)
-  const ALL_NETWORKS = ['Instagram', 'Spotify', 'YouTube', 'TikTok'];
+  // 3. Filtro de Mídia (Múltipla Escolha: 1 a 5 mídias para Filtro & Comparativo)
+  const ALL_NETWORKS = ['Instagram', 'Spotify', 'Deezer', 'YouTube', 'TikTok'];
   const selectedNetworks = new Set(ALL_NETWORKS);
   const mediaCheckRow = el('div', 'studio-media-checks-row');
   const mediaCheckboxes = new Map();
@@ -170,6 +170,7 @@
   for (const [netName, fullLabel] of [
     ['Instagram', 'Instagram'],
     ['Spotify', 'Spotify'],
+    ['Deezer', 'Deezer'],
     ['YouTube', 'YouTube'],
     ['TikTok', 'TikTok']
   ]) {
@@ -554,7 +555,7 @@
   filterGrid.append(
     makeFilterBox('1. Artista (Filtra Tela & Mapa)', artistPicker),
     makeFilterBox('2. Categoria Artística', categorySelect),
-    makeFilterBox('3. Mídias Analisadas (1, 2, 3 ou 4)', mediaCheckRow),
+    makeFilterBox('3. Mídias Analisadas (1 a 5 Mídias)', mediaCheckRow),
     makeFilterBox('4. Faixa de Seguidores / Porte', followerRange),
     makeFilterBox('5. Período (Data Início e Data Final)', dateTriggerBtn),
     makeFilterBox('6. Ordenar Ranking Por', sortSelect),
@@ -573,7 +574,7 @@
   const fichaHeadLeft = el('div');
   fichaHeadLeft.append(
     el('span', 'studio-eyebrow', 'FICHA 360° DO ARTISTA EM DESTAQUE · CLIQUE EM QUALQUER ARTISTA NAS TABELAS ABAIXO PARA ALTERNAR'),
-    el('h3', null, 'Instagram · Spotify · YouTube · TikTok (Indicadores & Curva de Evolução)')
+    el('h3', null, 'Instagram · Spotify · Deezer · YouTube · TikTok (Indicadores & Curva de Evolução)')
   );
   const fichaHeadRight = el('div', 'studio-ficha-actions');
   fichaHeadRight.style.display = 'flex';
@@ -630,6 +631,7 @@
     ['', 'Consolidado'],
     ['Instagram', 'Instagram'],
     ['Spotify', 'Spotify'],
+    ['Deezer', 'Deezer'],
     ['YouTube', 'YouTube'],
     ['TikTok', 'TikTok']
   ]) {
@@ -709,7 +711,7 @@
   if (subbar) subbar.after(section);
   else overview.append(section);
 
-  const palette = { Instagram: '#f472b6', Spotify: '#4ade80', YouTube: '#38bdf8', TikTok: '#facc15' };
+  const palette = { Instagram: '#f472b6', Spotify: '#4ade80', Deezer: '#c084fc', YouTube: '#38bdf8', TikTok: '#facc15' };
   const classLabels = {
     oficial: 'API Oficial',
     relatorio_autorizado: 'Relatório Verificado',
@@ -1196,7 +1198,7 @@
   function renderFicha360Cards(stats, currentRows) {
     fichaBody.replaceChildren();
     const banner = el('div', 'studio-artist-banner');
-    const verifiedNets = ['Instagram', 'Spotify', 'YouTube', 'TikTok'].filter(
+    const verifiedNets = ['Instagram', 'Spotify', 'Deezer', 'YouTube', 'TikTok'].filter(
       n => stats[n]?.has_verified_data || currentRows.some(r => r.network === n)
     );
     const crossArt = crossArtists.find(a => a.id === stats.talent_id);
@@ -1213,7 +1215,7 @@
     banner.append(
       el('strong', null, stats.name),
       periodPill,
-      el('span', 'studio-badge-pill', `${verifiedNets.length} de 4 mídias com coleta verificada`),
+      el('span', 'studio-badge-pill', `${verifiedNets.length} de 5 mídias com coleta verificada`),
       sumMeta?.totalReach
         ? el('span', 'studio-badge-pill', `Alcance Somado em ${formatBrDate(effEndIso)}: ${format(sumMeta.totalReach)}${sumMeta.totalGrowthAbs != null ? ` (${signedCompact(sumMeta.totalGrowthAbs)} desde ${formatBrDate(effStartIso)})` : ''}`)
         : el('span', 'studio-badge-pill', 'Monitoramento Ativo'),
@@ -1240,6 +1242,15 @@
         secondary: [
           ['followers', 'Seguidores Spotify', 'followers'],
           ['repertoire', 'Repertório', 'repertoire'],
+          ['top_tracks', 'Top Faixas', 'top_tracks_formatted']
+        ]
+      },
+      {
+        net: 'Deezer',
+        primaryKey: 'followers',
+        primaryLabel: 'Fãs / Seguidores',
+        secondary: [
+          ['albums_count', 'Discografia', 'albums_count'],
           ['top_tracks', 'Top Faixas', 'top_tracks_formatted']
         ]
       },
@@ -1395,6 +1406,7 @@
     for (const [net, k, label] of [
       ['Instagram', 'followers', 'Seguidores'],
       ['Spotify', 'monthly_listeners', 'Ouvintes mensais'],
+      ['Deezer', 'followers', 'Fãs / Seguidores'],
       ['YouTube', 'subscribers', 'Inscritos'],
       ['TikTok', 'followers', 'Seguidores']
     ]) {
@@ -1997,6 +2009,7 @@
       const netColTitles = {
         Instagram: 'Instagram (Seguidores + Variação)',
         Spotify: 'Spotify (Ouvintes + Variação)',
+        Deezer: 'Deezer (Fãs + Variação)',
         YouTube: 'YouTube (Inscritos + Variação)',
         TikTok: 'TikTok (Seguidores + Variação)'
       };
@@ -2220,7 +2233,7 @@
       byKey.set(`${c.talent_id}|${c.network}`, c);
     }
     for (const artist of crossItems) {
-      for (const net of ['Instagram', 'Spotify', 'YouTube', 'TikTok']) {
+      for (const net of ['Instagram', 'Spotify', 'Deezer', 'YouTube', 'TikTok']) {
         const m = artist.media?.[net];
         if (!m || m.value == null) continue;
         const k = `${artist.id}|${net}`;

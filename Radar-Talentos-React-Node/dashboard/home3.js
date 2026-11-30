@@ -1,10 +1,9 @@
 'use strict';
-/* RADAR Home 3.0 — Fluxo Unificado na Visão Geral (1 Única Tela Executiva):
- * 1. Topo + KPIs Executivos + Categorias + Filtros por Faixa de Seguidores
- * 2. Quadro Consolidado Multi-Mídia & Ranking
- * 3. Ficha 360° Oficial do Artista Selecionado (4 Mídias + Curva de Evolução)
- * 4. Talentos em Crescimento / Aceleração
- * 5. Mapa de Audiência Geográfica do Artista (Estado -> Cidade -> Raio em km)
+/* RADAR DE TALENTOS 2.0 — Arquitetura de Navegação, Modo Simples / Avançado e Mapa sob Demanda:
+ * - Seção 4: 4 Áreas do Ambiente de Descoberta (Descobrir Talentos, Artistas Monitorados, Rankings e Crescimento, Mapa de Oportunidades)
+ * - Seção 9: Reorganização do Mapa com painel lateral sob demanda e abas limpas
+ * - Seção 11: Alternância entre Modo Simples (Padrão) e Modo Avançado
+ * - Seção 12: Menos elementos simultâneos na tela, menos ruído visual, mais inteligência nos resultados
  */
 (() => {
   const ready = () => {
@@ -13,6 +12,10 @@
     const studio = document.getElementById('radar-intelligence-studio');
     if (!main || !overview || !studio || document.getElementById('home3-advanced')) return;
     document.body.classList.add('home3-enabled');
+
+    const savedMode = localStorage.getItem('radar_experience_mode') === 'advanced' ? 'advanced' : 'simple';
+    document.body.dataset.radarMode = savedMode;
+
     const el = (tag, cls, text) => {
       const node = document.createElement(tag);
       if (cls) node.className = cls;
@@ -29,51 +32,48 @@
       mark.append(logoImg);
     }
 
-    const headline = overview.querySelector('.topline');
-    const heroBanner = el('div', 'home3-hero-banner');
-    const heroLeft = el('div', 'home3-hero-left');
-    const heroArt = el('img', 'home3-hero-art');
-    heroArt.src = '/radar-hero-banner.svg';
-    heroArt.alt = 'Radar de Talentos — Inteligência de mercado';
-    const heroText = el('div', 'home3-hero-text');
-    const eyebrow = el('div', 'home3-intro-eyebrow', 'INTELIGÊNCIA ARTÍSTICA · VISÃO GERAL UNIFICADA');
-    const copy = el(
-      'p',
-      'home3-intro-copy',
-      'Filtre por categoria e faixa de seguidores, compare as 4 mídias (Instagram, Spotify, YouTube e TikTok) com variação no período, consulte a Ficha 360°, descubra talentos em crescimento e analise o Mapa Geográfico por Estado, Cidade e Raio.'
-    );
-    heroText.append(eyebrow, copy);
-    heroLeft.append(heroArt, heroText);
+    // 1. Topo Limpo com Busca Inteligente + Alternador Modo Simples / Modo Avançado (Seção 11)
+    const quickInp = document.getElementById('artist-quick-search');
+    if (quickInp && !quickInp.getAttribute('placeholder')) {
+      quickInp.setAttribute('placeholder', 'Buscar artista por nome ou descobrir novo talento...');
+    }
 
-    const quick = el('nav', 'home3-quick');
-    quick.setAttribute('aria-label', 'Atalhos do painel executivo');
-    const links = [
-      ['🔍 Filtros & Porte', '#studio-filters-bar'],
-      ['▥ Quadro & Ranking', '#studio-compare-content'],
-      ['★ Ficha 360° do Artista', '#studio-ficha-360'],
-      ['📈 Talentos em Crescimento', '#studio-emerging-panel'],
-      ['⌖ Mapa Geográfico (UF · Cidade · Raio)', '#geography']
-    ];
-    links.forEach(([title, href]) => {
-      const a = el('a', null, title);
-      a.href = href;
-      if (href.startsWith('#')) {
-        a.addEventListener('click', e => {
-          const target = document.querySelector(href);
-          if (target) {
-            e.preventDefault();
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        });
-      }
-      quick.append(a);
-    });
-    heroBanner.append(heroLeft, quick);
+    const topSearchBar = overview.querySelector('.top-search-bar');
+    if (topSearchBar && !document.getElementById('radar-mode-switcher')) {
+      const modeGroup = el('div', 'radar2-mode-switcher');
+      modeGroup.id = 'radar-mode-switcher';
+      modeGroup.setAttribute('role', 'group');
+      modeGroup.setAttribute('aria-label', 'Camada de experiência (Modo Simples ou Avançado)');
 
-    if (headline) headline.after(heroBanner);
-    else overview.prepend(heroBanner);
+      const btnSimple = el('button', 'radar2-mode-btn', 'Modo Simples');
+      btnSimple.type = 'button';
+      btnSimple.dataset.mode = 'simple';
+      btnSimple.title = 'Experiência simplificada: busca, 4 filtros principais, resultados objetivos e Ficha 360°';
 
-    // Mantém os cards das 8 Categorias Nacionais logo abaixo dos 4 KPIs Executivos
+      const btnAdvanced = el('button', 'radar2-mode-btn', 'Modo Avançado');
+      btnAdvanced.type = 'button';
+      btnAdvanced.dataset.mode = 'advanced';
+      btnAdvanced.title = 'Controle completo: todos os filtros avançados, comparativos, séries históricas e diagnósticos';
+
+      const applyMode = mode => {
+        const next = mode === 'advanced' ? 'advanced' : 'simple';
+        document.body.dataset.radarMode = next;
+        try {
+          localStorage.setItem('radar_experience_mode', next);
+        } catch {}
+        btnSimple.setAttribute('aria-pressed', String(next === 'simple'));
+        btnAdvanced.setAttribute('aria-pressed', String(next === 'advanced'));
+        window.dispatchEvent(new CustomEvent('radar:experience-mode-change', { detail: { mode: next } }));
+      };
+
+      btnSimple.addEventListener('click', () => applyMode('simple'));
+      btnAdvanced.addEventListener('click', () => applyMode('advanced'));
+      modeGroup.append(btnSimple, btnAdvanced);
+      topSearchBar.append(modeGroup);
+      applyMode(savedMode);
+    }
+
+    // 2. Mantém os cards das 8 Categorias Nacionais sincronizados (visíveis no Modo Avançado; no Modo Simples o Filtro 2 já cumpre esse papel sem duplicar)
     const execKpis = document.getElementById('executive-kpis');
     const catScope = document.getElementById('category-scope');
     const catKpis = document.getElementById('kpis');
@@ -83,7 +83,7 @@
       execKpis.after(catWrap);
     }
 
-    // Oculta a 2ª Ficha 360° duplicada (#overview .overview-20-grid), tabela bruta auxiliar (#current-media) e blocos redundantes
+    // 3. Oculta blocos legados redundantes sem remover do DOM
     for (const duplicateSel of [
       '#overview .overview-20-grid',
       '#overview .subbar',
@@ -98,7 +98,7 @@
       }
     }
 
-    // Mantém os elementos de formulário legados (#filters, #message, #audience-kpis) sincronizados em background para o motor do mapa
+    // 4. Mantém elementos de formulário legados (#filters, #audience-kpis) sincronizados em background para o motor geográfico
     const hiddenSyncHost = el('div');
     hiddenSyncHost.id = 'home3-advanced';
     hiddenSyncHost.hidden = true;
@@ -109,15 +109,104 @@
     }
     main.append(hiddenSyncHost);
 
-    // Posiciona o Mapa de Audiência Geográfica no fechamento da Visão Geral (logo após o Painel Integrado)
+    // 5. Posiciona o Mapa de Oportunidades (#geography) e organiza seu painel lateral sob demanda (Seção 9)
     const geoGrid = document.querySelector('main > .geo-grid');
     const msgBanner = document.querySelector('#overview #message');
     if (geoGrid) {
+      geoGrid.id = 'radar-map-opportunities-section';
       studio.after(geoGrid);
       if (msgBanner) {
         geoGrid.before(msgBanner);
       }
+
+      const mapHead = geoGrid.querySelector('.map-panel-head');
+      if (mapHead) {
+        const h2 = mapHead.querySelector('h2');
+        const p = mapHead.querySelector('p');
+        if (h2) h2.textContent = 'Mapa de Oportunidades — Concentração & Crescimento Regional';
+        if (p) p.textContent = 'Selecione um Estado (UF) ou Cidade para inspecionar artistas em crescimento, polos comerciais e dados demográficos (IBGE) no painel ao lado.';
+      }
+
+      // Organiza o painel lateral (.map-side) em 3 abas limpas sob demanda para não empilhar 4 listas simultâneas
+      const mapSide = geoGrid.querySelector('.map-side');
+      const regionsTitle = document.getElementById('side-regions-title');
+      const regionsBox = document.getElementById('regions');
+      const artistsTitle = document.getElementById('side-artists-title');
+      const artistsBox = document.getElementById('region-artists');
+      const statesTitle = document.getElementById('side-states-title');
+      const statesBox = document.getElementById('states');
+      const insightsBox = document.getElementById('map-side-talent-insights');
+
+      if (mapSide && regionsBox && artistsBox && statesBox && !mapSide.querySelector('.radar2-map-side-tabs')) {
+        const sideHead = el('div', 'radar2-map-side-head');
+        sideHead.append(
+          el('span', 'studio-eyebrow', 'DETALHES REGIONAIS SOB DEMANDA'),
+          el('h3', null, 'Análise Territorial & Oportunidades')
+        );
+
+        const tabsBar = el('div', 'radar2-map-side-tabs');
+        const tabBtns = [
+          { id: 'territory', label: 'Regiões & Estados' },
+          { id: 'artists', label: 'Artistas na Região' },
+          { id: 'demographics', label: 'Demografia & Oportunidade' }
+        ];
+
+        const setSideTab = activeId => {
+          for (const b of tabsBar.querySelectorAll('button')) {
+            b.setAttribute('aria-pressed', String(b.dataset.sideTab === activeId));
+          }
+          const showTerritory = activeId === 'territory';
+          const showArtists = activeId === 'artists';
+          const showDemo = activeId === 'demographics';
+
+          if (regionsTitle) regionsTitle.hidden = !showTerritory;
+          regionsBox.hidden = !showTerritory;
+          if (statesTitle) statesTitle.hidden = !showTerritory;
+          statesBox.hidden = !showTerritory;
+
+          if (artistsTitle) artistsTitle.hidden = !showArtists;
+          artistsBox.hidden = !showArtists;
+
+          if (insightsBox) insightsBox.hidden = !showDemo;
+        };
+
+        for (const t of tabBtns) {
+          const b = el('button', 'radar2-side-tab-btn', t.label);
+          b.type = 'button';
+          b.dataset.sideTab = t.id;
+          b.addEventListener('click', () => setSideTab(t.id));
+          tabsBar.append(b);
+        }
+
+        mapSide.prepend(sideHead, tabsBar);
+        setSideTab('territory');
+
+        // Quando o usuário seleciona um estado ou cidade no mapa, abre os detalhes territoriais/demográficos relevantes
+        const mapEl = document.getElementById('map');
+        mapEl?.addEventListener('click', e => {
+          if (e.target?.closest?.('circle, path, [data-uf], [data-code]')) {
+            if (insightsBox && insightsBox.textContent.trim().length > 0) {
+              setSideTab('demographics');
+            }
+          }
+        });
+      }
     }
+
+    // 6. Sincroniza os links do Menu Lateral (AMBIENTE DE DESCOBERTA) com as 4 áreas principais
+    const navLinks = document.querySelectorAll('.sidebar nav a[data-radar-view]');
+    navLinks.forEach(link => {
+      link.addEventListener('click', e => {
+        const view = link.dataset.radarView;
+        if (!view) return;
+        e.preventDefault();
+        navLinks.forEach(l => {
+          if (l === link) l.setAttribute('aria-current', 'page');
+          else l.removeAttribute('aria-current');
+        });
+        window.dispatchEvent(new CustomEvent('radar:switch-discovery-view', { detail: { view } }));
+      });
+    });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
   else ready();

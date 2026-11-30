@@ -133,13 +133,63 @@
   background: #241b38 !important;
 }
 
-/* 2. Linha Principal: Artista, Período e Mídias (barra horizontal leve, sem caixas roxas pesadas) */
+/* Abas das 4 Áreas do Ambiente de Descoberta (Seção 4) */
+.talent-home .studio-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #2e2447;
+}
+
+.talent-home .studio-view-tab {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 9px !important;
+  background: #140f20 !important;
+  border: 1px solid #2e2447 !important;
+  color: #a39bb5 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: all 0.15s ease;
+}
+
+.talent-home .studio-view-tab:hover {
+  border-color: #3f3160 !important;
+  color: #f3f1f8 !important;
+}
+
+.talent-home .studio-view-tab[aria-pressed="true"] {
+  background: rgba(139, 92, 246, 0.22) !important;
+  border-color: #a78bfa !important;
+  color: #ffffff !important;
+}
+
+/* 2. Linha Principal dos 4 Filtros (Seção 5): O que você procura? | Categoria | Plataformas | Período */
 .talent-home .studio-primary-row {
   display: grid;
-  grid-template-columns: 1.3fr 1.15fr 1.75fr;
+  grid-template-columns: 1.05fr 1.05fr 1.85fr 1.3fr;
   gap: 12px;
   align-items: end;
   width: 100%;
+}
+
+.talent-home .studio-period-control-wrap {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+
+.talent-home .studio-period-control-wrap .studio-date-trigger {
+  width: auto !important;
+  padding: 0 9px !important;
+  font-size: 11.5px !important;
 }
 
 .talent-home .studio-field {
@@ -347,13 +397,19 @@
 
 .talent-home .studio-more-body {
   display: none;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex-direction: column;
   gap: 12px;
   margin-top: 10px;
 }
 
 .talent-home .studio-more-body.is-open {
+  display: flex;
+}
+
+.talent-home .studio-more-grid {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 /* 6. Barra Unificada de Filtros Ativos (Chips removíveis com × e contador de talentos) */
@@ -1100,6 +1156,199 @@
   color: #e9d5ff;
 }
 
+/* Lista Objetiva de Resultados — Descobrir Talentos (Seção 7: 9 elementos em linha compacta) */
+.talent-home .studio-discovery-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.talent-home .studio-disc-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1.05fr 1.75fr 1.2fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #141020;
+  border: 1px solid #2e2447;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.talent-home .studio-disc-row:hover,
+.talent-home .studio-disc-row.is-selected {
+  border-color: #a78bfa;
+  background: #1b152b;
+}
+
+.talent-home .studio-disc-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.talent-home .studio-disc-cat {
+  font-size: 11.5px;
+  color: #a39bb5;
+}
+
+.talent-home .studio-disc-stage {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.talent-home .studio-growth-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.talent-home .studio-disc-growth-val {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.talent-home .studio-disc-plat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.talent-home .studio-disc-plat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #241b38;
+  border: 1px solid #2e2447;
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.talent-home .studio-disc-plat-chip .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.talent-home .studio-disc-meta small {
+  font-size: 11px;
+  color: #a39bb5;
+  line-height: 1.35;
+}
+
+.talent-home .studio-disc-actions {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.talent-home .studio-btn-sm {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 11px !important;
+  font-size: 11.5px !important;
+  border-radius: 7px !important;
+  white-space: nowrap;
+}
+
+/* Artistas Monitorados (Seção 4.2): Formulário de inclusão rápida */
+.talent-home .studio-monitored-add-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.talent-home .studio-monitored-add-form input[type="search"] {
+  width: 280px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: #241b38;
+  border: 1px solid #3f3160;
+  color: #f3f1f8;
+  font-size: 12.5px;
+}
+
+/* Ficha 360° Reorganizada em 4 Seções (Seção 8) */
+.talent-home .studio-ficha-sec-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a78bfa;
+  margin: 10px 0 6px;
+}
+
+.talent-home .studio-ficha-sec-title:first-child {
+  margin-top: 0;
+}
+
+.talent-home .studio-period-compare-box {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(96, 165, 250, 0.08);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.talent-home .studio-period-compare-box small {
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.talent-home .studio-period-compare-box strong {
+  font-size: 11px;
+}
+
+.talent-home .studio-opportunity-analysis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.talent-home .studio-opp-card {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #151221;
+  border: 1px solid #2e2447;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.talent-home .studio-opp-card small {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #a39bb5;
+  font-weight: 600;
+}
+
+.talent-home .studio-opp-card strong {
+  font-size: 13.5px;
+  color: #f3f1f8;
+}
+
+.talent-home .studio-opp-card span {
+  font-size: 11px;
+  color: #a39bb5;
+  line-height: 1.35;
+}
+
 @media (max-width: 1280px) {
   .talent-home .studio-primary-row {
     grid-template-columns: 1fr 1fr;
@@ -1107,7 +1356,13 @@
   .talent-home .studio-field-medias {
     grid-column: 1 / -1;
   }
-  .talent-home .studio-more-body {
+  .talent-home .studio-more-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .talent-home .studio-disc-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .talent-home .studio-opportunity-analysis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .talent-home .studio-bottom-split {
@@ -1120,7 +1375,9 @@
 
 @media (max-width: 780px) {
   .talent-home .studio-primary-row,
-  .talent-home .studio-more-body {
+  .talent-home .studio-more-grid,
+  .talent-home .studio-disc-row,
+  .talent-home .studio-opportunity-analysis {
     grid-template-columns: 1fr;
   }
   .talent-home .studio-ficha-grid {

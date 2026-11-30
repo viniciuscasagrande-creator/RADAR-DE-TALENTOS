@@ -34,6 +34,7 @@ form.addEventListener('submit',e=>{
     commercial.dispatchEvent(new CustomEvent('radar:sync-filter'));
   }
 });
-const home=document.querySelector('#artist-quick-search');const homeBtn=document.querySelector('#artist-quick-btn');function fromHome(){if(home){input.value=home.value;load();}}homeBtn?.addEventListener('click',fromHome);home?.addEventListener('keydown',e=>{if(e.key==='Enter')fromHome();});
-commercial?.addEventListener('submit',()=>{input.value=commercial.elements.q?.value??'';load();});load();
+const home=document.querySelector('#artist-quick-search');const homeBtn=document.querySelector('#artist-quick-btn');function fromHome(){if(home){input.value=home.value;if(!section.hidden&&section.style.display!=='none')load();}}homeBtn?.addEventListener('click',fromHome);home?.addEventListener('keydown',e=>{if(e.key==='Enter')fromHome();});
+commercial?.addEventListener('submit',()=>{input.value=commercial.elements.q?.value??'';load();});
+if(isCommercialPage||!document.body.classList.contains('talent-home'))load();
 })();

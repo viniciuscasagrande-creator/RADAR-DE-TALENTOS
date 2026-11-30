@@ -833,7 +833,7 @@
   discoveryListPanel.append(discListHead, discoveryListBody);
 
   // =========================================================================
-  // BLOCO 2.2: ARTISTAS MONITORADOS (SEÇÃO 4.2)
+  // BLOCO 2.2: ARTISTAS MONITORADOS — EVOLUÇÃO POR FAIXAS DE CRESCIMENTO (SEÇÃO 4.2)
   // =========================================================================
   const monitoredPanel = el('article', 'studio-panel studio-monitored-panel');
   monitoredPanel.id = 'studio-monitored-view';
@@ -841,8 +841,8 @@
   const monHead = el('div', 'studio-panel-title');
   const monHeadLeft = el('div');
   monHeadLeft.append(
-    el('span', 'studio-eyebrow', 'CATÁLOGO CENTRALIZADO · MONITORAMENTO AUTOMÁTICO NAS 5 PLATAFORMAS'),
-    el('h3', null, 'Artistas Monitorados — Situação da Coleta, Histórico & Inclusão de Novos Artistas')
+    el('span', 'studio-eyebrow', 'MONITORAMENTO DE CRESCIMENTO POR FAIXAS DE PORTE · 0 A 50 MIL · 50 A 100 MIL · 100 A 200 MIL · +200 MIL'),
+    el('h3', null, 'Artistas Monitorados — Acompanhamento de Quem Está Crescendo por Faixa de Seguidores')
   );
   const monAddForm = el('form', 'studio-monitored-add-form');
   const monAddInp = el('input');
@@ -870,8 +870,45 @@
     }
   });
   monHead.append(monHeadLeft, monAddForm);
+
+  let activeMonitoredBand = 'all_tiers';
+  const monTierCardsBar = el('div', 'studio-monitored-tiers-bar');
+  const monTierBtns = new Map();
+  const monTierConfigs = [
+    { id: '0_50k', title: '1. Novos Talentos (0 a 50 mil)', sub: 'Descobertas iniciais acelerando rumo a 50 mil', color: '#4ade80' },
+    { id: '50k_100k', title: '2. Em Ascensão (50 mil a 100 mil)', sub: 'Artistas rompendo a barreira de 50 mil a 100 mil', color: '#38bdf8' },
+    { id: '100k_200k', title: '3. Em Expansão (100 mil a 200 mil)', sub: 'Tração forte rumo à consolidação nacional', color: '#e879f9' },
+    { id: '200k_plus', title: '4. Consolidados (+200 mil)', sub: 'Artistas acima de 200 mil com crescimento monitorado', color: '#a78bfa' },
+    { id: 'all_tiers', title: 'Todas as Faixas em Crescimento', sub: 'Visão completa de todos os degraus de evolução', color: '#f3f1f8' }
+  ];
+
+  for (const tc of monTierConfigs) {
+    const tCard = el('button', 'studio-mon-tier-card');
+    tCard.type = 'button';
+    tCard.dataset.monTier = tc.id;
+    tCard.style.setProperty('--tier-c', tc.color);
+    tCard.setAttribute('aria-pressed', String(tc.id === activeMonitoredBand));
+    const tHead = el('div', 'studio-mon-tier-head');
+    const tTitle = el('strong', null, tc.title);
+    const tCount = el('span', 'studio-mon-tier-count', '0');
+    tHead.append(tTitle, tCount);
+    const tSub = el('small', null, tc.sub);
+    tCard.append(tHead, tSub);
+    tCard.addEventListener('click', () => {
+      activeMonitoredBand = tc.id;
+      for (const [id, entry] of monTierBtns.entries()) {
+        entry.btn.setAttribute('aria-pressed', String(id === activeMonitoredBand));
+      }
+      const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';
+      const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
+      renderMonitoredView(effStartIso, effEndIso);
+    });
+    monTierBtns.set(tc.id, { btn: tCard, countEl: tCount, cfg: tc });
+    monTierCardsBar.append(tCard);
+  }
+
   const monitoredBody = el('div', 'studio-table-scroll');
-  monitoredPanel.append(monHead, monitoredBody);
+  monitoredPanel.append(monHead, monTierCardsBar, monitoredBody);
 
   // =========================================================================
   // BLOCO 2.5: COMPARATIVO DIRETO ENTRE AS MÍDIAS SELECIONADAS (2 A 4 MÍDIAS)
@@ -2275,7 +2312,7 @@
 
     const viewTitles = {
       discover: ['AMBIENTE DE DESCOBERTA · INTELIGÊNCIA ARTÍSTICA', 'Descobrir Talentos — Oportunidades em Crescimento '],
-      monitored: ['AMBIENTE DE DESCOBERTA · CATÁLOGO MONITORADO', 'Artistas Monitorados — Acompanhamento & Coletas '],
+      monitored: ['MONITORAMENTO DE CRESCIMENTO POR FAIXAS · 0–50 MIL · 50–100 MIL · 100–200 MIL · +200 MIL', 'Artistas Monitorados — Evolução por Faixa de Seguidores '],
       rankings: ['AMBIENTE DE DESCOBERTA · ANÁLISE DE DESEMPENHO', 'Rankings e Crescimento — Comparativo & Evolução '],
       map: ['AMBIENTE DE DESCOBERTA · INTELIGÊNCIA GEOGRÁFICA', 'Mapa de Oportunidades — Concentração & Crescimento Regional ']
     };
@@ -2428,102 +2465,251 @@
     discoveryListBody.append(listWrap);
   }
 
+  function getMonitoredTierMeta(reachVal) {
+    const r = Number(reachVal) || 0;
+    if (r > 0 && r <= 50_000) {
+      const pct = Math.min(100, Math.max(4, Math.round((r / 50_000) * 100)));
+      const rem = Math.max(0, 50_000 - r);
+      return {
+        tierId: '0_50k',
+        order: 1,
+        badge: '0 a 50 mil (Novo Talento)',
+        color: '#4ade80',
+        bg: 'rgba(74,222,128,0.16)',
+        progressPct: pct,
+        nextStepLabel: rem > 0 ? `${pct}% da faixa · Faltam +${formatCompact(rem)} p/ subir a 50–100 mil` : 'Pronto p/ subir a 50–100 mil'
+      };
+    }
+    if (r > 50_000 && r <= 100_000) {
+      const pct = Math.min(100, Math.max(4, Math.round(((r - 50_000) / 50_000) * 100)));
+      const rem = Math.max(0, 100_000 - r);
+      return {
+        tierId: '50k_100k',
+        order: 2,
+        badge: '50 mil a 100 mil (Em Ascensão)',
+        color: '#38bdf8',
+        bg: 'rgba(56,189,248,0.16)',
+        progressPct: pct,
+        nextStepLabel: rem > 0 ? `${pct}% da faixa · Faltam +${formatCompact(rem)} p/ subir a 100–200 mil` : 'Pronto p/ subir a 100–200 mil'
+      };
+    }
+    if (r > 100_000 && r <= 200_000) {
+      const pct = Math.min(100, Math.max(4, Math.round(((r - 100_000) / 100_000) * 100)));
+      const rem = Math.max(0, 200_000 - r);
+      return {
+        tierId: '100k_200k',
+        order: 3,
+        badge: '100 mil a 200 mil (Em Expansão)',
+        color: '#e879f9',
+        bg: 'rgba(232,121,249,0.16)',
+        progressPct: pct,
+        nextStepLabel: rem > 0 ? `${pct}% da faixa · Faltam +${formatCompact(rem)} p/ Consolidado (+200 mil)` : 'Pronto p/ Consolidado (+200 mil)'
+      };
+    }
+    if (r > 200_000) {
+      const nextMilestone = r < 500_000 ? 500_000 : r < 1_000_000 ? 1_000_000 : r < 5_000_000 ? 5_000_000 : 10_000_000;
+      const pct = Math.min(100, Math.max(8, Math.round((r / nextMilestone) * 100)));
+      return {
+        tierId: '200k_plus',
+        order: 4,
+        badge: '+200 mil (Consolidado)',
+        color: '#a78bfa',
+        bg: 'rgba(167,139,250,0.16)',
+        progressPct: pct,
+        nextStepLabel: `Alcance atual: ${formatCompact(r)} · Próximo marco: ${formatCompact(nextMilestone)}`
+      };
+    }
+    return {
+      tierId: '0_50k',
+      order: 1,
+      badge: '0 a 50 mil (Em Coleta Inicial)',
+      color: '#94a3b8',
+      bg: 'rgba(148,163,184,0.14)',
+      progressPct: 5,
+      nextStepLabel: 'Aguardando 1ª métrica para medir progressão na faixa 0–50 mil'
+    };
+  }
+
   function renderMonitoredView(effStartIso, effEndIso) {
     monitoredBody.replaceChildren();
     const activeNets = getActiveNetworksList();
     const qNorm = normQ(activeSearchQuery);
-    const allMonitored = crossArtists
+    const periodStr = `${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)}`;
+
+    const baseMonitored = crossArtists
       .filter(a => {
         if (selectedFilterArtistId && a.id !== selectedFilterArtistId) return false;
         if (qNorm && !artistMatchesSearchQuery(a, qNorm)) return false;
         if (activeCategoryName && !(a.categories || []).some(c => c.toLowerCase() === activeCategoryName.toLowerCase())) return false;
-        return true;
+        const hasAnySelectedMedia = activeNets.some(n => a.media?.[n]?.value != null);
+        return a.hasCollectedMetric || hasAnySelectedMedia;
       })
-      .map(artist => ({ artist, meta: computeArtistSummaryMetrics(artist) }));
+      .map(artist => {
+        const meta = computeArtistSummaryMetrics(artist);
+        const tier = getMonitoredTierMeta(meta.filterReach);
+        return { artist, meta, tier };
+      });
 
-    if (!allMonitored.length) {
-      monitoredBody.append(el('p', 'studio-empty', 'Nenhum artista monitorado encontrado para o filtro selecionado.'));
+    // Contabiliza quantos artistas estão crescendo em cada degrau (0-50k, 50-100k, 100-200k, +200k)
+    const tierCounts = { '0_50k': 0, '50k_100k': 0, '100k_200k': 0, '200k_plus': 0, all_tiers: baseMonitored.length };
+    for (const item of baseMonitored) {
+      tierCounts[item.tier.tierId] = (tierCounts[item.tier.tierId] || 0) + 1;
+    }
+    for (const [id, entry] of monTierBtns.entries()) {
+      entry.countEl.textContent = `${tierCounts[id] || 0} artista(s)`;
+      entry.btn.setAttribute('aria-pressed', String(id === activeMonitoredBand));
+    }
+
+    const filteredByBand = baseMonitored
+      .filter(item => activeMonitoredBand === 'all_tiers' || item.tier.tierId === activeMonitoredBand)
+      .sort((a, b) => {
+        if (activeMonitoredBand === 'all_tiers' && a.tier.order !== b.tier.order) {
+          return a.tier.order - b.tier.order;
+        }
+        return (b.meta.relevantGrowthPct - a.meta.relevantGrowthPct) || (b.meta.filterReach - a.meta.filterReach);
+      });
+
+    if (!filteredByBand.length) {
+      monitoredBody.append(
+        el('p', 'studio-empty', 'Nenhum artista em crescimento encontrado nesta faixa de porte com os filtros atuais. Selecione outra faixa acima ou inclua um novo artista.')
+      );
       return;
     }
 
-    const tbl = el('table', 'studio-table');
-    const thead = el('thead');
-    const trH = el('tr');
-    for (const h of [
-      'Artista Monitorado',
-      'Categoria',
-      'Plataformas Monitoradas',
-      'Histórico de Crescimento',
-      'Situação do Monitoramento',
-      'Data da Última Coleta',
-      'Ficha 360°'
-    ]) {
-      trH.append(el('th', null, h));
-    }
-    thead.append(trH);
-    tbl.append(thead);
+    const buildMonitoredTableForList = rows => {
+      const tbl = el('table', 'studio-table');
+      const thead = el('thead');
+      const trH = el('tr');
+      for (const h of [
+        'Artista & Categoria',
+        'Faixa Atual de Porte',
+        `Crescimento no Período (${periodStr})`,
+        'Progressão para a Próxima Faixa',
+        'Plataformas em Crescimento',
+        'Ação'
+      ]) {
+        trH.append(el('th', null, h));
+      }
+      thead.append(trH);
+      tbl.append(thead);
 
-    const tbody = el('tbody');
-    for (const { artist: a, meta } of allMonitored) {
-      const tr = el('tr');
-      const tdName = el('td');
-      const btn = el('button', 'studio-artist-btn', a.name);
-      btn.type = 'button';
-      btn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-      tdName.append(btn);
-      tr.append(tdName);
+      const tbody = el('tbody');
+      for (const { artist: a, meta, tier } of rows) {
+        const tr = el('tr');
+        const tdName = el('td');
+        const btn = el('button', 'studio-artist-btn', a.name);
+        btn.type = 'button';
+        btn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
+        const catSm = el('small', null, (a.categories || []).join(' · ') || 'Artista');
+        catSm.style.display = 'block';
+        catSm.style.fontSize = '10px';
+        catSm.style.color = '#c4b5fd';
+        tdName.append(btn, catSm);
+        tr.append(tdName);
 
-      tr.append(el('td', null, (a.categories || []).join(' · ') || 'Artista'));
+        const tdTier = el('td');
+        const tierBadge = el('span', 'studio-growth-pill', tier.badge);
+        tierBadge.style.color = tier.color;
+        tierBadge.style.background = tier.bg;
+        tierBadge.style.borderColor = tier.color;
+        const reachLine = el('small', null, `Maior base ativa: ${formatCompact(meta.filterReach)} (${meta.bestGrowthNet || 'Multi-mídia'})`);
+        reachLine.style.display = 'block';
+        reachLine.style.marginTop = '4px';
+        reachLine.style.color = '#cbd5e1';
+        tdTier.append(tierBadge, reachLine);
+        tr.append(tdTier);
 
-      const tdPlats = el('td');
-      const linkedNets = ALL_NETWORKS.filter(n => a.media?.[n]?.value != null && activeNets.includes(n));
-      if (linkedNets.length) {
-        const monPlatsWrap = el('div', 'studio-disc-plat-pills');
-        for (const n of linkedNets) {
-          const mp = el('span', 'studio-disc-plat-chip');
-          mp.append(createMediaIconElement(n, 12), el('span', null, n));
-          monPlatsWrap.append(mp);
+        const tdHist = el('td');
+        if (meta.totalGrowthPct != null) {
+          const sp = el(
+            'strong',
+            null,
+            `${meta.totalGrowthPct > 0 ? '+' : ''}${meta.totalGrowthPct.toFixed(1).replace('.', ',')}% (${meta.totalGrowthAbs != null ? signedCompact(meta.totalGrowthAbs) : ''})`
+          );
+          sp.style.color = meta.growthClassBadge.color;
+          sp.style.display = 'block';
+          const clsSm = el('small', null, `${meta.growthClassBadge.label}${meta.bestGrowthNet ? ` · Líder: ${meta.bestGrowthNet}` : ''}`);
+          clsSm.style.color = '#94a3b8';
+          clsSm.style.fontSize = '10px';
+          tdHist.append(sp, clsSm);
+        } else {
+          tdHist.textContent = 'Em coleta de 2ª janela';
+          tdHist.style.color = '#94a3b8';
         }
-        tdPlats.append(monPlatsWrap);
-      } else {
-        tdPlats.textContent = 'Catálogo inicial';
-      }
-      tr.append(tdPlats);
+        tr.append(tdHist);
 
-      const tdHist = el('td');
-      if (meta.totalGrowthPct != null) {
-        const sp = el(
-          'strong',
-          null,
-          `${meta.growthClassBadge.label}: ${meta.totalGrowthPct > 0 ? '+' : ''}${meta.totalGrowthPct.toFixed(1).replace('.', ',')}% (${meta.totalGrowthAbs != null ? signedCompact(meta.totalGrowthAbs) : ''})`
+        const tdProg = el('td');
+        const progWrap = el('div', 'studio-mon-progress-wrap');
+        const progTrack = el('div', 'studio-mon-progress-track');
+        const progFill = el('span', 'studio-mon-progress-fill');
+        progFill.style.width = `${tier.progressPct}%`;
+        progFill.style.background = tier.color;
+        progTrack.append(progFill);
+        const progTxt = el('small', null, tier.nextStepLabel);
+        progWrap.append(progTrack, progTxt);
+        tdProg.append(progWrap);
+        tr.append(tdProg);
+
+        const tdPlats = el('td');
+        const linkedNets = ALL_NETWORKS.filter(n => a.media?.[n]?.value != null && activeNets.includes(n));
+        if (linkedNets.length) {
+          const monPlatsWrap = el('div', 'studio-disc-plat-pills');
+          for (const n of linkedNets) {
+            const m = a.media[n];
+            const mp = el('span', 'studio-disc-plat-chip');
+            const gTxt = m.growth_pct != null ? ` (${m.growth_pct > 0 ? '+' : ''}${m.growth_pct.toFixed(1).replace('.', ',')}%)` : '';
+            mp.append(createMediaIconElement(n, 12), el('span', null, `${formatCompact(m.value)}${gTxt}`));
+            monPlatsWrap.append(mp);
+          }
+          tdPlats.append(monPlatsWrap);
+        } else {
+          tdPlats.textContent = 'Catálogo inicial';
+        }
+        tr.append(tdPlats);
+
+        const tdAct = el('td');
+        const actGroup = el('div');
+        actGroup.style.display = 'flex';
+        actGroup.style.gap = '5px';
+        const fBtn = el('button', 'studio-button studio-btn-sm', '◉ Ficha 360°');
+        fBtn.type = 'button';
+        fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
+        const mBtn = el('button', 'secondary-button studio-btn-sm', '⌖ Mapa');
+        mBtn.type = 'button';
+        mBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, document.getElementById('geography')));
+        actGroup.append(fBtn, mBtn);
+        tdAct.append(actGroup);
+        tr.append(tdAct);
+
+        tbody.append(tr);
+      }
+      tbl.append(tbody);
+      return tbl;
+    };
+
+    if (activeMonitoredBand === 'all_tiers') {
+      const groupDefs = [
+        { id: '0_50k', title: '🟢 Faixa 1: Artistas Crescendo de 0 a 50 mil Seguidores (Novos Talentos)', color: '#4ade80' },
+        { id: '50k_100k', title: '🔵 Faixa 2: Artistas Crescendo de 50 mil a 100 mil Seguidores (Em Ascensão)', color: '#38bdf8' },
+        { id: '100k_200k', title: '🟣 Faixa 3: Artistas Crescendo de 100 mil a 200 mil Seguidores (Em Expansão)', color: '#e879f9' },
+        { id: '200k_plus', title: '⭐ Faixa 4: Artistas Consolidados Acima de 200 mil Seguidores em Crescimento', color: '#a78bfa' }
+      ];
+      for (const gd of groupDefs) {
+        const groupRows = filteredByBand.filter(x => x.tier.tierId === gd.id);
+        if (!groupRows.length) continue;
+        const secWrap = el('div', 'studio-mon-tier-section');
+        const secHead = el('div', 'studio-mon-tier-sec-head');
+        secHead.style.borderLeft = `3.5px solid ${gd.color}`;
+        secHead.append(
+          el('strong', null, `${gd.title} — ${groupRows.length} artista(s)`),
+          el('small', null, 'Ordenados por maior velocidade de crescimento % no período')
         );
-        sp.style.color = meta.growthClassBadge.color;
-        tdHist.append(sp);
-      } else {
-        tdHist.textContent = 'Aguardando 2ª janela temporal';
-        tdHist.style.color = '#94a3b8';
+        secWrap.append(secHead, buildMonitoredTableForList(groupRows));
+        monitoredBody.append(secWrap);
       }
-      tr.append(tdHist);
-
-      const tdStatus = el('td');
-      const stSpan = el('span', 'studio-quality-badge', linkedNets.length ? '🟢 Monitoramento Ativo' : '⏳ Aguardando Coleta');
-      tdStatus.append(stSpan);
-      tr.append(tdStatus);
-
-      const lastDate = meta.latestObservedDate ? formatBrDate(meta.latestObservedDate) : formatBrDate(effEndIso);
-      tr.append(el('td', null, linkedNets.length ? lastDate : '—'));
-
-      const tdAct = el('td');
-      const fBtn = el('button', 'secondary-button studio-btn-sm', '◉ Ficha 360°');
-      fBtn.type = 'button';
-      fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-      tdAct.append(fBtn);
-      tr.append(tdAct);
-
-      tbody.append(tr);
+    } else {
+      monitoredBody.append(buildMonitoredTableForList(filteredByBand));
     }
-    tbl.append(tbody);
-    monitoredBody.append(tbl);
   }
 
   function updateMoreFiltersSummary() {

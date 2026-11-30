@@ -3771,10 +3771,14 @@
 
   window.addEventListener('radar:socket-event', ev => {
     const t = ev?.detail?.topic || '';
-    if (t === 'discovery.updated' || t === 'operations.sync_completed') load(false);
+    if (t === 'discovery.updated' || t === 'operations.sync_completed' || t === 'engine.auto_sync_config_updated') load(false);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') load(false);
   });
+  // Atualização automática sincronizada a cada 60 segundos com o ciclo do Motor de Dados
+  setInterval(() => {
+    if (document.visibilityState === 'visible') load(false);
+  }, 60000);
   load(false);
 })();

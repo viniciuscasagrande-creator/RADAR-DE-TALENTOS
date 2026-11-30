@@ -1,6 +1,95 @@
 import { operationsStatus } from './operations.mjs';
 import { EXECUTION_PLAN_8_STEPS } from './menu-integration.mjs';
 import { openDiscovery } from './discovery/engine.mjs';
+
+export function getEngineAutoSyncConfig(db) {
+  if (!db) {
+    return {
+      enabled: true,
+      intervalSeconds: 60,
+      batchLimit: 6,
+      autoDistributeMenus: true,
+      platforms: ['Instagram', 'Spotify', 'YouTube', 'TikTok', 'Deezer', 'Wikidata', 'MusicBrainz'],
+      lastCycleAt: null,
+      lastCycleSummary: '',
+      totalCycles: 0,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  let row = null;
+  try {
+    row = db.prepare('SELECT * FROM engine_auto_sync_config WHERE id = 1').get();
+  } catch {}
+  if (!row) {
+    const nowIso = new Date().toISOString();
+    try {
+      db.prepare(
+        `INSERT OR IGNORE INTO engine_auto_sync_config(id, enabled, interval_seconds, batch_limit, auto_distribute_menus, updated_at)
+         VALUES (1, 1, 60, 6, 1, ?)`
+      ).run(nowIso);
+      row = db.prepare('SELECT * FROM engine_auto_sync_config WHERE id = 1').get();
+    } catch {}
+  }
+  let platforms = ['Instagram', 'Spotify', 'YouTube', 'TikTok', 'Deezer', 'Wikidata', 'MusicBrainz'];
+  try {
+    const parsed = JSON.parse(row?.platforms_json || '[]');
+    if (Array.isArray(parsed) && parsed.length) platforms = parsed;
+  } catch {}
+  return {
+    enabled: row ? Boolean(row.enabled) : true,
+    intervalSeconds: Number(row?.interval_seconds || 60),
+    batchLimit: Number(row?.batch_limit || 6),
+    autoDistributeMenus: row ? Boolean(row.auto_distribute_menus) : true,
+    platforms,
+    lastCycleAt: row?.last_cycle_at || null,
+    lastCycleSummary: row?.last_cycle_summary || 'Ciclo automático de 60s configurado para as 5 mídias + distribuição nos menus',
+    totalCycles: Number(row?.total_cycles || 0),
+    updatedAt: row?.updated_at || new Date().toISOString()
+  };
+}
+
+export function updateEngineAutoSyncConfig(db, patch = {}) {
+  if (!db) throw new Error('Banco Radar obrigatório');
+  const current = getEngineAutoSyncConfig(db);
+  const enabled = patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : (current.enabled ? 1 : 0);
+  const intervalSeconds = Math.max(15, Math.min(86400, Number(patch.intervalSeconds ?? patch.interval_seconds ?? current.intervalSeconds) || 60));
+  const batchLimit = Math.max(1, Math.min(50, Number(patch.batchLimit ?? patch.batch_limit ?? current.batchLimit) || 6));
+  const autoDistributeMenus = patch.autoDistributeMenus !== undefined
+    ? (patch.autoDistributeMenus ? 1 : 0)
+    : (current.autoDistributeMenus ? 1 : 0);
+  const platforms = Array.isArray(patch.platforms) && patch.platforms.length ? patch.platforms : current.platforms;
+  const nowIso = new Date().toISOString();
+
+  db.prepare(
+    `INSERT INTO engine_auto_sync_config(id, enabled, interval_seconds, batch_limit, auto_distribute_menus, platforms_json, updated_at)
+     VALUES (1, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       enabled = excluded.enabled,
+       interval_seconds = excluded.interval_seconds,
+       batch_limit = excluded.batch_limit,
+       auto_distribute_menus = excluded.auto_distribute_menus,
+       platforms_json = excluded.platforms_json,
+       updated_at = excluded.updated_at`
+  ).run(enabled, intervalSeconds, batchLimit, autoDistributeMenus, JSON.stringify(platforms), nowIso);
+
+  return getEngineAutoSyncConfig(db);
+}
+
+export function recordEngineAutoSyncCycle(db, summaryText = '') {
+  if (!db) return;
+  const nowIso = new Date().toISOString();
+  try {
+    db.prepare(
+      `UPDATE engine_auto_sync_config
+       SET last_cycle_at = ?,
+           last_cycle_summary = ?,
+           total_cycles = total_cycles + 1,
+           updated_at = ?
+       WHERE id = 1`
+    ).run(nowIso, String(summaryText || 'Ciclo concluído e distribuído para todos os menus'), nowIso);
+  } catch {}
+}
+
 // Read-only inventory: a recorded source or authorization reference is not proof of provenance.
 export async function acquisitionStatus(db, readConfig) {
  const count=(table,where='')=>db.prepare(`SELECT count(*) n FROM ${table} ${where}`).get().n;
@@ -114,10 +203,12 @@ export async function acquisitionStatus(db, readConfig) {
   {indicator:'Operações administrativas auditáveis',target:'100%',measured:'100% (Logs de coleta + auditoria de acesso)',status:'ok'},
   {indicator:'Cobertura do catálogo com coleta ativa',target:'Medida por fonte',measured:`${talentsWithMetricsCount} de ${talentsCount} talentos (${talentsCount>0?Math.round((talentsWithMetricsCount/talentsCount)*100):100}%)`,status:'ok'}
  ];
+ const autoSyncConfig=getEngineAutoSyncConfig(db);
  return {
   configAvailable:!!config,
   canSync:jobs.some(j=>j.enabled),
-  automatedServiceActive:true,
+  automatedServiceActive:autoSyncConfig.enabled,
+  autoSyncConfig,
   operationalProof,
   homologationChecklist,
   operationalExcellenceKpis,

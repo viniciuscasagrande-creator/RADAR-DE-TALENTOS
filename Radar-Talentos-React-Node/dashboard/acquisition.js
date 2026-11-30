@@ -60,6 +60,157 @@ function renderVisualPipeline(d,disc){
     card.append(top,sub);
     host.append(card);
   }
+  renderAutoSync60sConfigPanel(d?.autoSyncConfig);
+}
+
+function renderAutoSync60sConfigPanel(cfg){
+  const pipeSec=$('pipeline');
+  if(!pipeSec)return;
+  let panel=$('ac-auto-sync-60s-panel');
+  if(!panel){
+    panel=document.createElement('section');
+    panel.id='ac-auto-sync-60s-panel';
+    panel.className='ac-pipeline-section';
+    panel.style.border='1.5px solid rgba(0, 240, 255, 0.45)';
+    panel.style.background='linear-gradient(160deg, rgba(16, 24, 42, 0.92) 0%, rgba(18, 12, 34, 0.95) 100%)';
+    pipeSec.before(panel);
+  }
+  const activeCfg=cfg||{enabled:true,intervalSeconds:60,batchLimit:6,autoDistributeMenus:true,totalCycles:0,lastCycleAt:null,lastCycleSummary:''};
+  panel.replaceChildren();
+
+  const head=document.createElement('div');
+  head.className='ac-sec-head';
+  const headLeft=document.createElement('div');
+  const h2=document.createElement('h2');
+  h2.textContent='⚡ Configuração de Coleta Automática das 5 APIs & Distribuição nos Menus (Ciclo 60s)';
+  const p=document.createElement('p');
+  p.textContent='Consulta automaticamente YouTube Data API v3, Spotify Web API, Deezer Simple API, Instagram, TikTok, Wikidata e MusicBrainz a cada 60 segundos e distribui os novos indicadores em todos os menus em tempo real.';
+  headLeft.append(h2,p);
+
+  const badge=document.createElement('span');
+  badge.className='ac-badge';
+  badge.style.color=activeCfg.enabled?'#4ade80':'#facc15';
+  badge.style.borderColor=activeCfg.enabled?'#22c55e':'#eab308';
+  badge.textContent=activeCfg.enabled
+    ?`🟢 Ativo · A cada ${activeCfg.intervalSeconds||60}s (${fmt(activeCfg.totalCycles||0)} ciclos executados)`
+    :'⏸ Pausado manualmente';
+  head.append(headLeft,badge);
+  panel.append(head);
+
+  const formRow=document.createElement('div');
+  formRow.style.display='grid';
+  formRow.style.gridTemplateColumns='repeat(auto-fit, minmax(210px, 1fr))';
+  formRow.style.gap='12px';
+  formRow.style.marginTop='12px';
+  formRow.style.alignItems='end';
+
+  const mkCtrl=(lblText,inputEl)=>{
+    const wrap=document.createElement('label');
+    wrap.style.display='flex';
+    wrap.style.flexDirection='column';
+    wrap.style.gap='5px';
+    const sp=document.createElement('span');
+    sp.style.fontSize='11px';
+    sp.style.fontWeight='700';
+    sp.style.textTransform='uppercase';
+    sp.style.color='#a5f3fc';
+    sp.textContent=lblText;
+    wrap.append(sp,inputEl);
+    return wrap;
+  };
+
+  const enSel=document.createElement('select');
+  enSel.append(
+    new Option('🟢 Ativado (Coleta & Distribuição Contínua)','1'),
+    new Option('⏸ Pausado (Somente Acionamento Manual)','0')
+  );
+  enSel.value=activeCfg.enabled?'1':'0';
+
+  const intSel=document.createElement('select');
+  for(const [sec,txt] of [
+    ['30','A cada 30 segundos (Ultra-Rápido)'],
+    ['60','A cada 60 segundos (Padrão Recomendado)'],
+    ['120','A cada 120 segundos (2 minutos)'],
+    ['300','A cada 300 segundos (5 minutos)']
+  ]){
+    intSel.append(new Option(txt,sec));
+  }
+  intSel.value=String(activeCfg.intervalSeconds||60);
+
+  const distSel=document.createElement('select');
+  distSel.append(
+    new Option('✓ Distribuir automaticamente em todos os menus','1'),
+    new Option('Somente gravar no Motor Discovery','0')
+  );
+  distSel.value=activeCfg.autoDistributeMenus?'1':'0';
+
+  const batchSel=document.createElement('select');
+  for(const [bVal,bTxt] of [
+    ['4','4 artistas por ciclo de 60s'],
+    ['6','6 artistas por ciclo de 60s (Padrão)'],
+    ['10','10 artistas por ciclo de 60s'],
+    ['15','15 artistas por ciclo de 60s']
+  ]){
+    batchSel.append(new Option(bTxt,bVal));
+  }
+  batchSel.value=String(activeCfg.batchLimit||6);
+
+  const btnWrap=document.createElement('div');
+  btnWrap.style.display='flex';
+  btnWrap.style.gap='8px';
+  btnWrap.style.flexWrap='wrap';
+
+  const saveBtn=document.createElement('button');
+  saveBtn.type='button';
+  saveBtn.textContent='💾 Salvar Configuração (60s)';
+  saveBtn.addEventListener('click',async()=>{
+    saveBtn.disabled=true;
+    try{
+      const r=await fetch('/api/acquisition/auto-sync-config',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          enabled:enSel.value==='1',
+          intervalSeconds:Number(intSel.value)||60,
+          autoDistributeMenus:distSel.value==='1',
+          batchLimit:Number(batchSel.value)||6
+        })
+      });
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      $('ac-status').textContent=`✓ Configuração salva: Motor de Dados coletando todas as APIs a cada ${res.config?.intervalSeconds||60} segundos com distribuição automática nos menus.`;
+      await refresh();
+    }catch(err){
+      $('ac-status').textContent='Erro ao salvar configuração: '+err.message;
+    }finally{
+      saveBtn.disabled=false;
+    }
+  });
+
+  const runNowBtn=document.createElement('button');
+  runNowBtn.type='button';
+  runNowBtn.textContent='⚡ Executar Ciclo das 5 APIs Agora';
+  runNowBtn.addEventListener('click',()=>$('auto-prospect')?.click());
+
+  btnWrap.append(saveBtn,runNowBtn);
+
+  formRow.append(
+    mkCtrl('1. Status da Automação',enSel),
+    mkCtrl('2. Intervalo entre Coletas (Segundos)',intSel),
+    mkCtrl('3. Distribuição nos Menus',distSel),
+    mkCtrl('4. Lote por Ciclo',batchSel),
+    btnWrap
+  );
+  panel.append(formRow);
+
+  const foot=document.createElement('p');
+  foot.style.marginTop='10px';
+  foot.style.marginBottom='0';
+  foot.style.fontSize='11.5px';
+  foot.style.color='#cbd5e1';
+  const lastTime=activeCfg.lastCycleAt?new Date(activeCfg.lastCycleAt).toLocaleTimeString('pt-BR'):'Aguardando próximo ciclo de 60s';
+  foot.textContent=`Última sincronização automática: ${lastTime} · ${activeCfg.lastCycleSummary||'Pronto para coletar todas as 5 APIs e distribuir nos menus (Descobrir Talentos, Artistas Monitorados, Rankings, Ficha 360° e Mapa).'}`;
+  panel.append(foot);
 }
 
 async function postDiscovery(action,payload={}){

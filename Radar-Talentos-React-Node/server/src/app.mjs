@@ -755,6 +755,7 @@ export function createRadarServer({
       const body = await readFile(file);
       res.writeHead(200, {
         'Content-Type': contentTypes[extname(file)] ?? 'application/octet-stream',
+        'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff'
       });
       res.end(req.method === 'HEAD' ? undefined : body);

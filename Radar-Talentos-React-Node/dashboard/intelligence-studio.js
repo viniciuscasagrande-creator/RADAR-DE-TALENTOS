@@ -167,11 +167,11 @@
     return selectedNetworks.size > 0 && selectedNetworks.size < ALL_NETWORKS.length;
   }
 
-  for (const [netName, shortLabel] of [
-    ['Instagram', 'IG · Insta'],
-    ['Spotify', 'SP · Spot'],
-    ['YouTube', 'YT · Tube'],
-    ['TikTok', 'TK · TikTok']
+  for (const [netName, fullLabel] of [
+    ['Instagram', 'Instagram'],
+    ['Spotify', 'Spotify'],
+    ['YouTube', 'YouTube'],
+    ['TikTok', 'TikTok']
   ]) {
     const lbl = el('label', 'studio-media-check is-checked');
     lbl.dataset.netCheck = netName;
@@ -179,7 +179,7 @@
     const chk = el('input');
     chk.type = 'checkbox';
     chk.checked = true;
-    const sp = el('span', null, shortLabel);
+    const sp = el('span', null, fullLabel);
     lbl.append(chk, sp);
 
     chk.addEventListener('change', () => {
@@ -522,19 +522,21 @@
   }
   sortSelect.value = 'growth_pct';
 
-  // 7. Quantidade exibida + Comparar 2º artista (Dual Card)
+  // 7. Quantidade exibida (Top 5, Top 10, Top 20, Top 50) + Comparar 2º artista (Dual Card)
   const limitCompareWrap = el('div', 'studio-dual-row');
   const limitSelect = el('select');
   limitSelect.id = 'studio-limit-picker';
-  limitSelect.setAttribute('aria-label', 'Quantidade de artistas exibidos');
+  limitSelect.setAttribute('aria-label', 'Quantidade de artistas exibidos no Top');
   for (const [val, txt] of [
+    ['5', 'Top 5'],
+    ['10', 'Top 10'],
     ['20', 'Top 20'],
     ['50', 'Top 50'],
     ['300', 'Todos']
   ]) {
     limitSelect.append(new Option(txt, val));
   }
-  limitSelect.value = '50';
+  limitSelect.value = '20';
 
   const comparePicker = el('select');
   comparePicker.id = 'studio-compare-picker';
@@ -686,7 +688,8 @@
     eb.style.fontSize = '10.5px';
     eb.addEventListener('click', () => {
       activeEmergingBand = bId;
-      renderEmergingTable();
+      const limitN = Math.max(1, Number(limitSelect.value) || 20);
+      renderEmergingTable(getFilteredAndSortedArtists(), limitN);
     });
     emergingTabBtns.push(eb);
     emergingTabs.append(eb);
@@ -1428,7 +1431,7 @@
     return listToUse;
   }
 
-  function renderEmergingTable() {
+  function renderEmergingTable(filteredFromTop = null, limitN = 20) {
     emergingBody.replaceChildren();
     for (const eb of emergingTabBtns) {
       const isAct = eb.dataset.emBand === activeEmergingBand;
@@ -1437,32 +1440,30 @@
       eb.style.color = isAct ? '#a5f3fc' : '';
     }
 
-    const allWithMeta = crossArtists
-      .filter(a => a.hasCollectedMetric)
-      .map(a => ({ artist: a, meta: computeArtistSummaryMetrics(a, network.value) }))
-      .filter(({ meta }) => {
+    const basePool = Array.isArray(filteredFromTop)
+      ? filteredFromTop
+      : getFilteredAndSortedArtists();
+
+    const allWithMeta = basePool
+      .filter(({ artist, meta }) => {
+        if (!artist.hasCollectedMetric) return false;
         if (activeEmergingBand === '0_50k') {
-          return meta.maxSingleReach > 0 && meta.maxSingleReach <= 50_000;
+          return meta.filterReach > 0 && meta.filterReach <= 50_000;
         }
         if (activeEmergingBand === '50k_100k') {
-          return meta.maxSingleReach > 50_000 && meta.maxSingleReach <= 100_000;
+          return meta.filterReach > 50_000 && meta.filterReach <= 100_000;
         }
         if (activeEmergingBand === '100k_200k') {
-          return meta.maxSingleReach > 100_000 && meta.maxSingleReach <= 200_000;
+          return meta.filterReach > 100_000 && meta.filterReach <= 200_000;
         }
         if (activeEmergingBand === 'consolidated') {
-          return meta.maxSingleReach > 200_000;
+          return meta.filterReach > 200_000;
         }
-        return meta.maxSingleReach > 0 && meta.maxSingleReach <= 200_000;
-      })
-      .sort((a, b) => {
-        const ga = a.meta.bestGrowthPct ?? a.meta.totalGrowthPct ?? 0;
-        const gb = b.meta.bestGrowthPct ?? b.meta.totalGrowthPct ?? 0;
-        return gb - ga || (b.meta.totalGrowthAbs || 0) - (a.meta.totalGrowthAbs || 0) || b.meta.totalReach - a.meta.totalReach;
+        return true;
       });
 
     if (!allWithMeta.length) {
-      emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado nesta faixa de crescimento. Selecione "Todos" acima.'));
+      emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado nesta faixa com os filtros ativos acima.'));
       return;
     }
 
@@ -1484,7 +1485,7 @@
     tbl.append(thead);
     const tb = el('tbody');
 
-    for (const { artist: a, meta } of allWithMeta.slice(0, 25)) {
+    for (const { artist: a, meta } of allWithMeta.slice(0, limitN)) {
       const tr = el('tr');
       const tdName = el('td');
       const btn = el('button', 'studio-artist-btn', a.name);
@@ -1529,10 +1530,10 @@
       netsWrap.style.display = 'flex';
       netsWrap.style.flexWrap = 'wrap';
       netsWrap.style.gap = '4px';
-      for (const [net, shortLbl] of [['Instagram', 'IG'], ['Spotify', 'SP'], ['YouTube', 'YT'], ['TikTok', 'TK']]) {
+      for (const net of getActiveNetworksList()) {
         const m = a.media?.[net];
         if (m?.value != null) {
-          const pill = el('span', 'studio-evo-chip', `${shortLbl}: ${formatCompact(m.value)}`);
+          const pill = el('span', 'studio-evo-chip', `${net}: ${formatCompact(m.value)}`);
           pill.style.borderColor = palette[net];
           pill.style.color = '#fafafa';
           netsWrap.append(pill);
@@ -1659,7 +1660,7 @@
     tbl.append(thead);
 
     const tbody = el('tbody');
-    for (const { artist: a, meta } of rowsToRender.slice(0, 20)) {
+    for (const { artist: a, meta } of rowsToRender) {
       const tr = el('tr');
       const tdArt = el('td');
       const btn = el('button', 'studio-artist-btn', a.name);
@@ -1806,8 +1807,21 @@
     }
 
     const filteredList = getFilteredAndSortedArtists();
-    const limitN = Math.max(1, Number(limitSelect.value) || 50);
+    const limitN = Math.max(1, Number(limitSelect.value) || 20);
     const rowsToRender = filteredList.slice(0, limitN);
+    const topLabelTxt = limitN >= 300 ? `Todos (${rowsToRender.length})` : `Top ${limitN} (${rowsToRender.length} de ${filteredList.length})`;
+
+    // Atualiza o seletor "Comparar 2º Artista" com os artistas que atendem aos filtros ativos acima
+    const prevComp = comparePicker.value;
+    comparePicker.replaceChildren();
+    comparePicker.append(new Option('Comparar: sem 2º artista', ''));
+    for (const { artist: a, meta } of filteredList) {
+      const gInfo = meta.relevantGrowthPct > -999 ? ` (${meta.relevantGrowthPct > 0 ? '+' : ''}${meta.relevantGrowthPct.toFixed(1).replace('.', ',')}%)` : '';
+      comparePicker.append(new Option(`★ ${a.name}${gInfo}`, a.id));
+    }
+    if (prevComp && [...comparePicker.options].some(o => o.value === prevComp)) {
+      comparePicker.value = prevComp;
+    }
 
     renderMediaComparisonPanel(rowsToRender);
 
@@ -1870,12 +1884,12 @@
     const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
     const effPeriodLabel = `${formatBrDate(effStartIso)} até ${formatBrDate(effEndIso)}`;
 
-    ttTitle.textContent = `Quadro Consolidado Multi-Mídia — Período Consultado: ${effPeriodLabel}`;
+    ttTitle.textContent = `Quadro Consolidado Multi-Mídia — ${topLabelTxt} · Período: ${effPeriodLabel}`;
     ttSub.textContent = `Fotografia real verificada na Data Início (${formatBrDate(effStartIso)}) vs. Data Final (${formatBrDate(effEndIso)}) + Ganho/Perda no período · Clique no artista para abrir Ficha 360° e Mapa`;
-    chartH3.textContent = `Ranking Visual (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`;
+    chartH3.textContent = `Ranking Visual — ${topLabelTxt} (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`;
 
-    // 1. Renderiza o Ranking Visual (Barras)
-    const barCandidates = rowsToRender.filter(({ meta }) => meta.relevantReach > 0).slice(0, 15);
+    // 1. Renderiza o Ranking Visual (Barras) respeitando o Top selecionado (Top 5, Top 10, Top 20, Top 50)
+    const barCandidates = rowsToRender.filter(({ meta }) => meta.relevantReach > 0).slice(0, limitN);
     if (!barCandidates.length) {
       chart.append(
         el('p', 'studio-empty', 'Nenhum talento com métrica coletada nesta combinação de filtros. Ajuste a faixa de seguidores ou a mídia.')
@@ -2117,9 +2131,9 @@
       tableWrap.append(el('p', 'studio-empty', 'Nenhum talento encontrado para os filtros selecionados.'));
     }
 
-    renderEmergingTable();
+    renderEmergingTable(filteredList, limitN);
 
-    status.textContent = `Período consultado no banco: ${effPeriodLabel} · Exibindo ${rowsToRender.length} de ${filteredList.length} talento(s) no recorte${activeCategoryName ? ` (${activeCategoryName})` : ''}. Dados reais auditados por data de coleta.`;
+    status.textContent = `Recorte ativo: ${topLabelTxt} · Período consultado no banco: ${effPeriodLabel}${activeCategoryName ? ` · Categoria: ${activeCategoryName}` : ''}. Dados reais auditados por data de coleta.`;
   }
 
   function resetAllStudioFilters() {
@@ -2139,7 +2153,7 @@
     quickCustomMaxInp.value = '';
     syncRangeControlsFromCheckboxes();
     sortSelect.value = 'growth_pct';
-    limitSelect.value = '50';
+    limitSelect.value = '20';
     const quickInp = document.getElementById('artist-quick-search');
     if (quickInp) quickInp.value = '';
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');

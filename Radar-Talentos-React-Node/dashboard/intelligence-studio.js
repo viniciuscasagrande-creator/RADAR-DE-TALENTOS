@@ -216,23 +216,297 @@
   }
   followerRange.value = 'multi_growth';
 
-  // 5. Campos Mínimo e Máximo personalizados
-  const minMaxWrap = el('div', 'studio-dual-row');
+  // 5. Card de Período (Data Início e Data Final com Modal de Calendário Interativo)
+  let periodStartDate = '';
+  let periodEndDate = '';
+  let availableCollectionDates = ['2026-10-19', '2026-11-03', '2026-11-11', '2026-11-18'];
+
+  const dateTriggerBtn = el('button', 'studio-date-trigger');
+  dateTriggerBtn.type = 'button';
+  dateTriggerBtn.id = 'studio-date-modal-trigger';
+  dateTriggerBtn.title = 'Clique para abrir o Calendário e selecionar Data Início e Data Final da pesquisa';
+  const dateTriggerText = el('span', null, '📅 19/10/2026 → 18/11/2026');
+  const dateTriggerBadge = el('span', 'studio-date-badge', '30 dias');
+  dateTriggerBtn.append(dateTriggerText, dateTriggerBadge);
+
+  // Mantém os inputs Mín/Máx sincronizados em memória e no checkbox Editável do topo
   const minFollowersInp = el('input');
   minFollowersInp.type = 'number';
   minFollowersInp.min = '0';
   minFollowersInp.step = '10000';
   minFollowersInp.value = '0';
-  minFollowersInp.placeholder = 'Mín (ex: 0)';
-  minFollowersInp.setAttribute('aria-label', 'Mínimo de seguidores');
   const maxFollowersInp = el('input');
   maxFollowersInp.type = 'number';
   maxFollowersInp.min = '0';
   maxFollowersInp.step = '10000';
   maxFollowersInp.value = '200000';
-  maxFollowersInp.placeholder = 'Máx (ex: 200000)';
-  maxFollowersInp.setAttribute('aria-label', 'Máximo de seguidores');
-  minMaxWrap.append(minFollowersInp, maxFollowersInp);
+
+  function formatBrDate(iso) {
+    if (!iso || String(iso).length < 10) return '—';
+    const s = String(iso).slice(0, 10);
+    return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+  }
+
+  function updateDateTriggerLabel() {
+    const sDate = periodStartDate || availableCollectionDates[0] || '2026-10-19';
+    const eDate = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
+    dateTriggerText.textContent = `📅 ${formatBrDate(sDate)} → ${formatBrDate(eDate)}`;
+    const msDiff = Date.parse(eDate) - Date.parse(sDate);
+    const days = Number.isFinite(msDiff) && msDiff >= 0 ? Math.max(1, Math.round(msDiff / 86400000)) : 30;
+    dateTriggerBadge.textContent = periodStartDate || periodEndDate ? `${days}d (Ativo)` : `${days}d`;
+  }
+
+  // Modal de Calendário para Seleção de Data Início e Data Final
+  const calendarModal = el('dialog', 'studio-calendar-dialog');
+  calendarModal.id = 'studio-period-calendar-modal';
+  document.body.append(calendarModal);
+
+  let calViewYear = 2026;
+  let calViewMonth = 10; // 0-indexed: 10 = Novembro, 9 = Outubro
+  let tempStart = '';
+  let tempEnd = '';
+  let selectingField = 'start';
+
+  function openPeriodCalendarModal() {
+    tempStart = periodStartDate || availableCollectionDates[0] || '2026-10-19';
+    tempEnd = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
+    const refIso = tempEnd || '2026-11-18';
+    calViewYear = Number(refIso.slice(0, 4)) || 2026;
+    calViewMonth = (Number(refIso.slice(5, 7)) || 11) - 1;
+    selectingField = 'start';
+    renderPeriodCalendarModal();
+    if (!calendarModal.open) calendarModal.showModal();
+  }
+
+  function renderPeriodCalendarModal() {
+    calendarModal.replaceChildren();
+    const head = el('div', 'studio-cal-head');
+    const headLeft = el('div');
+    headLeft.append(
+      el('span', 'studio-eyebrow', 'FILTRO DE PERÍODO AUDITADO · SÉRIES HISTÓRICAS REAIS (4 MÍDIAS)'),
+      el('h3', null, '📅 Selecionar Data Início e Data Final da Pesquisa'),
+      el('p', null, 'Escolha o dia inicial e o dia final no calendário abaixo (os dias com ponto verde possuem coleta verificada gravada no banco) para consultar os números e o crescimento real no período.')
+    );
+    const closeBtn = el('button', 'secondary-button', '✕ Fechar');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => calendarModal.close());
+    head.append(headLeft, closeBtn);
+    calendarModal.append(head);
+
+    // Atalhos rápidos de janela real
+    const presetsRow = el('div', 'studio-cal-presets');
+    const latestAvail = availableCollectionDates.at(-1) || '2026-11-18';
+    const earliestAvail = availableCollectionDates[0] || '2026-10-19';
+    const mid15Avail = availableCollectionDates.find(d => d >= '2026-11-01') || '2026-11-03';
+    const mid7Avail = availableCollectionDates.find(d => d >= '2026-11-10') || '2026-11-11';
+
+    for (const [lblTxt, pStart, pEnd] of [
+      ['⚡ Últimos 7 dias verificados (11/11 → 18/11)', mid7Avail, latestAvail],
+      ['📈 Últimos 15 dias verificados (03/11 → 18/11)', mid15Avail, latestAvail],
+      ['🗓 Ciclo completo 30 dias (19/10 → 18/11)', earliestAvail, latestAvail],
+      ['🔍 1ª Quinzena (19/10 → 03/11)', earliestAvail, mid15Avail]
+    ]) {
+      const pb = el('button', 'secondary-button', lblTxt);
+      pb.type = 'button';
+      pb.style.height = '26px';
+      pb.style.fontSize = '11px';
+      if (tempStart === pStart && tempEnd === pEnd) {
+        pb.style.borderColor = '#00f0ff';
+        pb.style.color = '#a5f3fc';
+      }
+      pb.addEventListener('click', () => {
+        tempStart = pStart;
+        tempEnd = pEnd;
+        calViewYear = Number(pEnd.slice(0, 4));
+        calViewMonth = Number(pEnd.slice(5, 7)) - 1;
+        renderPeriodCalendarModal();
+      });
+      presetsRow.append(pb);
+    }
+    calendarModal.append(presetsRow);
+
+    // Caixas de Data Início e Data Final
+    const inputsRow = el('div', 'studio-cal-inputs-row');
+    const boxStart = el('label', `studio-cal-input-box ${selectingField === 'start' ? 'is-selecting' : ''}`);
+    boxStart.append(el('span', null, '1. Data Início (Base de Comparação)'));
+    const inpStart = el('input');
+    inpStart.type = 'date';
+    inpStart.value = tempStart;
+    inpStart.addEventListener('focus', () => {
+      selectingField = 'start';
+      boxStart.classList.add('is-selecting');
+      boxEnd.classList.remove('is-selecting');
+    });
+    inpStart.addEventListener('change', () => {
+      if (inpStart.value) {
+        tempStart = inpStart.value;
+        if (tempEnd && tempStart > tempEnd) tempEnd = tempStart;
+        renderPeriodCalendarModal();
+      }
+    });
+    boxStart.append(inpStart);
+
+    const boxEnd = el('label', `studio-cal-input-box ${selectingField === 'end' ? 'is-selecting' : ''}`);
+    boxEnd.append(el('span', null, '2. Data Final (Fotografia Alvo)'));
+    const inpEnd = el('input');
+    inpEnd.type = 'date';
+    inpEnd.value = tempEnd;
+    inpEnd.addEventListener('focus', () => {
+      selectingField = 'end';
+      boxEnd.classList.add('is-selecting');
+      boxStart.classList.remove('is-selecting');
+    });
+    inpEnd.addEventListener('change', () => {
+      if (inpEnd.value) {
+        tempEnd = inpEnd.value;
+        if (tempStart && tempEnd < tempStart) tempStart = tempEnd;
+        renderPeriodCalendarModal();
+      }
+    });
+    boxEnd.append(inpEnd);
+    inputsRow.append(boxStart, boxEnd);
+    calendarModal.append(inputsRow);
+
+    // Navegação do Calendário Mensal Visual
+    const navRow = el('div', 'studio-cal-nav');
+    const prevMonthBtn = el('button', 'secondary-button', '◀ Mês Anterior');
+    prevMonthBtn.type = 'button';
+    prevMonthBtn.addEventListener('click', () => {
+      calViewMonth--;
+      if (calViewMonth < 0) {
+        calViewMonth = 11;
+        calViewYear--;
+      }
+      renderPeriodCalendarModal();
+    });
+    const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const monthTitle = el('strong', null, `${monthNames[calViewMonth]} de ${calViewYear}`);
+    const nextMonthBtn = el('button', 'secondary-button', 'Próximo Mês ▶');
+    nextMonthBtn.type = 'button';
+    nextMonthBtn.addEventListener('click', () => {
+      calViewMonth++;
+      if (calViewMonth > 11) {
+        calViewMonth = 0;
+        calViewYear++;
+      }
+      renderPeriodCalendarModal();
+    });
+    navRow.append(prevMonthBtn, monthTitle, nextMonthBtn);
+    calendarModal.append(navRow);
+
+    // Grade de dias do calendário
+    const calGrid = el('div', 'studio-cal-grid');
+    for (const wd of ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']) {
+      calGrid.append(el('div', 'studio-cal-weekday', wd));
+    }
+
+    const firstDayOfMonth = new Date(Date.UTC(calViewYear, calViewMonth, 1));
+    const startWeekday = firstDayOfMonth.getUTCDay();
+    const daysInMonth = new Date(Date.UTC(calViewYear, calViewMonth + 1, 0)).getUTCDate();
+    const availSet = new Set(availableCollectionDates);
+
+    for (let i = 0; i < startWeekday; i++) {
+      const emptyCell = el('div', 'studio-cal-day is-outside', '');
+      calGrid.append(emptyCell);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const classes = ['studio-cal-day'];
+      if (availSet.has(iso)) classes.push('has-collection');
+      if (tempStart && tempEnd && iso > tempStart && iso < tempEnd) classes.push('in-range');
+      if (iso === tempStart) classes.push('is-start');
+      if (iso === tempEnd) classes.push('is-end');
+
+      const dayBtn = el('button', classes.join(' '), String(d));
+      dayBtn.type = 'button';
+      dayBtn.title = availSet.has(iso)
+        ? `${formatBrDate(iso)} — Coleta verificada disponível no banco`
+        : `${formatBrDate(iso)} — Clique para selecionar`;
+      dayBtn.addEventListener('click', () => {
+        if (selectingField === 'start') {
+          tempStart = iso;
+          if (tempEnd && tempStart > tempEnd) tempEnd = tempStart;
+          selectingField = 'end';
+        } else {
+          if (tempStart && iso < tempStart) {
+            tempEnd = tempStart;
+            tempStart = iso;
+          } else {
+            tempEnd = iso;
+          }
+          selectingField = 'start';
+        }
+        renderPeriodCalendarModal();
+      });
+      calGrid.append(dayBtn);
+    }
+    calendarModal.append(calGrid);
+
+    // Pílulas com as datas reais de coleta gravadas no banco SQLite
+    const chipsBox = el('div', 'studio-cal-dates-chips');
+    chipsBox.append(el('small', null, '🟢 Datas com fotografia verificada no banco:'));
+    for (const dIso of availableCollectionDates) {
+      const dbChip = el('button', 'secondary-button', formatBrDate(dIso));
+      dbChip.type = 'button';
+      dbChip.style.height = '22px';
+      dbChip.style.padding = '0 8px';
+      dbChip.style.fontSize = '10.5px';
+      if (dIso === tempStart || dIso === tempEnd) {
+        dbChip.style.borderColor = '#00f0ff';
+        dbChip.style.color = '#a5f3fc';
+      }
+      dbChip.addEventListener('click', () => {
+        if (selectingField === 'start') {
+          tempStart = dIso;
+          if (tempEnd && tempStart > tempEnd) tempEnd = tempStart;
+          selectingField = 'end';
+        } else {
+          if (tempStart && dIso < tempStart) {
+            tempEnd = tempStart;
+            tempStart = dIso;
+          } else {
+            tempEnd = dIso;
+          }
+          selectingField = 'start';
+        }
+        calViewYear = Number(dIso.slice(0, 4));
+        calViewMonth = Number(dIso.slice(5, 7)) - 1;
+        renderPeriodCalendarModal();
+      });
+      chipsBox.append(dbChip);
+    }
+    calendarModal.append(chipsBox);
+
+    // Rodapé do modal com botão Aplicar Consulta Real e Limpar Período
+    const foot = el('div', 'studio-cal-foot');
+    const resetPeriodBtn = el('button', 'secondary-button', '↺ Usar Ciclo Padrão (Todas as Datas)');
+    resetPeriodBtn.type = 'button';
+    resetPeriodBtn.addEventListener('click', () => {
+      periodStartDate = '';
+      periodEndDate = '';
+      updateDateTriggerLabel();
+      calendarModal.close();
+      load(false);
+    });
+
+    const applyPeriodBtn = el('button', 'studio-button', `⚡ Consultar Período (${formatBrDate(tempStart)} → ${formatBrDate(tempEnd)})`);
+    applyPeriodBtn.type = 'button';
+    applyPeriodBtn.style.background = 'linear-gradient(135deg, #00f0ff, #9333ea)';
+    applyPeriodBtn.style.borderColor = '#ffffff';
+    applyPeriodBtn.style.fontWeight = '800';
+    applyPeriodBtn.addEventListener('click', () => {
+      periodStartDate = tempStart;
+      periodEndDate = tempEnd;
+      updateDateTriggerLabel();
+      calendarModal.close();
+      load(false);
+    });
+    foot.append(resetPeriodBtn, applyPeriodBtn);
+    calendarModal.append(foot);
+  }
+
+  dateTriggerBtn.addEventListener('click', openPeriodCalendarModal);
 
   // 6. Ordenação
   const sortSelect = el('select');
@@ -280,7 +554,7 @@
     makeFilterBox('2. Categoria Artística', categorySelect),
     makeFilterBox('3. Mídias Analisadas (1, 2, 3 ou 4)', mediaCheckRow),
     makeFilterBox('4. Faixa de Seguidores / Porte', followerRange),
-    makeFilterBox('5. Seguidores (Mín / Máx)', minMaxWrap),
+    makeFilterBox('5. Período (Data Início e Data Final)', dateTriggerBtn),
     makeFilterBox('6. Ordenar Ranking Por', sortSelect),
     makeFilterBox('7. Limite / Comparar 2º Artista', limitCompareWrap),
     makeFilterBox('8. Execução & Limpeza', actionsWrap)
@@ -848,10 +1122,11 @@
     fichaBody.replaceChildren(el('p', 'studio-note', 'Consultando Ficha 360° e séries verificadas do artista...'));
     try {
       const cmpId = comparePicker.value && comparePicker.value !== tId ? comparePicker.value : '';
+      const endQuery = periodEndDate ? `&end=${encodeURIComponent(periodEndDate)}` : '';
       const [stats, cmpStats] = await Promise.all([
-        fetch('/api/radar/media-stats?talent=' + encodeURIComponent(tId), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+        fetch('/api/radar/media-stats?talent=' + encodeURIComponent(tId) + endQuery, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
         cmpId
-          ? fetch('/api/radar/media-stats?talent=' + encodeURIComponent(cmpId), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
+          ? fetch('/api/radar/media-stats?talent=' + encodeURIComponent(cmpId) + endQuery, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
           : Promise.resolve(null)
       ]);
       if (reqId !== fichaReqId) return;
@@ -1487,6 +1762,9 @@
     if (isMediaSubsetActive()) {
       activeChips.push(`Mídias Comparadas (${activeNets.length}): ${activeNets.join(' × ')}`);
     }
+    if (periodStartDate || periodEndDate) {
+      activeChips.push(`Período: ${formatBrDate(periodStartDate || availableCollectionDates[0])} → ${formatBrDate(periodEndDate || availableCollectionDates.at(-1))}`);
+    }
     if (!isDefaultGrowthFocus && selectedRangePresets.size > 0) {
       const rangeNames = [];
       if (selectedRangePresets.has('0_50k')) rangeNames.push('0 a 50 mil');
@@ -1768,6 +2046,9 @@
     selectedNetworks.clear();
     for (const n of ALL_NETWORKS) selectedNetworks.add(n);
     network.value = '';
+    periodStartDate = '';
+    periodEndDate = '';
+    updateDateTriggerLabel();
     selectedRangePresets.clear();
     selectedRangePresets.add('0_50k');
     selectedRangePresets.add('50k_100k');
@@ -1840,6 +2121,8 @@
       activeCategoryId = catSelect?.value || activeCategoryId || '';
       const cp = new URLSearchParams({ limit: '300' });
       if (activeCategoryId) cp.set('category', activeCategoryId);
+      if (periodStartDate) cp.set('start', periodStartDate);
+      if (periodEndDate) cp.set('end', periodEndDate);
       const [response, crossRes] = await Promise.all([
         fetch('/api/current-media', { cache: 'no-store' }).catch(() => null),
         fetch('/api/radar/cross-summary?' + cp, { cache: 'no-store' })
@@ -1848,6 +2131,11 @@
       const crossData = await crossRes.json();
       const currentData = response && response.ok ? await response.json().catch(() => ({ items: [] })) : { items: [] };
       if (id !== loadingId) return;
+
+      if (Array.isArray(crossData?.period?.availableDates) && crossData.period.availableDates.length) {
+        availableCollectionDates = crossData.period.availableDates;
+      }
+      updateDateTriggerLabel();
 
       crossArtists = Array.isArray(crossData?.items) ? crossData.items : [];
       catalogTalents = crossArtists.map(t => ({ id: t.id, name: t.name }));

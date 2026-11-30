@@ -3221,6 +3221,10 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
   const talentParam = (params.get('talent') || '').trim();
   const categoryParam = (params.get('category') || '').trim();
   const modalityParam = (params.get('modality') || '').trim();
+  const startParamRaw = (params.get('start') || '').trim();
+  const endParamRaw = (params.get('end') || '').trim();
+  const startParam = /^\d{4}-\d{2}-\d{2}$/.test(startParamRaw) ? startParamRaw : '';
+  const endParam = /^\d{4}-\d{2}-\d{2}$/.test(endParamRaw) ? endParamRaw : '';
   const onlyWithData = params.get('onlyWithData') === '1';
   const limit = Math.min(200, Math.max(1, Number(params.get('limit') || 100)));
 
@@ -3312,9 +3316,18 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     TikTok: 'followers'
   };
 
+  const seriesPrimaryRows = db.prepare(
+    `SELECT talent_id, network, evidence_url AS url, metric, observed_on, value, source
+     FROM media_metric_series
+     WHERE metric IN ('followers', 'subscribers', 'monthly_listeners')
+     ORDER BY observed_on DESC`
+  ).all();
+
   const snapsByTalentNet = new Map();
-  for (const s of [...commSnapshots, ...natSnapshots]) {
+  const availableDatesSet = new Set();
+  for (const s of [...commSnapshots, ...natSnapshots, ...seriesPrimaryRows]) {
     if (s.metric !== primary[s.network]) continue;
+    if (s.observed_on) availableDatesSet.add(s.observed_on);
     const k = `${s.talent_id}|${s.network}`;
     if (!snapsByTalentNet.has(k)) snapsByTalentNet.set(k, []);
     const arr = snapsByTalentNet.get(k);
@@ -3322,6 +3335,10 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
       arr.push(s);
     }
   }
+  for (const c of currentMetrics) {
+    if (c.observed_on) availableDatesSet.add(c.observed_on);
+  }
+  const availableDates = [...availableDatesSet].sort((a, b) => a.localeCompare(b));
 
   const regByTalent = new Map();
   for (const r of regSummaryRows) {
@@ -3340,13 +3357,27 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
       const k = `${t.id}|${net}`;
       const acc = accByTalentNet.get(k) || null;
       const cur = curByTalentNet.get(k) || null;
-      const snaps = (snapsByTalentNet.get(k) || []).sort((a, b) => b.observed_on.localeCompare(a.observed_on));
-      const latestSnap = snaps[0] || null;
-      const baselineSnap = snaps.length > 1 ? snaps[snaps.length - 1] : null;
+      const allSnaps = (snapsByTalentNet.get(k) || []).sort((a, b) => b.observed_on.localeCompare(a.observed_on));
+      const snapsUpToEnd = endParam ? allSnaps.filter(s => s.observed_on <= endParam) : allSnaps;
+      const latestSnap = snapsUpToEnd[0] || null;
 
-      const value = latestSnap?.value ?? cur?.value ?? null;
-      const observed_on = latestSnap?.observed_on ?? cur?.observed_on ?? null;
-      const source = latestSnap?.source ?? cur?.source ?? acc?.identity_source ?? null;
+      let baselineSnap = null;
+      if (startParam && snapsUpToEnd.length > 0) {
+        const onOrAfterStart = snapsUpToEnd.filter(s => s.observed_on >= startParam);
+        const onOrBeforeStart = snapsUpToEnd.filter(s => s.observed_on <= startParam);
+        // Prioriza a observação real na data inicial ou imediatamente anterior/posterior a ela
+        baselineSnap = onOrBeforeStart[0] || onOrAfterStart[onOrAfterStart.length - 1] || null;
+        if (baselineSnap && latestSnap && baselineSnap.observed_on === latestSnap.observed_on && snapsUpToEnd.length > 1) {
+          baselineSnap = snapsUpToEnd[1];
+        }
+      } else if (snapsUpToEnd.length > 1) {
+        baselineSnap = snapsUpToEnd[snapsUpToEnd.length - 1];
+      }
+
+      const curAllowed = !endParam || !cur?.observed_on || cur.observed_on <= endParam;
+      const value = latestSnap?.value ?? (curAllowed ? cur?.value : null) ?? null;
+      const observed_on = latestSnap?.observed_on ?? (curAllowed ? cur?.observed_on : null) ?? null;
+      const source = latestSnap?.source ?? (curAllowed ? cur?.source : null) ?? acc?.identity_source ?? null;
       const growth = latestSnap && baselineSnap && latestSnap.observed_on !== baselineSnap.observed_on
         ? latestSnap.value - baselineSnap.value
         : null;
@@ -3499,6 +3530,13 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
   return {
     total: items.length,
     counts,
+    period: {
+      requestedStart: startParam || null,
+      requestedEnd: endParam || null,
+      earliestAvailableDate: availableDates[0] || null,
+      latestAvailableDate: availableDates.at(-1) || null,
+      availableDates
+    },
     executiveOverview: {
       environment: 'Produção',
       monitoredTalents: {

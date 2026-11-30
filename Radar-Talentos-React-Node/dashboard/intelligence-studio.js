@@ -991,13 +991,13 @@
   chart.setAttribute('aria-label', 'Gráfico de comparação por artista');
   chartCard.append(chartTitle, chartInfo, chart);
 
-  const emergingPanel = el('article', 'studio-panel');
+  const emergingPanel = el('article', 'studio-panel studio-smart-alerts-panel');
   emergingPanel.id = 'studio-emerging-panel';
   const emergingHead = el('div', 'studio-panel-title');
   const emergingTitleBox = el('div');
-  const emergingEyebrow = el('span', 'studio-eyebrow', 'VELOCIDADE DE CRESCIMENTO · INDICADORES SINCRONIZADOS DO MESMO RECORTE');
-  const emergingH3 = el('h3', null, '📈 Velocidade de Crescimento — Indicadores do Mesmo Artista');
-  const emergingNote = el('span', 'studio-source', 'Sincronizado com o Ranking Geral e o Ranking Visual acima · Mesmo ID, mesmo crescimento e mesmas ações (360° e Mapa).');
+  const emergingEyebrow = el('span', 'studio-eyebrow', 'INTELIGÊNCIA DE MERCADO · DETECÇÃO DE OUTLIERS E ANOMALIAS POSITIVAS');
+  const emergingH3 = el('h3', null, '🔔 Alertas Inteligentes de Aceleração (Fora do Padrão / Outliers)');
+  const emergingNote = el('span', 'studio-source', 'Artistas do recorte atual com aceleração acima da mediana da categoria/filtro · Mesmo ID e ações sincronizadas (360° e Mapa).');
   emergingTitleBox.append(emergingEyebrow, emergingH3, emergingNote);
   emergingHead.append(emergingTitleBox);
   const emergingBody = el('div', 'studio-table-scroll');
@@ -2023,9 +2023,10 @@
 
   function renderEmergingTable(rowsFromTop = null, limitN = 20) {
     emergingBody.replaceChildren();
+    const allFiltered = getFilteredAndSortedArtists();
     const rowsToUse = Array.isArray(rowsFromTop)
       ? rowsFromTop.slice(0, limitN)
-      : getFilteredAndSortedArtists().slice(0, limitN);
+      : allFiltered.slice(0, limitN);
 
     if (!rowsToUse.length) {
       emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado para os filtros ativos acima.'));
@@ -2035,15 +2036,145 @@
     const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';
     const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
     const activeNets = getActiveNetworksList();
+    const singleNet = activeNets.length === 1 ? activeNets[0] : '';
     const highlightedId = selectedFilterArtistId || activeFichaTalentId;
+
+    // Calcula a mediana e média de crescimento positivo do recorte atual para detectar outliers reais
+    const positivePcts = allFiltered
+      .map(({ artist, meta }) => {
+        const gPct = singleNet ? artist.media?.[singleNet]?.growth_pct : meta.totalGrowthPct;
+        return gPct != null && Number.isFinite(Number(gPct)) && Number(gPct) > 0 ? Number(gPct) : null;
+      })
+      .filter(v => v != null)
+      .sort((a, b) => a - b);
+
+    const medianPct = positivePcts.length
+      ? positivePcts[Math.floor(positivePcts.length / 2)]
+      : 5.0;
+    const baselineRefPct = Math.max(1.5, medianPct);
+    const avgPct = positivePcts.length
+      ? positivePcts.reduce((acc, v) => acc + v, 0) / positivePcts.length
+      : baselineRefPct;
+
+    // Avalia cada artista do mesmo recorte (rowsToUse) quanto a anomalias positivas (Outliers)
+    const evaluatedRows = rowsToUse.map(({ artist: a, meta }) => {
+      const netObj = singleNet ? a.media?.[singleNet] : null;
+      const gPct = singleNet ? netObj?.growth_pct : meta.totalGrowthPct;
+      const gAbs = singleNet ? netObj?.growth : meta.totalGrowthAbs;
+      const numPct = gPct != null && Number.isFinite(Number(gPct)) ? Number(gPct) : null;
+      const multiplier = numPct != null && numPct > 0 ? numPct / baselineRefPct : 0;
+
+      // Gatilhos de alerta fora do padrão:
+      // 1) Explosão acima da mediana (>= 1.5x da mediana ou >= 15%)
+      // 2) Efeito viral cruzado (>= 2 mídias crescendo simultaneamente)
+      // 3) Descoberta emergente (0 a 200k seguidores com aceleração positiva relevante)
+      const triggers = [];
+      let severity = 'normal';
+      let alertBadgeText = 'Dentro do padrão';
+      let alertColor = '#94a3b8';
+      let alertBg = 'rgba(148, 163, 184, 0.14)';
+
+      if (multiplier >= 2.2 || (numPct != null && numPct >= 25)) {
+        severity = 'critical';
+        alertBadgeText = `🔥 Explosão ${multiplier >= 1.2 ? `${multiplier.toFixed(1).replace('.', ',')}x acima da mediana` : 'fora da curva'}`;
+        alertColor = '#fbbf24';
+        alertBg = 'rgba(251, 191, 36, 0.16)';
+      } else if (multiplier >= 1.25 || (numPct != null && numPct >= 7.5)) {
+        severity = 'high';
+        alertBadgeText = `⚡ Aceleração ${multiplier >= 1.1 ? `${multiplier.toFixed(1).replace('.', ',')}x acima do padrão` : 'forte no período'}`;
+        alertColor = '#4ade80';
+        alertBg = 'rgba(74, 222, 128, 0.16)';
+      } else if (meta.growingNetworksCount >= 2) {
+        severity = 'cross';
+        alertBadgeText = `🌐 Tração simultânea (${meta.growingNetworksCount} mídias)`;
+        alertColor = '#38bdf8';
+        alertBg = 'rgba(56, 189, 248, 0.16)';
+      } else if (numPct != null && numPct > 0) {
+        severity = 'moderate';
+        alertBadgeText = '📈 Tração positiva monitorada';
+        alertColor = '#a78bfa';
+        alertBg = 'rgba(167, 139, 250, 0.15)';
+      }
+
+      if (!singleNet && meta.bestGrowthNet && meta.bestGrowthPct != null && meta.bestGrowthPct > 0) {
+        triggers.push(`Puxado por ${meta.bestGrowthNet} (+${meta.bestGrowthPct.toFixed(1).replace('.', ',')}%)`);
+      }
+      if (meta.growingNetworksCount >= 2) {
+        triggers.push(`Efeito cruzado em ${meta.growingNetworks.join(' + ')}`);
+      }
+      if (meta.maxSingleReach > 0 && meta.maxSingleReach <= 200_000 && numPct != null && numPct >= 3.0) {
+        triggers.push(`Janela de contratação (${meta.stageBadge.label})`);
+      }
+
+      const isOutlier =
+        severity === 'critical' ||
+        severity === 'high' ||
+        severity === 'cross' ||
+        (meta.maxSingleReach <= 200_000 && numPct != null && numPct >= 2.5);
+
+      return {
+        artist: a,
+        meta,
+        gPct: numPct,
+        gAbs,
+        multiplier,
+        severity,
+        alertBadgeText,
+        alertColor,
+        alertBg,
+        triggers,
+        isOutlier
+      };
+    });
+
+    const outliersOnly = evaluatedRows.filter(r => r.isOutlier);
+    const listToDisplay = outliersOnly.length > 0 ? outliersOnly : evaluatedRows.filter(r => (r.gPct ?? 0) > 0);
+    const finalRows = listToDisplay.length > 0 ? listToDisplay : evaluatedRows;
+
+    // Barra de resumo executivo dos alertas do recorte atual
+    const kpiStrip = el('div', 'studio-smart-alerts-kpis');
+    const catLabel = activeCategoryName || 'Todas as categorias';
+    const criticalCount = evaluatedRows.filter(r => r.severity === 'critical' || r.severity === 'high').length;
+    const crossCount = evaluatedRows.filter(r => r.meta.growingNetworksCount >= 2).length;
+
+    for (const [kLabel, kVal, kSub, kCol] of [
+      [
+        `Referência do Recorte (${catLabel})`,
+        `Mediana: +${baselineRefPct.toFixed(1).replace('.', ',')}%`,
+        `Média do filtro: +${avgPct.toFixed(1).replace('.', ',')}% (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`,
+        '#38bdf8'
+      ],
+      [
+        'Outliers Fora do Padrão',
+        `${criticalCount} artista(s) em disparo`,
+        criticalCount > 0 ? 'Crescendo acima do ritmo normal da categoria' : 'Sem anomalias extremas neste filtro',
+        '#fbbf24'
+      ],
+      [
+        'Cruzamento Multi-Plataforma',
+        `${crossCount} com efeito viral cruzado`,
+        'Crescimento simultâneo em 2 ou mais mídias',
+        '#4ade80'
+      ]
+    ]) {
+      const box = el('div', 'studio-smart-alert-kpi');
+      const lEl = el('small', null, kLabel);
+      const vEl = el('strong', null, kVal);
+      vEl.style.color = kCol;
+      const sEl = el('span', null, kSub);
+      box.append(lEl, vEl, sEl);
+      kpiStrip.append(box);
+    }
+    emergingBody.append(kpiStrip);
 
     const tbl = el('table', 'studio-table');
     const thead = el('thead'),
       trH = el('tr');
     for (const h of [
       'Artista & Estágio',
-      `Velocidade de Crescimento (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`,
-      'Alcance Consolidado & Por Mídia',
+      'Alerta Inteligente (Desvio vs. Padrão)',
+      'Gatilho & Mídia Puxadora da Explosão',
+      'Crescimento Consolidado',
       'Ficha & Mapa'
     ]) {
       trH.append(el('th', null, h));
@@ -2052,7 +2183,8 @@
     tbl.append(thead);
     const tb = el('tbody');
 
-    for (const { artist: a, meta } of rowsToUse) {
+    for (const row of finalRows) {
+      const { artist: a, meta, gPct, gAbs, multiplier, alertBadgeText, alertColor, alertBg, triggers } = row;
       const tr = el('tr');
       tr.dataset.artistId = a.id;
       if (a.id === highlightedId) {
@@ -2063,13 +2195,63 @@
       tdName.append(createArtistIdentityCellContent(a, meta));
       tr.append(tdName);
 
-      // Mesma métrica consolidada exibida no Ranking Geral e no Ranking Visual (sem divergência de % ou ganho absoluto)
-      const tdGrowth = el('td');
-      const singleNet = activeNets.length === 1 ? activeNets[0] : '';
-      const netObj = singleNet ? a.media?.[singleNet] : null;
-      const gPct = singleNet ? netObj?.growth_pct : meta.totalGrowthPct;
-      const gAbs = singleNet ? netObj?.growth : meta.totalGrowthAbs;
+      // Coluna 2: Alerta Inteligente (Anomalia / Multiplicador acima da mediana)
+      const tdAlert = el('td');
+      const badge = el('span', 'studio-growth-class-badge', alertBadgeText);
+      badge.style.color = alertColor;
+      badge.style.background = alertBg;
+      badge.style.borderColor = alertColor;
+      tdAlert.append(badge);
 
+      const benchSmall = el(
+        'small',
+        null,
+        multiplier >= 1.05
+          ? `Ritmo ${multiplier.toFixed(1).replace('.', ',')}x superior à mediana do recorte (+${baselineRefPct.toFixed(1).replace('.', ',')}%)`
+          : `Comparado à mediana do recorte (+${baselineRefPct.toFixed(1).replace('.', ',')}%)`
+      );
+      benchSmall.style.display = 'block';
+      benchSmall.style.marginTop = '4px';
+      benchSmall.style.fontSize = '9.5px';
+      benchSmall.style.color = '#cbd5e1';
+      tdAlert.append(benchSmall);
+      tr.append(tdAlert);
+
+      // Coluna 3: Gatilho & Mídia que puxou a explosão
+      const tdTrigger = el('td');
+      const leadNet = singleNet || meta.bestGrowthNet || '';
+      if (leadNet) {
+        const netLine = el('div');
+        netLine.style.display = 'flex';
+        netLine.style.alignItems = 'center';
+        netLine.style.gap = '6px';
+        netLine.style.marginBottom = '3px';
+        netLine.append(createMediaIconElement(leadNet, 13));
+        const leadPct = a.media?.[leadNet]?.growth_pct;
+        const leadAbs = a.media?.[leadNet]?.growth;
+        const leadStrong = el(
+          'strong',
+          null,
+          `${leadNet}: ${leadAbs != null ? signedCompact(leadAbs) : ''}${leadPct != null ? ` (+${Number(leadPct).toFixed(1).replace('.', ',')}%)` : ''}`
+        );
+        leadStrong.style.color = palette[leadNet] || '#ffffff';
+        leadStrong.style.fontSize = '11.5px';
+        netLine.append(leadStrong);
+        tdTrigger.append(netLine);
+      }
+      const trigDetail = el(
+        'small',
+        null,
+        triggers.length ? triggers.join(' · ') : 'Acompanhamento de série histórica verificada'
+      );
+      trigDetail.style.fontSize = '9.5px';
+      trigDetail.style.color = '#cbd5e1';
+      trigDetail.style.display = 'block';
+      tdTrigger.append(trigDetail);
+      tr.append(tdTrigger);
+
+      // Coluna 4: Crescimento Consolidado (sincronizado 100% com Ranking Geral e Ranking Visual)
+      const tdGrowth = el('td');
       if (gPct != null || gAbs != null) {
         const gSign = (gPct ?? gAbs ?? 0) > 0 ? '+' : '';
         const gCol = (gPct ?? gAbs ?? 0) >= 0 ? '#4ade80' : '#f87171';
@@ -2080,47 +2262,17 @@
         gStrong.style.color = gCol;
         gStrong.style.display = 'block';
 
-        const subParts = [meta.growthClassBadge.label];
-        if (!singleNet && meta.bestGrowthNet && meta.bestGrowthPct != null) {
-          subParts.push(`Ponta em ${meta.bestGrowthNet}: +${meta.bestGrowthPct.toFixed(1).replace('.', ',')}%`);
-        }
-        if (meta.growingNetworksCount >= 2) {
-          subParts.push(`${meta.growingNetworksCount} mídias crescendo`);
-        }
-        const gSmall = el('small', null, subParts.join(' · '));
-        gSmall.style.fontSize = '9.5px';
-        gSmall.style.color = '#cbd5e1';
-        tdGrowth.append(gStrong, gSmall);
+        const reachSmall = el('small', null, `Base atual: ${formatCompact(meta.relevantReach)}`);
+        reachSmall.style.fontSize = '9.5px';
+        reachSmall.style.color = '#94a3b8';
+        tdGrowth.append(gStrong, reachSmall);
       } else {
         tdGrowth.textContent = 'Sem histórico comparável';
         tdGrowth.style.color = '#94a3b8';
       }
       tr.append(tdGrowth);
 
-      const tdNets = el('td');
-      const totalLine = el('strong', null, `${formatCompact(meta.relevantReach)} consolidado`);
-      totalLine.style.color = '#ffffff';
-      totalLine.style.display = 'block';
-      totalLine.style.marginBottom = '4px';
-      tdNets.append(totalLine);
-
-      const netsWrap = el('div');
-      netsWrap.style.display = 'flex';
-      netsWrap.style.flexWrap = 'wrap';
-      netsWrap.style.gap = '4px';
-      for (const net of activeNets) {
-        const m = a.media?.[net];
-        if (m?.value != null) {
-          const pill = el('span', 'studio-evo-chip studio-th-media-wrap');
-          pill.style.borderColor = palette[net];
-          pill.style.color = '#fafafa';
-          pill.append(createMediaIconElement(net, 11), el('span', null, `${net}: ${formatCompact(m.value)}`));
-          netsWrap.append(pill);
-        }
-      }
-      tdNets.append(netsWrap);
-      tr.append(tdNets);
-
+      // Coluna 5: Mesmos botões ◉ 360° e ⌖ Mapa vinculados ao artist.id
       const tdAct = el('td');
       tdAct.append(createArtistActionButtons(a, true));
       tr.append(tdAct);

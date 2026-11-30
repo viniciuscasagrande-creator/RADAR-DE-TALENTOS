@@ -820,6 +820,47 @@
   font-weight: 600;
 }
 
+.talent-home .studio-smart-alerts-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.talent-home .studio-smart-alert-kpi {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #14121f;
+  border: 1px solid #352d4d;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.talent-home .studio-smart-alert-kpi small {
+  font-size: 9.5px;
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+.talent-home .studio-smart-alert-kpi strong {
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.talent-home .studio-smart-alert-kpi span {
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+@media (max-width: 900px) {
+  .talent-home .studio-smart-alerts-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Blocos de Conteúdo da Visão Geral */
 .talent-home .studio-content {
   display: flex;

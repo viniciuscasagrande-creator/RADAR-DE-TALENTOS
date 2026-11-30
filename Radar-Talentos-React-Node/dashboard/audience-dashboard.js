@@ -1120,13 +1120,15 @@ function ensureMapDirectControls(){
   bar.style.border='1.5px solid rgba(0,240,255,0.38)';
 
   const mkCard=(lblText,ctrl)=>{
-   const c=el('label','filter-card');
+   const c=el('label');
+   c.className='filter-card';
    c.style.display='flex';
    c.style.flexDirection='column';
    c.style.gap='4px';
    c.style.padding='7px 10px';
    c.style.height='auto';
-   const sp=el('span','filter-label',lblText);
+   const sp=el('span',lblText);
+   sp.className='filter-label';
    sp.style.fontSize='10.5px';
    sp.style.color='#67e8f9';
    sp.style.fontWeight='700';
@@ -1683,7 +1685,8 @@ async function renderSideTalentInsightsCards(){
   for(const net of ['Instagram','TikTok','YouTube','Spotify','Deezer']){
    const directPlat=apiDetail?.platform_indicators?.[net];
    const artistMedia=focusArtistObj?.media?.[net];
-   const cell=el('div','radar2-eco-cell');
+   const cell=el('div');
+   cell.className='radar2-eco-cell';
    cell.style.borderLeft=`3px solid ${evoPalette[net]||'#38bdf8'}`;
 
    const netHeader=el('span',`${net} · ${metricLabelByNet[net]||net}`);
@@ -1817,7 +1820,8 @@ async function renderSideTalentInsightsCards(){
    ]
   ];
   for(const [actType,actTitle,actDesc] of recItems){
-   const rCell=el('div','radar2-eco-cell');
+   const rCell=el('div');
+   rCell.className='radar2-eco-cell';
    rCell.append(el('strong',actTitle),el('span',actDesc));
    rCell.style.cursor='pointer';
    rCell.title='Clique para registrar e iniciar esta ação estratégica no módulo comercial';

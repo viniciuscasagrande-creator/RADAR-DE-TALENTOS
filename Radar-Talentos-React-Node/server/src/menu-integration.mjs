@@ -2691,9 +2691,10 @@ export function distributeVerifiedDiscoveryToRadar(radarDb, discoveryDb) {
  * Calcula estatísticas detalhadas, séries históricas (7, 15 e 30 dias), engajamento,
  * repertório, cidades principais e metadados de qualidade/validade para a Ficha do Artista.
  */
-export function getArtistMediaStats(db, talentId, { end = new Date().toISOString().slice(0, 10), discoveryDb = null } = {}) {
+export function getArtistMediaStats(db, talentId, { start = '', end = new Date().toISOString().slice(0, 10), discoveryDb = null } = {}) {
   const artist = db.prepare('SELECT id, name, entity_type FROM talents WHERE id = ? AND blocked = 0').get(talentId);
   if (!artist) return null;
+  const cleanStart = /^\d{4}-\d{2}-\d{2}$/.test(String(start || '').trim()) ? String(start).trim() : '';
 
   const commAccs = db.prepare('SELECT id, network, url, identity_source FROM commercial_accounts WHERE talent_id = ?').all(talentId);
   const socAccs = db.prepare('SELECT id, network, url, identity_source, collection_state FROM social_accounts WHERE talent_id = ?').all(talentId);
@@ -2857,6 +2858,67 @@ export function getArtistMediaStats(db, talentId, { end = new Date().toISOString
     };
   };
 
+  const computeCustomPeriodGrowth = (history, startIso) => {
+    if (!history || !history.length) {
+      return {
+        requested_start: startIso || null,
+        requested_end: end,
+        baseline_on: null,
+        baseline_value: null,
+        observed_on: null,
+        observed_value: null,
+        value: null,
+        pct: null,
+        formatted: '—',
+        classification: 'calculado',
+        methodology: 'Aguardando observações verificadas no período solicitado'
+      };
+    }
+    const latest = history.at(-1);
+    let baseline = null;
+    if (startIso) {
+      const onOrBefore = history.filter(pt => pt.date <= startIso);
+      const onOrAfter = history.filter(pt => pt.date >= startIso);
+      baseline = onOrBefore.at(-1) || onOrAfter[0] || history[0];
+      if (baseline && baseline.date === latest.date && history.length > 1) {
+        baseline = history.at(-2);
+      }
+    } else if (history.length > 1) {
+      baseline = history[0];
+    }
+    if (!baseline || baseline.date === latest.date) {
+      return {
+        requested_start: startIso || latest.date,
+        requested_end: end,
+        baseline_on: latest.date,
+        baseline_value: latest.value,
+        observed_on: latest.date,
+        observed_value: latest.value,
+        value: 0,
+        pct: 0,
+        formatted: '0 (0,0%)',
+        classification: 'calculado',
+        methodology: `Fotografia única verificada em ${latest.date} (${latest.value.toLocaleString('pt-BR')})`
+      };
+    }
+    const delta = latest.value - baseline.value;
+    const pct = baseline.value > 0 ? Number(((delta / baseline.value) * 100).toFixed(2)) : null;
+    const sign = delta > 0 ? '+' : '';
+    return {
+      requested_start: startIso || baseline.date,
+      requested_end: end,
+      baseline_on: baseline.date,
+      baseline_value: baseline.value,
+      observed_on: latest.date,
+      observed_value: latest.value,
+      value: delta,
+      pct,
+      formatted: `${sign}${formatCompactPtBr(delta)}${pct != null ? ` (${sign}${pct.toFixed(1).replace('.', ',')}%)` : ''}`,
+      classification: 'calculado',
+      methodology: `Comparação real no banco entre ${baseline.date} (${baseline.value.toLocaleString('pt-BR')}) e ${latest.date} (${latest.value.toLocaleString('pt-BR')})`
+    };
+  };
+
   const getRegionalCities = net => {
     const reports = db.prepare(
       `SELECT metric, period_start, period_end, source, quality
@@ -2968,6 +3030,7 @@ export function getArtistMediaStats(db, talentId, { end = new Date().toISOString
     growth_7d: computeWindowGrowth(igFollowersSeries, 7),
     growth_15d: computeWindowGrowth(igFollowersSeries, 15),
     growth_30d: computeWindowGrowth(igFollowersSeries, 30),
+    period_comparison: computeCustomPeriodGrowth(igFollowersSeries, cleanStart),
     recent_posts: {
       value: igPosts?.value ?? null,
       formatted: igPosts ? `${igPosts.value.toLocaleString('pt-BR')} publicações` : '—',
@@ -3035,6 +3098,7 @@ export function getArtistMediaStats(db, talentId, { end = new Date().toISOString
     growth_7d: computeWindowGrowth(spListenersSeries, 7),
     growth_15d: computeWindowGrowth(spListenersSeries, 15),
     growth_30d: computeWindowGrowth(spListenersSeries, 30),
+    period_comparison: computeCustomPeriodGrowth(spListenersSeries, cleanStart),
     followers: {
       value: spFollowers?.value ?? null,
       formatted: spFollowers ? formatCompactPtBr(spFollowers.value) : '—',
@@ -3090,6 +3154,7 @@ export function getArtistMediaStats(db, talentId, { end = new Date().toISOString
   return {
     talent_id: artist.id,
     name: artist.name,
+    reference_start: cleanStart || null,
     reference_end: end,
     Instagram: instagramStats,
     Spotify: spotifyStats,
@@ -3111,6 +3176,7 @@ export function getArtistMediaStats(db, talentId, { end = new Date().toISOString
       growth_7d: computeWindowGrowth(ytSeries, 7),
       growth_15d: computeWindowGrowth(ytSeries, 15),
       growth_30d: computeWindowGrowth(ytSeries, 30),
+      period_comparison: computeCustomPeriodGrowth(ytSeries, cleanStart),
       views: {
         value: ytViews?.value ?? null,
         formatted: ytViews ? formatCompactPtBr(ytViews.value) : '—',
@@ -3139,6 +3205,7 @@ export function getArtistMediaStats(db, talentId, { end = new Date().toISOString
       growth_7d: computeWindowGrowth(tkSeries, 7),
       growth_15d: computeWindowGrowth(tkSeries, 15),
       growth_30d: computeWindowGrowth(tkSeries, 30),
+      period_comparison: computeCustomPeriodGrowth(tkSeries, cleanStart),
       likes: {
         value: tkLikes?.value ?? null,
         formatted: tkLikes ? formatCompactPtBr(tkLikes.value) : '—',
@@ -3404,6 +3471,8 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
         metric: primary[net],
         value,
         formatted: value != null ? formatCompactPtBr(value) : 'Sem coleta',
+        baseline_value: baselineSnap?.value ?? null,
+        baseline_formatted: baselineSnap?.value != null ? formatCompactPtBr(baselineSnap.value) : null,
         status: value != null ? 'collected' : (acc ? 'no_collection' : 'unidentified'),
         statusLabel: value != null ? formatCompactPtBr(value) : 'Sem coleta',
         detailLabel: value != null

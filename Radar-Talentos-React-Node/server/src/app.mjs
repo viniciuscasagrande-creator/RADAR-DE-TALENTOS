@@ -643,8 +643,9 @@ export function createRadarServer({
         } catch {}
         let result = null;
         try {
+          const startDay = sp.get('start') || '';
           const endDay = sp.get('end') || new Date().toISOString().slice(0, 10);
-          result = getArtistMediaStats(database, tId, { end: endDay, discoveryDb: ddb });
+          result = getArtistMediaStats(database, tId, { start: startDay, end: endDay, discoveryDb: ddb });
         } finally {
           ddb?.close();
         }

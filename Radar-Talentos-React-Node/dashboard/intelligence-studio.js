@@ -1122,7 +1122,10 @@
     fichaBody.replaceChildren(el('p', 'studio-note', 'Consultando Ficha 360° e séries verificadas do artista...'));
     try {
       const cmpId = comparePicker.value && comparePicker.value !== tId ? comparePicker.value : '';
-      const endQuery = periodEndDate ? `&end=${encodeURIComponent(periodEndDate)}` : '';
+      const periodParams = [];
+      if (periodStartDate) periodParams.push(`start=${encodeURIComponent(periodStartDate)}`);
+      if (periodEndDate) periodParams.push(`end=${encodeURIComponent(periodEndDate)}`);
+      const endQuery = periodParams.length ? `&${periodParams.join('&')}` : '';
       const [stats, cmpStats] = await Promise.all([
         fetch('/api/radar/media-stats?talent=' + encodeURIComponent(tId) + endQuery, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
         cmpId
@@ -1164,14 +1167,23 @@
     );
     const crossArt = crossArtists.find(a => a.id === stats.talent_id);
     const sumMeta = crossArt ? computeArtistSummaryMetrics(crossArt) : null;
+    const effStartIso = periodStartDate || stats.reference_start || sumMeta?.earliestBaselineDate || availableCollectionDates[0] || '2026-10-19';
+    const effEndIso = periodEndDate || stats.reference_end || sumMeta?.latestObservedDate || availableCollectionDates.at(-1) || '2026-11-18';
+    const effPeriodStr = `${formatBrDate(effStartIso)} a ${formatBrDate(effEndIso)}`;
+
+    const periodPill = el('span', 'studio-badge-pill', `📅 Período Consultado: ${effPeriodStr}`);
+    periodPill.style.borderColor = '#00f0ff';
+    periodPill.style.color = '#a5f3fc';
+    periodPill.style.background = 'rgba(0, 240, 255, 0.14)';
 
     banner.append(
       el('strong', null, stats.name),
+      periodPill,
       el('span', 'studio-badge-pill', `${verifiedNets.length} de 4 mídias com coleta verificada`),
       sumMeta?.totalReach
-        ? el('span', 'studio-badge-pill', `Alcance Somado: ${format(sumMeta.totalReach)}${sumMeta.totalGrowthAbs != null ? ` (${signedCompact(sumMeta.totalGrowthAbs)} no período)` : ''}`)
+        ? el('span', 'studio-badge-pill', `Alcance Somado em ${formatBrDate(effEndIso)}: ${format(sumMeta.totalReach)}${sumMeta.totalGrowthAbs != null ? ` (${signedCompact(sumMeta.totalGrowthAbs)} desde ${formatBrDate(effStartIso)})` : ''}`)
         : el('span', 'studio-badge-pill', 'Monitoramento Ativo'),
-      el('small', null, `Referência: ${stats.reference_end || 'Atual'}${crossArt?.categories?.length ? ` · Categoria: ${crossArt.categories.join(' · ')}` : ''}`)
+      el('small', null, `Base SQLite Verificada${crossArt?.categories?.length ? ` · Categoria: ${crossArt.categories.join(' · ')}` : ''}`)
     );
     fichaBody.append(banner);
 
@@ -1245,8 +1257,37 @@
       );
       card.append(mainMetric);
 
+      const pComp = ns.period_comparison || null;
       const g7 = ns.growth_7d?.value != null ? ns.growth_7d.formatted : curPrimary?.change_7d ? fmtDelta(curPrimary.change_7d) : null;
       const g30 = ns.growth_30d?.value != null ? ns.growth_30d.formatted : curPrimary?.change_30d ? fmtDelta(curPrimary.change_30d) : null;
+
+      if (pComp && pComp.baseline_value != null && pComp.observed_value != null) {
+        const periodCompareBox = el('div');
+        periodCompareBox.style.padding = '6px 8px';
+        periodCompareBox.style.borderRadius = '7px';
+        periodCompareBox.style.background = 'rgba(0, 240, 255, 0.08)';
+        periodCompareBox.style.border = '1px solid rgba(0, 240, 255, 0.32)';
+        periodCompareBox.style.display = 'flex';
+        periodCompareBox.style.flexDirection = 'column';
+        periodCompareBox.style.gap = '2px';
+
+        const lineDates = el(
+          'small',
+          null,
+          `📅 ${formatBrDate(pComp.baseline_on)}: ${format(pComp.baseline_value)} → ${formatBrDate(pComp.observed_on)}: ${format(pComp.observed_value)}`
+        );
+        lineDates.style.fontSize = '10px';
+        lineDates.style.color = '#e2e8f0';
+        lineDates.style.fontWeight = '600';
+
+        const lineDelta = el('strong', null, `Variação no Período: ${pComp.formatted}`);
+        lineDelta.style.fontSize = '11px';
+        lineDelta.style.color = (pComp.value || 0) >= 0 ? '#4ade80' : '#f87171';
+
+        periodCompareBox.append(lineDates, lineDelta);
+        card.append(periodCompareBox);
+      }
+
       const evoRow = el('div', 'studio-net-evo');
       const chip7 = el('span', 'studio-evo-chip', `7d: ${g7 || '—'}`);
       const chip30 = el('span', 'studio-evo-chip', `30d: ${g30 || '—'}`);
@@ -1425,13 +1466,15 @@
       return;
     }
 
+    const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';
+    const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
     const tbl = el('table', 'studio-table');
     const thead = el('thead'),
       trH = el('tr');
     for (const h of [
       'Artista / Categoria',
       'Estágio & Porte',
-      'Crescimento no Período',
+      `Crescimento (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`,
       'Alcance nas Mídias',
       'Ação'
     ]) {
@@ -1537,11 +1580,13 @@
     mediaComparePanel.hidden = false;
     mediaComparePanel.replaceChildren();
 
+    const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';
+    const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
     const titleBar = el('div', 'studio-panel-title');
     const leftTitle = el('div');
     leftTitle.append(
-      el('span', 'studio-eyebrow', `COMPARATIVO ESPECÍFICO ENTRE ${activeNets.length} MÍDIAS SELECIONADAS · ${activeNets.join(' × ').toUpperCase()}`),
-      el('h3', null, `⚖ Comparativo Direto de Desempenho & Tração: ${activeNets.join(' vs. ')}`)
+      el('span', 'studio-eyebrow', `COMPARATIVO ESPECÍFICO ENTRE ${activeNets.length} MÍDIAS · PERÍODO VERIFICADO: ${formatBrDate(effStartIso)} ATÉ ${formatBrDate(effEndIso)}`),
+      el('h3', null, `⚖ Comparativo Direto de Desempenho & Tração (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)}): ${activeNets.join(' vs. ')}`)
     );
     const resetMediaBtn = el('button', 'secondary-button', '↺ Voltar para Todas as 4 Mídias');
     resetMediaBtn.type = 'button';
@@ -1652,7 +1697,22 @@
             g.style.color = m.growth >= 0 ? '#4ade80' : '#f87171';
             g.style.fontWeight = '700';
             g.style.fontSize = '10px';
+            g.style.display = 'block';
             tdM.append(g);
+          }
+          if (m.baseline_on && m.observed_on) {
+            const baseTxt = m.baseline_formatted || (m.baseline_value != null ? formatCompact(m.baseline_value) : '');
+            const dtInfo = el(
+              'small',
+              null,
+              baseTxt
+                ? `📅 ${formatBrDate(m.baseline_on)} (${baseTxt}) → ${formatBrDate(m.observed_on)}`
+                : `📅 ${formatBrDate(m.baseline_on)} → ${formatBrDate(m.observed_on)}`
+            );
+            dtInfo.style.fontSize = '9px';
+            dtInfo.style.color = '#94a3b8';
+            dtInfo.style.display = 'block';
+            tdM.append(dtInfo);
           }
         } else {
           tdM.textContent = '—';
@@ -1806,6 +1866,14 @@
     chart.replaceChildren();
     tableWrap.replaceChildren();
 
+    const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';
+    const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
+    const effPeriodLabel = `${formatBrDate(effStartIso)} até ${formatBrDate(effEndIso)}`;
+
+    ttTitle.textContent = `Quadro Consolidado Multi-Mídia — Período Consultado: ${effPeriodLabel}`;
+    ttSub.textContent = `Fotografia real verificada na Data Início (${formatBrDate(effStartIso)}) vs. Data Final (${formatBrDate(effEndIso)}) + Ganho/Perda no período · Clique no artista para abrir Ficha 360° e Mapa`;
+    chartH3.textContent = `Ranking Visual (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`;
+
     // 1. Renderiza o Ranking Visual (Barras)
     const barCandidates = rowsToRender.filter(({ meta }) => meta.relevantReach > 0).slice(0, 15);
     if (!barCandidates.length) {
@@ -1815,8 +1883,8 @@
     } else {
       const maxBar = Math.max(1, ...barCandidates.map(x => x.meta.relevantReach));
       chartInfo.textContent = network.value
-        ? `${network.value} · Top ${barCandidates.length} talentos no recorte (clique na barra para carregar Ficha 360° e Mapa).`
-        : `Alcance Consolidado (4 Mídias) · Top ${barCandidates.length} talentos no recorte (clique na barra para carregar Ficha 360° e Mapa).`;
+        ? `${network.value} · Período ${effPeriodLabel} · Top ${barCandidates.length} talentos no recorte.`
+        : `Alcance Consolidado · Período ${effPeriodLabel} · Top ${barCandidates.length} talentos no recorte.`;
 
       for (const { artist: a, meta } of barCandidates) {
         const row = el('div', 'studio-barrow');
@@ -1949,11 +2017,25 @@
 
             const subLine = el('div');
             subLine.style.display = 'flex';
+            subLine.style.flexWrap = 'wrap';
             subLine.style.gap = '6px';
             subLine.style.alignItems = 'center';
             if (m.baseline_on && m.observed_on) {
-              const dtSmall = el('small', null, `${shortDate(m.baseline_on)}→${shortDate(m.observed_on)}`);
-              dtSmall.style.fontSize = '9px';
+              const baseValTxt = m.baseline_formatted || (m.baseline_value != null ? formatCompact(m.baseline_value) : '');
+              const currValTxt = m.formatted || formatCompact(m.value);
+              const dtSmall = el(
+                'small',
+                null,
+                baseValTxt
+                  ? `📅 ${formatBrDate(m.baseline_on)} (${baseValTxt}) → ${formatBrDate(m.observed_on)} (${currValTxt})`
+                  : `📅 ${formatBrDate(m.baseline_on)} → ${formatBrDate(m.observed_on)}`
+              );
+              dtSmall.style.fontSize = '9.5px';
+              dtSmall.style.color = '#cbd5e1';
+              subLine.append(dtSmall);
+            } else if (m.observed_on) {
+              const dtSmall = el('small', null, `📅 Coleta: ${formatBrDate(m.observed_on)}`);
+              dtSmall.style.fontSize = '9.5px';
               dtSmall.style.color = '#94a3b8';
               subLine.append(dtSmall);
             }
@@ -2037,7 +2119,7 @@
 
     renderEmergingTable();
 
-    status.textContent = `Exibindo ${rowsToRender.length} de ${filteredList.length} talento(s) no recorte${activeCategoryName ? ` (${activeCategoryName})` : ''}. Clique em qualquer artista para carregar a Ficha 360° e o Mapa de Audiência Geográfica.`;
+    status.textContent = `Período consultado no banco: ${effPeriodLabel} · Exibindo ${rowsToRender.length} de ${filteredList.length} talento(s) no recorte${activeCategoryName ? ` (${activeCategoryName})` : ''}. Dados reais auditados por data de coleta.`;
   }
 
   function resetAllStudioFilters() {

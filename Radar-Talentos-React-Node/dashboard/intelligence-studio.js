@@ -995,38 +995,11 @@
   emergingPanel.id = 'studio-emerging-panel';
   const emergingHead = el('div', 'studio-panel-title');
   const emergingTitleBox = el('div');
-  emergingTitleBox.append(
-    el('span', 'studio-eyebrow', 'VELOCIDADE DE CRESCIMENTO · NOVOS TALENTOS E ARTISTAS EM ASCENSÃO'),
-    el('h3', null, '📈 Novos Talentos & Artistas em Ascensão')
-  );
-  const emergingTabs = el('div');
-  emergingTabs.style.display = 'flex';
-  emergingTabs.style.gap = '5px';
-  emergingTabs.style.flexWrap = 'wrap';
-  let activeEmergingBand = 'all_growing';
-  const emergingTabBtns = [];
-  for (const [bId, bText] of [
-    ['all_growing', 'Em crescimento (0–200k)'],
-    ['0_50k', 'Novos talentos (0–50k)'],
-    ['50k_100k', '50k a 100k'],
-    ['100k_200k', '100k a 200k'],
-    ['consolidated', 'Consolidados (+200k)']
-  ]) {
-    const eb = el('button', 'secondary-button', bText);
-    eb.type = 'button';
-    eb.dataset.emBand = bId;
-    eb.style.height = '24px';
-    eb.style.padding = '0 8px';
-    eb.style.fontSize = '10.5px';
-    eb.addEventListener('click', () => {
-      activeEmergingBand = bId;
-      const limitN = Math.max(1, Number(limitSelect.value) || 20);
-      renderEmergingTable(getFilteredAndSortedArtists(), limitN);
-    });
-    emergingTabBtns.push(eb);
-    emergingTabs.append(eb);
-  }
-  emergingHead.append(emergingTitleBox, emergingTabs);
+  const emergingEyebrow = el('span', 'studio-eyebrow', 'VELOCIDADE DE CRESCIMENTO · INDICADORES SINCRONIZADOS DO MESMO RECORTE');
+  const emergingH3 = el('h3', null, '📈 Velocidade de Crescimento — Indicadores do Mesmo Artista');
+  const emergingNote = el('span', 'studio-source', 'Sincronizado com o Ranking Geral e o Ranking Visual acima · Mesmo ID, mesmo crescimento e mesmas ações (360° e Mapa).');
+  emergingTitleBox.append(emergingEyebrow, emergingH3, emergingNote);
+  emergingHead.append(emergingTitleBox);
   const emergingBody = el('div', 'studio-table-scroll');
   emergingPanel.append(emergingHead, emergingBody);
 
@@ -1980,53 +1953,98 @@
     return listToUse;
   }
 
-  function renderEmergingTable(filteredFromTop = null, limitN = 20) {
-    emergingBody.replaceChildren();
-    for (const eb of emergingTabBtns) {
-      const isAct = eb.dataset.emBand === activeEmergingBand;
-      eb.setAttribute('aria-pressed', String(isAct));
-      eb.style.borderColor = isAct ? '#00f0ff' : '';
-      eb.style.color = isAct ? '#a5f3fc' : '';
+  // Componentes Reutilizáveis Vinculados ao Mesmo ID do Artista (Fonte Única de Verdade em Toda a Tela):
+  // Garante que Identidade, Crescimento, Pílulas de Mídia e Botões (◉ 360° e ⌖ Mapa) sejam idênticos em todas as seções.
+  function createArtistActionButtons(artist, compact = true) {
+    const actWrap = el('div', 'studio-shared-actions');
+    actWrap.style.display = 'flex';
+    actWrap.style.gap = compact ? '4px' : '6px';
+    actWrap.style.alignItems = 'center';
+
+    const fBtn = el('button', compact ? 'secondary-button' : 'studio-button studio-btn-sm', compact ? '◉ 360°' : '◉ Ficha 360°');
+    fBtn.type = 'button';
+    if (compact) {
+      fBtn.style.height = '24px';
+      fBtn.style.padding = '0 7px';
+      fBtn.style.fontSize = '10.5px';
     }
+    fBtn.dataset.artistId = artist.id;
+    fBtn.title = `Abrir Ficha 360° de ${artist.name}`;
+    fBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      focusArtistFichaAndMap(artist.id, fichaPanel);
+    });
 
-    const basePool = Array.isArray(filteredFromTop)
-      ? filteredFromTop
-      : getFilteredAndSortedArtists();
+    const mBtn = el('button', compact ? 'secondary-button' : 'secondary-button studio-btn-sm', '⌖ Mapa');
+    mBtn.type = 'button';
+    if (compact) {
+      mBtn.style.height = '24px';
+      mBtn.style.padding = '0 7px';
+      mBtn.style.fontSize = '10.5px';
+    }
+    mBtn.dataset.artistId = artist.id;
+    mBtn.title = `Abrir Mapa de Oportunidades focado em ${artist.name}`;
+    mBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      focusArtistFichaAndMap(artist.id, document.getElementById('geography'));
+    });
 
-    const allWithMeta = basePool
-      .filter(({ artist, meta }) => {
-        if (!artist.hasCollectedMetric) return false;
-        if (activeEmergingBand === '0_50k') {
-          return meta.filterReach > 0 && meta.filterReach <= 50_000;
-        }
-        if (activeEmergingBand === '50k_100k') {
-          return meta.filterReach > 50_000 && meta.filterReach <= 100_000;
-        }
-        if (activeEmergingBand === '100k_200k') {
-          return meta.filterReach > 100_000 && meta.filterReach <= 200_000;
-        }
-        if (activeEmergingBand === 'consolidated') {
-          return meta.filterReach > 200_000;
-        }
-        return true;
-      });
+    actWrap.append(fBtn, mBtn);
+    return actWrap;
+  }
 
-    if (!allWithMeta.length) {
-      emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado nesta faixa com os filtros ativos acima.'));
+  function createArtistIdentityCellContent(artist, meta) {
+    const frag = document.createDocumentFragment();
+    const btn = el('button', 'studio-artist-btn', artist.name);
+    btn.type = 'button';
+    btn.dataset.artistId = artist.id;
+    btn.addEventListener('click', () => focusArtistFichaAndMap(artist.id, fichaPanel));
+    frag.append(btn);
+
+    const metaLine = el('div');
+    metaLine.style.display = 'flex';
+    metaLine.style.flexWrap = 'wrap';
+    metaLine.style.gap = '4px';
+    metaLine.style.marginTop = '3px';
+    if (artist.categories?.length) {
+      const catSmall = el('small', null, artist.categories.join(' · '));
+      catSmall.style.fontSize = '9.5px';
+      catSmall.style.color = '#c4b5fd';
+      metaLine.append(catSmall);
+    }
+    const stBadge = el('small', null, `· ${meta.stageBadge.label}`);
+    stBadge.style.fontSize = '9.5px';
+    stBadge.style.color = meta.stageBadge.color;
+    stBadge.style.fontWeight = '700';
+    metaLine.append(stBadge);
+    frag.append(metaLine);
+    return frag;
+  }
+
+  function renderEmergingTable(rowsFromTop = null, limitN = 20) {
+    emergingBody.replaceChildren();
+    const rowsToUse = Array.isArray(rowsFromTop)
+      ? rowsFromTop.slice(0, limitN)
+      : getFilteredAndSortedArtists().slice(0, limitN);
+
+    if (!rowsToUse.length) {
+      emergingBody.append(el('p', 'studio-empty', 'Nenhum talento encontrado para os filtros ativos acima.'));
       return;
     }
 
     const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';
     const effEndIso = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
+    const activeNets = getActiveNetworksList();
+    const highlightedId = selectedFilterArtistId || activeFichaTalentId;
+
     const tbl = el('table', 'studio-table');
     const thead = el('thead'),
       trH = el('tr');
     for (const h of [
-      'Artista / Categoria',
-      'Estágio & Porte',
-      `Crescimento (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`,
-      'Alcance nas Mídias',
-      'Ação'
+      'Artista & Estágio',
+      `Velocidade de Crescimento (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`,
+      'Alcance Consolidado & Por Mídia',
+      'Ficha & Mapa'
     ]) {
       trH.append(el('th', null, h));
     }
@@ -2034,52 +2052,63 @@
     tbl.append(thead);
     const tb = el('tbody');
 
-    for (const { artist: a, meta } of allWithMeta.slice(0, limitN)) {
+    for (const { artist: a, meta } of rowsToUse) {
       const tr = el('tr');
+      tr.dataset.artistId = a.id;
+      if (a.id === highlightedId) {
+        tr.style.background = 'rgba(168, 85, 247, 0.16)';
+      }
+
       const tdName = el('td');
-      const btn = el('button', 'studio-artist-btn', a.name);
-      btn.type = 'button';
-      btn.addEventListener('click', () => {
-        focusArtistFichaAndMap(a.id, fichaPanel);
-      });
-      tdName.append(btn);
-      const catSm = el('small', null, (a.categories || []).join(' · ') || 'Catálogo');
-      catSm.style.display = 'block';
-      catSm.style.fontSize = '9.5px';
-      catSm.style.color = '#c4b5fd';
-      tdName.append(catSm);
+      tdName.append(createArtistIdentityCellContent(a, meta));
       tr.append(tdName);
 
-      const tdStage = el('td');
-      const stagePill = el('span', 'studio-evo-chip', meta.stageBadge.label);
-      stagePill.style.color = meta.stageBadge.color;
-      stagePill.style.background = meta.stageBadge.bg;
-      stagePill.style.borderColor = meta.stageBadge.color;
-      tdStage.append(stagePill);
-      tr.append(tdStage);
-
+      // Mesma métrica consolidada exibida no Ranking Geral e no Ranking Visual (sem divergência de % ou ganho absoluto)
       const tdGrowth = el('td');
-      if (meta.bestGrowthPct != null) {
-        const gSign = meta.bestGrowthPct > 0 ? '+' : '';
-        const gCol = meta.bestGrowthPct >= 0 ? '#4ade80' : '#f87171';
-        const gStrong = el('strong', null, `${gSign}${meta.bestGrowthPct.toFixed(1).replace('.', ',')}% (${signedCompact(meta.bestGrowthAbs || 0)})`);
+      const singleNet = activeNets.length === 1 ? activeNets[0] : '';
+      const netObj = singleNet ? a.media?.[singleNet] : null;
+      const gPct = singleNet ? netObj?.growth_pct : meta.totalGrowthPct;
+      const gAbs = singleNet ? netObj?.growth : meta.totalGrowthAbs;
+
+      if (gPct != null || gAbs != null) {
+        const gSign = (gPct ?? gAbs ?? 0) > 0 ? '+' : '';
+        const gCol = (gPct ?? gAbs ?? 0) >= 0 ? '#4ade80' : '#f87171';
+        const pctTxt = gPct != null ? `${gSign}${gPct.toFixed(1).replace('.', ',')}%` : '';
+        const absTxt = gAbs != null ? `${signedCompact(gAbs)}` : '';
+        const mainTxt = pctTxt && absTxt ? `${absTxt} (${pctTxt})` : pctTxt || absTxt;
+        const gStrong = el('strong', null, mainTxt);
         gStrong.style.color = gCol;
         gStrong.style.display = 'block';
-        const gSmall = el('small', null, `Líder em ${meta.bestGrowthNet}${meta.earliestBaselineDate ? ` · ${shortDate(meta.earliestBaselineDate)}→${shortDate(meta.latestObservedDate)}` : ''}`);
+
+        const subParts = [meta.growthClassBadge.label];
+        if (!singleNet && meta.bestGrowthNet && meta.bestGrowthPct != null) {
+          subParts.push(`Ponta em ${meta.bestGrowthNet}: +${meta.bestGrowthPct.toFixed(1).replace('.', ',')}%`);
+        }
+        if (meta.growingNetworksCount >= 2) {
+          subParts.push(`${meta.growingNetworksCount} mídias crescendo`);
+        }
+        const gSmall = el('small', null, subParts.join(' · '));
         gSmall.style.fontSize = '9.5px';
-        gSmall.style.color = '#a1a1aa';
+        gSmall.style.color = '#cbd5e1';
         tdGrowth.append(gStrong, gSmall);
       } else {
-        tdGrowth.textContent = formatCompact(meta.maxSingleReach);
+        tdGrowth.textContent = 'Sem histórico comparável';
+        tdGrowth.style.color = '#94a3b8';
       }
       tr.append(tdGrowth);
 
       const tdNets = el('td');
+      const totalLine = el('strong', null, `${formatCompact(meta.relevantReach)} consolidado`);
+      totalLine.style.color = '#ffffff';
+      totalLine.style.display = 'block';
+      totalLine.style.marginBottom = '4px';
+      tdNets.append(totalLine);
+
       const netsWrap = el('div');
       netsWrap.style.display = 'flex';
       netsWrap.style.flexWrap = 'wrap';
       netsWrap.style.gap = '4px';
-      for (const net of getActiveNetworksList()) {
+      for (const net of activeNets) {
         const m = a.media?.[net];
         if (m?.value != null) {
           const pill = el('span', 'studio-evo-chip studio-th-media-wrap');
@@ -2093,25 +2122,7 @@
       tr.append(tdNets);
 
       const tdAct = el('td');
-      const actWrap = el('div');
-      actWrap.style.display = 'flex';
-      actWrap.style.gap = '4px';
-      const fBtn = el('button', 'secondary-button', '◉ 360°');
-      fBtn.type = 'button';
-      fBtn.style.height = '24px';
-      fBtn.style.padding = '0 7px';
-      fBtn.style.fontSize = '10px';
-      fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-
-      const mBtn = el('button', 'secondary-button', '⌖ Mapa');
-      mBtn.type = 'button';
-      mBtn.style.height = '24px';
-      mBtn.style.padding = '0 7px';
-      mBtn.style.fontSize = '10px';
-      mBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, document.getElementById('geography')));
-
-      actWrap.append(fBtn, mBtn);
-      tdAct.append(actWrap);
+      tdAct.append(createArtistActionButtons(a, true));
       tr.append(tdAct);
       tb.append(tr);
     }
@@ -2490,18 +2501,9 @@
         })()
       );
 
-      // 9. Acesso à Ficha 360° e ao Mapa de Oportunidades
+      // 9. Acesso à Ficha 360° e ao Mapa de Oportunidades (mesmo componente reutilizado em toda a tela)
       const colActions = el('div', 'studio-disc-col studio-disc-actions');
-      const open360Btn = el('button', 'studio-button studio-btn-sm', '◉ Ficha 360°');
-      open360Btn.type = 'button';
-      open360Btn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-
-      const openMapBtn = el('button', 'secondary-button studio-btn-sm', '⌖ Mapa');
-      openMapBtn.type = 'button';
-      openMapBtn.addEventListener('click', () => {
-        focusArtistFichaAndMap(a.id, document.getElementById('geography'));
-      });
-      colActions.append(open360Btn, openMapBtn);
+      colActions.append(createArtistActionButtons(a, false));
 
       card.append(colIdentity, colGrowth, colPlatforms, colMeta, colActions);
       listWrap.append(card);
@@ -2712,17 +2714,7 @@
         tr.append(tdPlats);
 
         const tdAct = el('td');
-        const actGroup = el('div');
-        actGroup.style.display = 'flex';
-        actGroup.style.gap = '5px';
-        const fBtn = el('button', 'studio-button studio-btn-sm', '◉ Ficha 360°');
-        fBtn.type = 'button';
-        fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-        const mBtn = el('button', 'secondary-button studio-btn-sm', '⌖ Mapa');
-        mBtn.type = 'button';
-        mBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, document.getElementById('geography')));
-        actGroup.append(fBtn, mBtn);
-        tdAct.append(actGroup);
+        tdAct.append(createArtistActionButtons(a, false));
         tr.append(tdAct);
 
         tbody.append(tr);
@@ -3033,8 +3025,15 @@
         ? `${network.value} · Período ${effPeriodLabel} · Top ${barCandidates.length} talentos no recorte.`
         : `Alcance Consolidado · Período ${effPeriodLabel} · Top ${barCandidates.length} talentos no recorte.`;
 
-      for (const { artist: a, meta } of barCandidates) {
+      const highlightedId = selectedFilterArtistId || activeFichaTalentId;
+      for (const { artist: a, meta } of rowsToRender) {
         const row = el('div', 'studio-barrow');
+        row.dataset.artistId = a.id;
+        if (a.id === highlightedId) {
+          row.style.background = 'rgba(168, 85, 247, 0.16)';
+          row.style.borderRadius = '8px';
+          row.style.padding = '4px 6px';
+        }
         const label = el('div', 'studio-bar-label');
         const netObj = network.value ? a.media?.[network.value] : null;
         const gVal = network.value ? netObj?.growth : meta.totalGrowthAbs;
@@ -3070,7 +3069,13 @@
         }
         track.append(fill);
 
-        row.append(label, track, el('b', 'studio-amount', formatCompact(meta.relevantReach)));
+        const rightCol = el('div');
+        rightCol.style.display = 'flex';
+        rightCol.style.alignItems = 'center';
+        rightCol.style.gap = '8px';
+        rightCol.append(el('b', 'studio-amount', formatCompact(meta.relevantReach)), createArtistActionButtons(a, true));
+
+        row.append(label, track, rightCol);
         row.style.cursor = 'pointer';
         row.addEventListener('click', () => {
           focusArtistFichaAndMap(a.id, fichaPanel);
@@ -3110,34 +3115,13 @@
       const highlightedId = selectedFilterArtistId || activeFichaTalentId;
       for (const { artist: a, meta } of rowsToRender) {
         const trRow = el('tr');
+        trRow.dataset.artistId = a.id;
         if (a.id === highlightedId) {
           trRow.style.background = 'rgba(168, 85, 247, 0.16)';
         }
 
         const tdName = el('td');
-        const btn = el('button', 'studio-artist-btn', a.name);
-        btn.type = 'button';
-        btn.addEventListener('click', () => {
-          focusArtistFichaAndMap(a.id, fichaPanel);
-        });
-        tdName.append(btn);
-        const metaLine = el('div');
-        metaLine.style.display = 'flex';
-        metaLine.style.flexWrap = 'wrap';
-        metaLine.style.gap = '4px';
-        metaLine.style.marginTop = '3px';
-        if (a.categories?.length) {
-          const catSmall = el('small', null, a.categories.join(' · '));
-          catSmall.style.fontSize = '9.5px';
-          catSmall.style.color = '#c4b5fd';
-          metaLine.append(catSmall);
-        }
-        const stBadge = el('small', null, `· ${meta.stageBadge.label}`);
-        stBadge.style.fontSize = '9.5px';
-        stBadge.style.color = meta.stageBadge.color;
-        stBadge.style.fontWeight = '700';
-        metaLine.append(stBadge);
-        tdName.append(metaLine);
+        tdName.append(createArtistIdentityCellContent(a, meta));
         trRow.append(tdName);
 
         for (const net of activeNets) {
@@ -3238,27 +3222,7 @@
         trRow.append(tdSum);
 
         const tdAct = el('td');
-        const actBox = el('div');
-        actBox.style.display = 'flex';
-        actBox.style.gap = '4px';
-        const fBtn = el('button', 'secondary-button', '◉ 360°');
-        fBtn.type = 'button';
-        fBtn.style.height = '24px';
-        fBtn.style.padding = '0 7px';
-        fBtn.style.fontSize = '10.5px';
-        fBtn.title = `Abrir Ficha 360° de ${a.name}`;
-        fBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-
-        const mapBtn = el('button', 'secondary-button', '⌖ Mapa');
-        mapBtn.type = 'button';
-        mapBtn.style.height = '24px';
-        mapBtn.style.padding = '0 7px';
-        mapBtn.style.fontSize = '10.5px';
-        mapBtn.title = `Ver audiência geográfica de ${a.name} no Mapa`;
-        mapBtn.addEventListener('click', () => focusArtistFichaAndMap(a.id, document.getElementById('geography')));
-
-        actBox.append(fBtn, mapBtn);
-        tdAct.append(actBox);
+        tdAct.append(createArtistActionButtons(a, true));
         trRow.append(tdAct);
 
         body.append(trRow);
@@ -3269,7 +3233,7 @@
       tableWrap.append(el('p', 'studio-empty', 'Nenhum talento encontrado para os filtros selecionados.'));
     }
 
-    renderEmergingTable(filteredList, limitN);
+    renderEmergingTable(rowsToRender, limitN);
 
     status.textContent = `Recorte ativo: ${topLabelTxt} · Período consultado no banco: ${effPeriodLabel}${activeCategoryName ? ` · Categoria: ${activeCategoryName}` : ''}. Dados reais auditados por data de coleta.`;
   }

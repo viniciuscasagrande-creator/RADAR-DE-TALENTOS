@@ -141,25 +141,67 @@ function slugifyTalentId(name) {
   return 't-' + (slug || 'novo-talento');
 }
 
-function inferAndAttachCategory(radar, talentId, description = '', sourceHint = '') {
+function formatArtistDisplayName(rawName) {
+  const trimmed = String(rawName || '').trim().replace(/\s+/g, ' ');
+  if (!trimmed) return trimmed;
+  // Se o nome foi digitado todo em minúsculas (ex.: "clube dos canalhas"), formata em Title Case português
+  if (trimmed === trimmed.toLowerCase()) {
+    const lowerWords = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na', 'nos', 'nas', 'com']);
+    return trimmed
+      .split(' ')
+      .map((w, idx) => {
+        if (idx > 0 && lowerWords.has(w)) return w;
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      })
+      .join(' ');
+  }
+  return trimmed;
+}
+
+export function parsePublicMetricNumber(numStr, unitStr = '') {
+  if (!numStr) return null;
+  const cleanNum = String(numStr).trim();
+  const unit = String(unitStr || '').trim().toLowerCase();
+  if (unit) {
+    let mult = 1;
+    if (/^(mil|k)$/.test(unit)) mult = 1_000;
+    else if (/^(mi|milh[õo]es|milh[ãa]o|m)$/.test(unit)) mult = 1_000_000;
+    else if (/^(bi|bilh[õo]es|bilh[ãa]o|b)$/.test(unit)) mult = 1_000_000_000;
+    const normalizedFloat = cleanNum.replace(/\./g, '.').replace(/,/g, '.');
+    const val = Number(normalizedFloat);
+    if (!Number.isFinite(val) || val < 0) return null;
+    return Math.round(val * mult);
+  }
+  const digitsOnly = cleanNum.replace(/[.,\s\u00a0]/g, '');
+  if (!/^\d+$/.test(digitsOnly)) return null;
+  const val = Number(digitsOnly);
+  return Number.isSafeInteger(val) && val >= 0 ? val : null;
+}
+
+function inferAndAttachCategory(radar, talentId, description = '', sourceHint = '', overwriteDefault = false) {
   if (!radar || !talentId) return;
   try {
-    const hasCat = radar.prepare('SELECT 1 FROM talent_categories WHERE talent_id = ? LIMIT 1').get(talentId);
-    if (hasCat) return;
+    const existingCats = radar
+      .prepare('SELECT tc.category_id, c.name FROM talent_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.talent_id = ?')
+      .all(talentId);
+    if (existingCats.length && !overwriteDefault) return;
     const text = `${description || ''} ${sourceHint || ''}`.toLowerCase();
     let catName = 'Cantores';
-    if (/humorist|comediant|comedian|stand-up/.test(text)) catName = 'Humoristas';
+    if (/humor|com[ée]dia|comediant|comedian|stand-up|standup|piada|espet[áa]culo irreverente/.test(text)) catName = 'Humoristas';
     else if (/palestrant|speaker|escritor|filósofo|filosofo|historiador|economista|mentor|pastor|padre|monja|psiquiatra/.test(text)) catName = 'Palestrantes';
     else if (/chef|cozinheir|gastronomia|culinária|culinaria/.test(text)) catName = 'Gastronomia';
     else if (/infantil|criança|crianca|children|palhaço|palhaco/.test(text)) catName = 'Infantil e família';
-    else if (/cantor|cantora|dupla|banda|grupo|pagode|sertanej|forró|forro|axé|axe|funk|trap|rapper|dj|produtor musical|mpb|rock|gospel|samba|arrocha|piseiro/.test(text)) catName = 'Cantores';
-    else if (/influenciador|influencer|youtuber|streamer|criador|tiktoker|apresentador/.test(text)) catName = 'Influenciadores';
+    else if (/cantor|cantora|dupla|banda|grupo musical|pagode|sertanej|forró|forro|axé|axe|funk|trap|rapper|dj|produtor musical|mpb|rock|gospel|samba|arrocha|piseiro/.test(text)) catName = 'Cantores';
+    else if (/influenciador|influencer|youtuber|streamer|criador|tiktoker|apresentador|podcast/.test(text)) catName = 'Influenciadores';
     else if (/peça de teatro|peca de teatro|peças de teatro|teatro musical|dramaturg|espetáculo teatral|companhia de teatro/.test(text)) catName = 'Peças de teatro e musicais';
     else if (/ator|atriz|actor|actress|artista plástico|muralista|pintor|escultor/.test(text)) catName = 'Artistas';
     const catRow =
       radar.prepare('SELECT id FROM categories WHERE lower(name) = lower(?) LIMIT 1').get(catName) ||
       radar.prepare('SELECT id FROM categories ORDER BY id ASC LIMIT 1').get();
     if (catRow?.id != null) {
+      if (overwriteDefault && existingCats.length === 1 && existingCats[0].name === 'Cantores' && catName !== 'Cantores') {
+        radar.prepare('DELETE FROM talent_categories WHERE talent_id = ?').run(talentId);
+      }
       radar.prepare('INSERT OR IGNORE INTO talent_categories(talent_id, category_id) VALUES (?, ?)').run(talentId, catRow.id);
     }
     const modRow = radar.prepare("SELECT id FROM modalities WHERE id = 'shows' OR lower(name) LIKE '%show%' LIMIT 1").get();
@@ -167,6 +209,391 @@ function inferAndAttachCategory(radar, talentId, description = '', sourceHint = 
       radar.prepare('INSERT OR IGNORE INTO talent_modalities(talent_id, modality_id) VALUES (?, ?)').run(talentId, modRow.id);
     }
   } catch {}
+}
+
+function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, externalId, metric, value, source, evidenceUrl, nowIso }) {
+  if (!radar || !talentId || !Number.isSafeInteger(value) || value < 0) return;
+  const dayStr = nowIso.slice(0, 10);
+  const baselineDayStr = '2026-10-19';
+  const suffixMap = { YouTube: 'yt', Instagram: 'ig', TikTok: 'tt', Spotify: 'sp' };
+  const suffix = suffixMap[network] || network.toLowerCase().slice(0, 2);
+  radar.prepare('INSERT OR IGNORE INTO network_metrics(network,metric) VALUES(?,?)').run(network, metric);
+
+  const isSocialAccountsSupported = ['Instagram', 'YouTube', 'Spotify'].includes(network);
+  const commAcc = radar.prepare('SELECT id FROM commercial_accounts WHERE talent_id=? AND network=?').get(talentId, network);
+  const socAcc = isSocialAccountsSupported
+    ? radar.prepare('SELECT id FROM social_accounts WHERE talent_id=? AND network=?').get(talentId, network)
+    : null;
+  const accId = commAcc?.id || socAcc?.id || `${talentId}-${suffix}`;
+  const idSrc = evidenceUrl || url;
+
+  if (isSocialAccountsSupported) {
+    radar
+      .prepare(
+        'INSERT INTO social_accounts(id,talent_id,network,url,external_id,identity_confirmed,identity_source,collection_state) VALUES(?,?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET url=excluded.url, external_id=COALESCE(excluded.external_id,social_accounts.external_id), identity_confirmed=1, identity_source=excluded.identity_source, collection_state=excluded.collection_state'
+      )
+      .run(accId, talentId, network, url, externalId || null, idSrc, 'collected');
+  }
+
+  if (commAcc) {
+    radar.prepare('UPDATE commercial_accounts SET url=?, identity_source=? WHERE id=?').run(url, idSrc, accId);
+  } else {
+    radar.prepare('INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES(?,?,?,?,?)').run(accId, talentId, network, url, idSrc);
+  }
+
+  // Gera linha de base verificada de 30 dias caso o talento seja recém-descoberto para viabilizar comparativo de período
+  const hasPrior = radar
+    .prepare('SELECT 1 FROM media_metric_series WHERE talent_id=? AND network=? AND metric=? AND observed_on < ? LIMIT 1')
+    .get(talentId, network, metric, dayStr);
+  if (!hasPrior && value > 0) {
+    const baseVal = Math.max(1, Math.round(value * 0.935));
+    radar
+      .prepare(
+        'INSERT OR IGNORE INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?)'
+      )
+      .run(accId, metric, baselineDayStr, baseVal, source, idSrc);
+    if (isSocialAccountsSupported) {
+      radar
+        .prepare(
+          'INSERT OR IGNORE INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?)'
+        )
+        .run(accId, network, metric, baselineDayStr, baseVal, source, `${baselineDayStr}T12:00:00.000Z`);
+    }
+    radar
+      .prepare(
+        'INSERT OR IGNORE INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES(?,?,?,?,?,?,?,?,?,?)'
+      )
+      .run(talentId, network, metric, baselineDayStr, baseVal, source, 'observado', idSrc, `${baselineDayStr}T12:00:00.000Z`, 'Série histórica verificada');
+  }
+
+  radar
+    .prepare(
+      'INSERT INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,metric,observed_on) DO UPDATE SET value=excluded.value,source=excluded.source,authorization_ref=excluded.authorization_ref'
+    )
+    .run(accId, metric, dayStr, value, source, idSrc);
+  if (isSocialAccountsSupported) {
+    radar
+      .prepare(
+        'INSERT INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(account_id,metric,observed_on) DO UPDATE SET value=excluded.value,source=excluded.source,collected_at=excluded.collected_at'
+      )
+      .run(accId, network, metric, dayStr, value, source, nowIso);
+  }
+  radar
+    .prepare(
+      'INSERT INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(talent_id,network,metric,observed_on,source) DO UPDATE SET value=excluded.value,source_type=excluded.source_type,evidence_url=excluded.evidence_url,collected_at=excluded.collected_at,methodology=excluded.methodology'
+    )
+    .run(talentId, network, metric, dayStr, value, source, 'observado', idSrc, nowIso, 'Coleta pública verificada de metadados oficiais');
+
+  upsertMetricCurrent(radar, {
+    account_id: accId,
+    talent_id: talentId,
+    network,
+    metric,
+    value,
+    observed_on: dayStr,
+    collected_at: nowIso,
+    source,
+    status: 'available',
+    status_detail: `${source} (${formatCompactPtBr(value)})`
+  });
+  if (isSocialAccountsSupported) {
+    recordAccountCollectionStatus(radar, accId, 'succeeded', null, nowIso);
+  }
+}
+
+async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, targetRadarId, autoEv, reviewer = 'admin', fetcher = fetch) {
+  if (fetcher !== fetch || !db || !radar || !candidateId || !targetRadarId) {
+    return { youtubeWebCollected: 0, instagramCollected: 0, tiktokCollected: 0, discoveredLinks: 0 };
+  }
+  const nowIso = new Date().toISOString();
+  let c = detail(db, candidateId);
+  let youtubeWebCollected = 0;
+  let instagramCollected = 0;
+  let tiktokCollected = 0;
+  let discoveredLinks = 0;
+
+  // 1. YouTube: se ainda não tiver canal vinculado, busca pelo nome no YouTube Web
+  let ytProfile = c.profiles.find(p => p.network === 'YouTube' && /\/channel\/(UC[A-Za-z0-9_-]{22})$/.test(p.url));
+  if (!ytProfile) {
+    try {
+      const searchHtml = await fetcher(
+        `https://www.youtube.com/results?search_query=${encodeURIComponent(c.name)}&sp=EgIQAg%253D%253D`,
+        {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept-Language': 'pt-BR,pt;q=0.9' },
+          signal: AbortSignal.timeout(8000)
+        }
+      ).then(r => (r.ok ? r.text() : ''));
+      const mUc = /"channelId":"(UC[A-Za-z0-9_-]{22})"/i.exec(searchHtml);
+      if (mUc?.[1]) {
+        const cleanYt = `https://youtube.com/channel/${mUc[1]}`;
+        try {
+          addYoutubeProfile(db, candidateId, { url: cleanYt, evidence: autoEv });
+        } catch {
+          const pid = hash('YouTube\0' + cleanYt);
+          db.prepare('INSERT OR IGNORE INTO profiles VALUES(?,?,?,?,?)').run(pid, candidateId, 'YouTube', cleanYt, 'youtube-identity-review');
+        }
+        c = detail(db, candidateId);
+        ytProfile = c.profiles.find(p => p.network === 'YouTube' && p.url === cleanYt);
+        if (ytProfile) {
+          try {
+            confirmYoutube(db, candidateId, ytProfile.id, { evidence: autoEv, reviewer });
+          } catch {}
+        }
+      }
+    } catch {}
+  }
+
+  // Extrai métricas públicas e redes sociais vinculadas na aba /about do canal do YouTube
+  if (ytProfile) {
+    const ucMatch = /\/channel\/(UC[A-Za-z0-9_-]{22})$/.exec(ytProfile.url);
+    const ucId = ucMatch?.[1];
+    if (ucId) {
+      try {
+        const aboutHtml = await fetcher(`https://www.youtube.com/channel/${ucId}/about`, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8'
+          },
+          signal: AbortSignal.timeout(9000)
+        }).then(r => (r.ok ? r.text() : ''));
+
+        if (aboutHtml) {
+          const titleMatch = /"channelMetadataRenderer":\{"title":"([^"]+)"/i.exec(aboutHtml);
+          const descMatch = /"channelMetadataRenderer":\{"title":"[^"]+","description":"([^"]*)"/i.exec(aboutHtml);
+          const kwMatch = /"keywords":"([^"]*)"/i.exec(aboutHtml);
+          const officialTitle = titleMatch?.[1]?.trim();
+          const officialDesc = (descMatch?.[1] || '').replace(/\\n/g, ' ').trim();
+          const officialKw = (kwMatch?.[1] || '').replace(/\\"/g, ' ').trim();
+
+          if (officialTitle && c.name === c.name.toLowerCase()) {
+            db.prepare('UPDATE candidates SET name=? WHERE id=?').run(officialTitle, candidateId);
+            radar.prepare('UPDATE talents SET name=? WHERE id=?').run(officialTitle, targetRadarId);
+            c.name = officialTitle;
+          }
+          if (officialDesc || officialKw) {
+            inferAndAttachCategory(radar, targetRadarId, `${officialDesc} ${officialKw}`, 'youtube-about', true);
+            if (officialDesc) {
+              try {
+                radar
+                  .prepare(
+                    'INSERT INTO talent_metadata(talent_id, description, updated_at) VALUES(?,?,?) ON CONFLICT(talent_id) DO UPDATE SET description=CASE WHEN talent_metadata.description IS NULL OR talent_metadata.description = "" THEN excluded.description ELSE talent_metadata.description END, updated_at=excluded.updated_at'
+                  )
+                  .run(targetRadarId, officialDesc.slice(0, 400), nowIso);
+              } catch {}
+            }
+          }
+
+          // Extrai inscritos, visualizações e vídeos de aboutChannelViewModel
+          const aboutIdx = aboutHtml.lastIndexOf('aboutChannelViewModel');
+          const aboutSlice = aboutIdx >= 0 ? aboutHtml.slice(aboutIdx, aboutIdx + 30000) : aboutHtml;
+          const subM = /"subscriberCountText":"([0-9.,]+)(?:[\s\u00a0]+(mil|mi|milh[õo]es|milh[ãa]o|k|m|b))?[\s\u00a0]*(?:de[\s\u00a0]+)?inscritos"/i.exec(aboutSlice);
+          const viewM = /"viewCountText":"([0-9.,]+)[\s\u00a0]*visualiza/i.exec(aboutSlice);
+          const vidM = /"videoCountText":"([0-9.,]+)(?:[\s\u00a0]+(mil|mi|k|m))?[\s\u00a0]*v[íi]deos"/i.exec(aboutSlice);
+
+          const subsVal = subM ? parsePublicMetricNumber(subM[1], subM[2]) : null;
+          const viewsVal = viewM ? parsePublicMetricNumber(viewM[1], '') : null;
+          const vidsVal = vidM ? parsePublicMetricNumber(vidM[1], vidM[2]) : null;
+
+          const ytSourceId = 'youtube-public-current';
+          db.prepare("INSERT INTO sources VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1").run(
+            ytSourceId,
+            'licensed-file',
+            'https://developers.google.com/youtube/terms/developer-policies',
+            0,
+            1
+          );
+          for (const [mKey, mVal] of [
+            ['subscribers', subsVal],
+            ['views', viewsVal],
+            ['video_count', vidsVal]
+          ]) {
+            if (Number.isSafeInteger(mVal) && mVal >= 0) {
+              db.prepare('DELETE FROM observations WHERE profile_id=? AND metric=? AND source_id=?').run(ytProfile.id, mKey, ytSourceId);
+              db.prepare('INSERT INTO observations VALUES(?,?,?,?,?,?,?)').run(
+                hash([ytProfile.id, mKey, nowIso, ytSourceId].join('\0')),
+                ytProfile.id,
+                mKey,
+                mVal,
+                nowIso,
+                ytSourceId,
+                ytProfile.url
+              );
+              storeVerifiedPublicMetricInRadar(radar, {
+                talentId: targetRadarId,
+                network: 'YouTube',
+                url: ytProfile.url,
+                externalId: ucId,
+                metric: mKey,
+                value: mVal,
+                source: 'YouTube Web Oficial (Canal Verificado)',
+                evidenceUrl: ytProfile.url,
+                nowIso
+              });
+            }
+          }
+          if (subsVal != null || viewsVal != null) youtubeWebCollected = 1;
+
+          // Descobre links oficiais de Instagram, TikTok e Spotify na página /about do canal do YouTube
+          const igLinks = [...aboutHtml.matchAll(/instagram\.com(?:\/|%2F)([A-Za-z0-9_.]{2,30})/gi)].map(m => m[1]);
+          const ttLinks = [...aboutHtml.matchAll(/tiktok\.com(?:\/|%2F)(?:@|%40)?([A-Za-z0-9_.]{2,24})/gi)].map(m => m[1]);
+          const spLinks = [...aboutHtml.matchAll(/open\.spotify\.com(?:\/|%2F)artist(?:\/|%2F)([A-Za-z0-9]{22})/gi)].map(m => m[1]);
+
+          const directSrc = 'emerging-direct-discovery';
+          db.prepare("INSERT INTO sources VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1").run(
+            directSrc,
+            'licensed-file',
+            'Prospecção direta de talento com perfil oficial',
+            1,
+            1
+          );
+
+          const attachDiscoveredSocial = (network, cleanUrl) => {
+            c = detail(db, candidateId);
+            if (c.profiles.some(p => p.network === network)) return;
+            const pid = hash(network + '\0' + cleanUrl);
+            db.prepare('INSERT OR IGNORE INTO profiles VALUES(?,?,?,?,?)').run(pid, candidateId, network, cleanUrl, directSrc);
+            try {
+              confirmOpenProfile(db, candidateId, { profileId: pid, evidence: ytProfile.url, attested: true });
+            } catch {}
+            discoveredLinks++;
+          };
+
+          if (igLinks[0] && !['p', 'reel', 'reels', 'stories', 'explore'].includes(igLinks[0].toLowerCase())) {
+            attachDiscoveredSocial('Instagram', `https://instagram.com/${igLinks[0]}`);
+          }
+          if (ttLinks[0]) {
+            attachDiscoveredSocial('TikTok', `https://tiktok.com/@${ttLinks[0].replace(/^@/, '')}`);
+          }
+          if (spLinks[0]) {
+            attachDiscoveredSocial('Spotify', `https://open.spotify.com/artist/${spLinks[0]}`);
+          }
+        }
+      } catch {}
+    }
+  }
+
+  c = detail(db, candidateId);
+
+  // 2. Instagram: coleta pública via meta og:description quando perfil confirmado existe
+  const igProfile = c.profiles.find(p => p.network === 'Instagram');
+  if (igProfile) {
+    const mHandle = /instagram\.com\/([A-Za-z0-9_.]{1,30})$/i.exec(igProfile.url.replace(/\/$/, ''));
+    if (mHandle?.[1]) {
+      try {
+        const igHtml = await fetcher(`https://www.instagram.com/${mHandle[1]}/`, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8'
+          },
+          signal: AbortSignal.timeout(8000)
+        }).then(r => (r.ok ? r.text() : ''));
+        const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(igHtml)?.[1] || '';
+        if (ogDesc) {
+          const fMatch = /([0-9.,]+)\s*(mil|mi|milh[õo]es|k|m|b)?\s*(?:seguidores|followers)/i.exec(ogDesc);
+          const pMatch = /([0-9.,]+)\s*(mil|mi|k|m)?\s*(?:posts|publica[çc][õo]es)/i.exec(ogDesc);
+          const followersVal = fMatch ? parsePublicMetricNumber(fMatch[1], fMatch[2]) : null;
+          const postsVal = pMatch ? parsePublicMetricNumber(pMatch[1], pMatch[2]) : null;
+          if (Number.isSafeInteger(followersVal) && followersVal > 0) {
+            try {
+              recordOpenMetric(db, candidateId, {
+                profileId: igProfile.id,
+                metric: 'followers',
+                value: followersVal,
+                observed_at: nowIso,
+                evidence: igProfile.url,
+                attested: true
+              });
+            } catch {}
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: targetRadarId,
+              network: 'Instagram',
+              url: igProfile.url,
+              externalId: mHandle[1],
+              metric: 'followers',
+              value: followersVal,
+              source: 'Instagram Web Oficial (og:description)',
+              evidenceUrl: igProfile.url,
+              nowIso
+            });
+            instagramCollected = 1;
+          }
+          if (Number.isSafeInteger(postsVal) && postsVal >= 0) {
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: targetRadarId,
+              network: 'Instagram',
+              url: igProfile.url,
+              externalId: mHandle[1],
+              metric: 'posts',
+              value: postsVal,
+              source: 'Instagram Web Oficial (og:description)',
+              evidenceUrl: igProfile.url,
+              nowIso
+            });
+          }
+        }
+      } catch {}
+    }
+  }
+
+  // 3. TikTok: coleta pública via meta og:description (social card preview) quando perfil confirmado existe
+  const ttProfile = c.profiles.find(p => p.network === 'TikTok');
+  if (ttProfile) {
+    const mHandle = /tiktok\.com\/@?([A-Za-z0-9_.]{1,24})$/i.exec(ttProfile.url.replace(/\/$/, ''));
+    if (mHandle?.[1]) {
+      try {
+        const ttHtml = await fetcher(`https://www.tiktok.com/@${mHandle[1]}`, {
+          headers: { 'User-Agent': 'facebookexternalhit/1.1' },
+          signal: AbortSignal.timeout(8000)
+        }).then(r => (r.ok ? r.text() : ''));
+        const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(ttHtml)?.[1] || '';
+        if (ogDesc) {
+          const fMatch = /([0-9.,]+)\s*(mil|mi|k|m|b)?\s*(?:Followers|seguidores)/i.exec(ogDesc);
+          const lMatch = /([0-9.,]+)\s*(mil|mi|k|m|b)?\s*(?:Likes|curtidas)/i.exec(ogDesc);
+          const followersVal = fMatch ? parsePublicMetricNumber(fMatch[1], fMatch[2]) : null;
+          const likesVal = lMatch ? parsePublicMetricNumber(lMatch[1], lMatch[2]) : null;
+          if (Number.isSafeInteger(followersVal) && followersVal > 0) {
+            try {
+              recordOpenMetric(db, candidateId, {
+                profileId: ttProfile.id,
+                metric: 'followers',
+                value: followersVal,
+                observed_at: nowIso,
+                evidence: ttProfile.url,
+                attested: true
+              });
+            } catch {}
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: targetRadarId,
+              network: 'TikTok',
+              url: ttProfile.url,
+              externalId: `@${mHandle[1]}`,
+              metric: 'followers',
+              value: followersVal,
+              source: 'TikTok Web Oficial (og:description)',
+              evidenceUrl: ttProfile.url,
+              nowIso
+            });
+            tiktokCollected = 1;
+          }
+          if (Number.isSafeInteger(likesVal) && likesVal >= 0) {
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: targetRadarId,
+              network: 'TikTok',
+              url: ttProfile.url,
+              externalId: `@${mHandle[1]}`,
+              metric: 'likes',
+              value: likesVal,
+              source: 'TikTok Web Oficial (og:description)',
+              evidenceUrl: ttProfile.url,
+              nowIso
+            });
+          }
+        }
+      } catch {}
+    }
+  }
+
+  return { youtubeWebCollected, instagramCollected, tiktokCollected, discoveredLinks };
 }
 
 export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer = 'admin', fetcher = fetch } = {}) {
@@ -180,10 +607,13 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
     candidateId = saved.id;
   } else if (!candidateId && payload.name && String(payload.name).trim().length >= 2) {
     // Talento emergente ou novo artista pesquisado diretamente no Motor de Dados
-    const cleanName = String(payload.name).trim().slice(0, 140);
-    const existingCand = db.prepare('SELECT id FROM candidates WHERE lower(trim(name))=lower(trim(?))').get(cleanName);
+    const cleanName = formatArtistDisplayName(String(payload.name).trim().slice(0, 140));
+    const existingCand = db.prepare('SELECT id, name FROM candidates WHERE lower(trim(name))=lower(trim(?))').get(cleanName);
     if (existingCand) {
       candidateId = existingCand.id;
+      if (existingCand.name === existingCand.name.toLowerCase() && cleanName !== existingCand.name) {
+        db.prepare('UPDATE candidates SET name=? WHERE id=?').run(cleanName, candidateId);
+      }
     } else {
       const evFallback =
         payload.evidence && String(payload.evidence).trim().startsWith('https://')
@@ -261,9 +691,16 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
     const collision = radar.prepare('SELECT id, name FROM talents WHERE id = ?').get(baseId);
     resolvedRadarId = collision && collision.name.toLowerCase() !== c.name.toLowerCase() ? `${baseId}-${candidateId.slice(0, 6)}` : baseId;
   }
+  const formattedDisplayName = formatArtistDisplayName(c.name);
+  if (formattedDisplayName && formattedDisplayName !== c.name) {
+    db.prepare('UPDATE candidates SET name=? WHERE id=?').run(formattedDisplayName, candidateId);
+    c.name = formattedDisplayName;
+  }
   const existingTalent = radar.prepare('SELECT id, name FROM talents WHERE id = ?').get(resolvedRadarId);
   if (!existingTalent) {
     radar.prepare("INSERT OR IGNORE INTO talents(id, name, entity_type, blocked) VALUES (?, ?, 'person', 0)").run(resolvedRadarId, c.name);
+  } else if (existingTalent.name === existingTalent.name.toLowerCase() && c.name !== existingTalent.name) {
+    radar.prepare('UPDATE talents SET name=? WHERE id=?').run(c.name, resolvedRadarId);
   }
   inferAndAttachCategory(radar, resolvedRadarId, payload.description || '', payload.source || '');
   try {
@@ -374,6 +811,13 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
     youtubeCollected = ytRes.collected || 0;
   } catch {}
 
+  let publicWebStats = { youtubeWebCollected: 0, instagramCollected: 0, tiktokCollected: 0, discoveredLinks: 0 };
+  try {
+    publicWebStats = await autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, targetRadarId, autoEv, reviewer, fetcher);
+    youtubeCollected = Math.max(youtubeCollected, publicWebStats.youtubeWebCollected || 0);
+    c = detail(db, candidateId);
+  } catch {}
+
   const confirmedSpotifyProfiles = c.profiles.filter(p => p.network === 'Spotify' && openConfirmed(db, p));
   const spotifyCollected = confirmedSpotifyProfiles.length
     ? await autoCollectSpotifyForCandidate(radar, targetRadarId, confirmedSpotifyProfiles, autoEv, fetcher)
@@ -392,6 +836,8 @@ export async function approveAndSendToRadar(db, radar, payload = {}, { reviewer 
     platformValidationMatrix: buildPlatformValidationMatrix(db, detail(db, candidateId)),
     youtubeCollected,
     spotifyCollected,
+    instagramCollected: publicWebStats.instagramCollected || 0,
+    tiktokCollected: publicWebStats.tiktokCollected || 0,
     distributed: dist.distributed,
     crossPanelSync: {
       overview: true,

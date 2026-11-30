@@ -232,12 +232,33 @@ function useArtistMapAutoMode(){
  }
  select.value='';
 }
+function notifyStudioQuickArtistSearch(query,talentId='',artistName=''){
+ if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+  window.dispatchEvent(new CustomEvent('radar:quick-artist-search',{detail:{query,talentId,artistName}}));
+ }
+}
+async function ensureArtistMetricsCollected(artistName,talentId=''){
+ if(typeof fetch!=='function'||!artistName)return null;
+ try{
+  const discRes=await fetch('/api/discovery/global-search',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','X-Radar-Action':'discovery'},
+   body:JSON.stringify({query:artistName,includeMusicBrainzLive:true,autoApprove:true})
+  });
+  if(discRes.ok){
+   const discData=await discRes.json().catch(()=>({}));
+   return discData?.autoPublished||null;
+  }
+ }catch{}
+ return null;
+}
 async function applyQuickArtistSearch(){
  const input=$('artist-quick-search');
  if(!input)return;
  const q=normalize(input.value);
  if(!q){
   field('talent').value='';
+  notifyStudioQuickArtistSearch('','','');
   search();
   return;
  }
@@ -250,16 +271,28 @@ async function applyQuickArtistSearch(){
   field('talent').value=partial.value;
   input.value=partial.textContent;
   useArtistMapAutoMode();
+  const knownCross=typeof lastCrossItems!=='undefined'&&Array.isArray(lastCrossItems)?lastCrossItems.find(a=>a.id===partial.value):null;
+  if(knownCross&&knownCross.hasCollectedMetric===false){
+   $('message').textContent=`⏳ Coletando métricas verificadas para "${partial.textContent}"...`;
+   const pub=await ensureArtistMetricsCollected(partial.textContent,partial.value);
+   if(pub?.name)input.value=pub.name;
+   if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+    window.dispatchEvent(new CustomEvent('radar:socket-event',{detail:{topic:'discovery.updated'}}));
+   }
+  }
+  notifyStudioQuickArtistSearch(input.value,partial.value,input.value);
   search();
   return;
  }
  // A busca global não deve depender de um relatório regional já selecionado.
  try{
-  const cp=new URLSearchParams({q:input.value.trim(),limit:'200'});
+  const cp=new URLSearchParams({q:input.value.trim(),limit:'300'});
   const results=await get('/api/radar/cross-summary?'+cp);
   if(normalize(input.value)!==q)return;
   const artist=results.items?.find(a=>normalize(a.name)===q||normalize(a.id)===q)
-    ||results.items?.find(a=>normalize(a.name).includes(q));
+    ||results.items?.find(a=>normalize(a.name).startsWith(q))
+    ||results.items?.find(a=>normalize(a.name).includes(q))
+    ||results.items?.find(a=>{const an=normalize(a.name);return tokens.length>1&&tokens.every(t=>an.includes(t));});
   if(!artist){
    if(typeof matchCityByText==='function'&&typeof focusCommercialHub==='function'){
     const matchedCity=matchCityByText(input.value,true)||(demographicsData?.items||[]).find(d=>normalize(d.name)===q||normalize(`${d.name} ${d.uf}`)===q||normalize(d.name).includes(q));
@@ -273,8 +306,32 @@ async function applyQuickArtistSearch(){
      return;
     }
    }
-   $('message').textContent=`⏳ Pesquisando "${input.value.trim()}" no Motor Global (Wikidata, MusicBrainz e YouTube API v3)...`;try{const discRes=await fetch('/api/discovery/global-search',{method:'POST',headers:{'Content-Type':'application/json','X-Radar-Action':'discovery'},body:JSON.stringify({query:input.value.trim(),includeMusicBrainzLive:true,autoApprove:true})});if(discRes.ok){const discData=await discRes.json().catch(()=>({}));const pub=discData.autoPublished;if(pub?.radarId){if(![...field('talent').options].some(o=>o.value===pub.radarId))field('talent').add(new Option(pub.name||input.value.trim(),pub.radarId));field('talent').value=pub.radarId;input.value=pub.name||input.value.trim();useArtistMapAutoMode();$('message').textContent=`✓ Talento "${pub.name||input.value.trim()}" prospectado, incorporado ao Radar (${pub.radarId}) e coletado via Motor de Dados!`;window.dispatchEvent(new CustomEvent('radar:socket-event',{detail:{topic:'discovery.updated'}}));search();return;}}}catch{}$('message').textContent=`Artista "${input.value.trim()}" não encontrado no cadastro do Radar.`;
+   $('message').textContent=`⏳ Pesquisando "${input.value.trim()}" no Motor Global (Wikidata, MusicBrainz e YouTube API v3)...`;
+   const pub=await ensureArtistMetricsCollected(input.value.trim());
+   if(pub?.radarId){
+    const displayName=pub.name||input.value.trim();
+    if(![...field('talent').options].some(o=>o.value===pub.radarId))field('talent').add(new Option(displayName,pub.radarId));
+    field('talent').value=pub.radarId;
+    input.value=displayName;
+    useArtistMapAutoMode();
+    $('message').textContent=`✓ Talento "${displayName}" prospectado, incorporado ao Radar (${pub.radarId}) e coletado via Motor de Dados!`;
+    if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+     window.dispatchEvent(new CustomEvent('radar:socket-event',{detail:{topic:'discovery.updated'}}));
+    }
+    notifyStudioQuickArtistSearch(displayName,pub.radarId,displayName);
+    search();
+    return;
+   }
+   $('message').textContent=`Artista "${input.value.trim()}" não encontrado no cadastro do Radar.`;
    return;
+  }
+  if(artist.hasCollectedMetric===false){
+   $('message').textContent=`⏳ Coletando métricas verificadas para "${artist.name}"...`;
+   const pub=await ensureArtistMetricsCollected(artist.name,artist.id);
+   if(pub?.name)artist.name=pub.name;
+   if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+    window.dispatchEvent(new CustomEvent('radar:socket-event',{detail:{topic:'discovery.updated'}}));
+   }
   }
   if(![...field('talent').options].some(o=>o.value===artist.id)){
    field('talent').add(new Option(artist.name,artist.id));
@@ -282,6 +339,7 @@ async function applyQuickArtistSearch(){
   field('talent').value=artist.id;
   input.value=artist.name;
   useArtistMapAutoMode();
+  notifyStudioQuickArtistSearch(artist.name,artist.id,artist.name);
   search();
  }catch(e){
   $('message').textContent='Não foi possível pesquisar o artista: '+e.message;

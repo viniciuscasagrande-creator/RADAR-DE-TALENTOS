@@ -3293,7 +3293,7 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
   const startParam = /^\d{4}-\d{2}-\d{2}$/.test(startParamRaw) ? startParamRaw : '';
   const endParam = /^\d{4}-\d{2}-\d{2}$/.test(endParamRaw) ? endParamRaw : '';
   const onlyWithData = params.get('onlyWithData') === '1';
-  const limit = Math.min(200, Math.max(1, Number(params.get('limit') || 100)));
+  const limit = Math.min(500, Math.max(1, Number(params.get('limit') || 100)));
 
   const talents = db.prepare(
     `SELECT t.id, t.name, t.entity_type,

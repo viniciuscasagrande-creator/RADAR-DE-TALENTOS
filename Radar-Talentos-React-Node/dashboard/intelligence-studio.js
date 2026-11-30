@@ -752,6 +752,7 @@
     activeCategoryId = '',
     activeCategoryName = '',
     selectedFilterArtistId = '',
+    activeSearchQuery = '',
     loadingId = 0,
     fichaReqId = 0,
     activeFichaTalentId = '';
@@ -762,6 +763,29 @@
       .replace(/\p{Diacritic}/gu, '')
       .toLowerCase()
       .trim();
+
+  function artistMatchesSearchQuery(artist, rawQuery) {
+    const qNorm = normQ(rawQuery);
+    if (!qNorm) return true;
+    const nName = normQ(artist?.name || '');
+    const nId = normQ(artist?.id || '');
+    if (nName.includes(qNorm) || nId.includes(qNorm)) return true;
+    const tokens = qNorm.split(/\s+/).filter(Boolean);
+    return tokens.length > 1 && tokens.every(t => nName.includes(t));
+  }
+
+  function scoreArtistSearchMatch(artist, rawQuery) {
+    const qNorm = normQ(rawQuery);
+    if (!qNorm) return 0;
+    const nName = normQ(artist?.name || '');
+    const nId = normQ(artist?.id || '');
+    if (nName === qNorm || nId === qNorm) return 100;
+    if (nName.startsWith(qNorm)) return 80;
+    if (nName.includes(qNorm)) return 60;
+    const tokens = qNorm.split(/\s+/).filter(Boolean);
+    if (tokens.length > 1 && tokens.every(t => nName.includes(t))) return 40;
+    return 0;
+  }
 
   function syncRangeControlsFromCheckboxes() {
     for (const [id, entry] of rangeQuickCheckboxes.entries()) {
@@ -1038,24 +1062,31 @@
     }
 
     const qNorm = normQ(searchQuery);
+    const qTokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
     const matchedByQuery = qNorm
       ? list.find(x => normQ(x.name) === qNorm || normQ(x.id) === qNorm)?.id ||
+        list.find(x => normQ(x.name).startsWith(qNorm))?.id ||
         list.find(x => normQ(x.name).includes(qNorm) || normQ(x.id).includes(qNorm))?.id ||
+        list.find(x => {
+          const xn = normQ(x.name);
+          return qTokens.length > 1 && qTokens.every(t => xn.includes(t));
+        })?.id ||
         ''
       : '';
 
     if (forceFirstOfCategory) {
       selectedFilterArtistId = '';
+      activeSearchQuery = '';
       artistPicker.value = '';
       const filteredNow = getFilteredAndSortedArtists();
       activeFichaTalentId = filteredNow[0]?.artist?.id || list[0]?.id || '';
+    } else if (selectedFilterArtistId && byId.has(selectedFilterArtistId)) {
+      artistPicker.value = selectedFilterArtistId;
+      activeFichaTalentId = selectedFilterArtistId;
     } else if (matchedByQuery && byId.has(matchedByQuery)) {
       selectedFilterArtistId = matchedByQuery;
       artistPicker.value = matchedByQuery;
       activeFichaTalentId = matchedByQuery;
-    } else if (selectedFilterArtistId && byId.has(selectedFilterArtistId)) {
-      artistPicker.value = selectedFilterArtistId;
-      activeFichaTalentId = selectedFilterArtistId;
     } else {
       selectedFilterArtistId = '';
       artistPicker.value = '';
@@ -1393,6 +1424,7 @@
 
   function getFilteredAndSortedArtists() {
     const activeNets = getActiveNetworksList();
+    const qNorm = normQ(activeSearchQuery);
 
     const enriched = crossArtists.map(a => ({
       artist: a,
@@ -1400,10 +1432,15 @@
     }));
 
     const filtered = enriched.filter(({ artist, meta }) => {
-      if (selectedFilterArtistId && artist.id !== selectedFilterArtistId) return false;
+      if (selectedFilterArtistId) {
+        return artist.id === selectedFilterArtistId;
+      }
+      if (qNorm) {
+        return artistMatchesSearchQuery(artist, qNorm);
+      }
       const hasAnySelectedMedia = activeNets.some(n => artist.media?.[n]?.value != null);
       if (!hasAnySelectedMedia) return false;
-      if (!selectedFilterArtistId && selectedRangePresets.size > 0) {
+      if (selectedRangePresets.size > 0) {
         if (!artistMatchesSelectedRanges(meta.filterReach)) return false;
       }
       return artist.hasCollectedMetric || hasAnySelectedMedia;
@@ -1413,6 +1450,10 @@
     const sortBy = sortSelect.value || 'growth_pct';
 
     listToUse.sort((x, y) => {
+      if (qNorm && !selectedFilterArtistId) {
+        const sDiff = scoreArtistSearchMatch(y.artist, qNorm) - scoreArtistSearchMatch(x.artist, qNorm);
+        if (sDiff !== 0) return sDiff;
+      }
       const aHas = x.artist.hasCollectedMetric ? 1 : 0;
       const bHas = y.artist.hasCollectedMetric ? 1 : 0;
       if (aHas !== bHas) return bHas - aHas;
@@ -1855,6 +1896,8 @@
     if (selectedFilterArtistId) {
       const selArt = crossArtists.find(a => a.id === selectedFilterArtistId);
       if (selArt) activeChips.push(`Artista Filtrado: ${selArt.name}`);
+    } else if (activeSearchQuery) {
+      activeChips.push(`Busca por Nome: "${activeSearchQuery}"`);
     }
 
     if (activeChips.length) {
@@ -2138,6 +2181,7 @@
 
   function resetAllStudioFilters() {
     selectedFilterArtistId = '';
+    activeSearchQuery = '';
     artistPicker.value = '';
     selectedNetworks.clear();
     for (const n of ALL_NETWORKS) selectedNetworks.add(n);
@@ -2301,10 +2345,14 @@
 
   artistPicker.addEventListener('change', () => {
     selectedFilterArtistId = artistPicker.value || '';
+    const found = crossArtists.find(a => a.id === selectedFilterArtistId);
+    activeSearchQuery = found ? found.name : '';
     if (selectedFilterArtistId) {
       activeFichaTalentId = selectedFilterArtistId;
+    } else {
+      const filteredNow = getFilteredAndSortedArtists();
+      if (filteredNow[0]) activeFichaTalentId = filteredNow[0].artist.id;
     }
-    const found = crossArtists.find(a => a.id === selectedFilterArtistId);
     const quickInp = document.getElementById('artist-quick-search');
     if (quickInp) quickInp.value = found ? found.name : '';
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');
@@ -2323,26 +2371,45 @@
   clearFiltersBtn.addEventListener('click', resetAllStudioFilters);
   refresh.addEventListener('click', () => load(false));
 
-  document.getElementById('artist-quick-btn')?.addEventListener('click', () => {
-    const q = document.getElementById('artist-quick-search')?.value?.trim() || '';
-    if (!q) selectedFilterArtistId = '';
+  window.addEventListener('radar:quick-artist-search', ev => {
+    activeSearchQuery = ev?.detail?.query?.trim() || '';
+    selectedFilterArtistId = ev?.detail?.talentId || '';
+    if (!activeSearchQuery && !selectedFilterArtistId) {
+      artistPicker.value = '';
+    }
     load(false);
   });
-  document.getElementById('artist-quick-search')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      const q = document.getElementById('artist-quick-search')?.value?.trim() || '';
-      if (!q) selectedFilterArtistId = '';
-      load(false);
-    }
-  });
-  document.getElementById('artist-quick-search')?.addEventListener('input', () => {
+
+  const handleQuickSearchInput = () => {
     const q = document.getElementById('artist-quick-search')?.value?.trim() || '';
-    if (!q && selectedFilterArtistId) {
-      selectedFilterArtistId = '';
+    activeSearchQuery = q;
+    selectedFilterArtistId = '';
+    if (!q) {
       artistPicker.value = '';
+      const mainTalentSel = document.querySelector('#filters select[name="talent"]');
+      if (mainTalentSel && mainTalentSel.value) {
+        mainTalentSel.value = '';
+      }
+      const filteredNow = getFilteredAndSortedArtists();
+      if (filteredNow[0]) activeFichaTalentId = filteredNow[0].artist.id;
       render();
+      loadFicha360();
+      return;
     }
-  });
+    const filteredNow = getFilteredAndSortedArtists();
+    if (filteredNow.length === 1) {
+      artistPicker.value = filteredNow[0].artist.id;
+    } else {
+      artistPicker.value = '';
+    }
+    render();
+    if (filteredNow[0] && filteredNow[0].artist.id !== activeFichaTalentId) {
+      activeFichaTalentId = filteredNow[0].artist.id;
+      loadFicha360();
+    }
+  };
+  document.getElementById('artist-quick-search')?.addEventListener('input', handleQuickSearchInput);
+  document.getElementById('artist-quick-search')?.addEventListener('search', handleQuickSearchInput);
 
   window.addEventListener('radar:socket-event', ev => {
     const t = ev?.detail?.topic || '';

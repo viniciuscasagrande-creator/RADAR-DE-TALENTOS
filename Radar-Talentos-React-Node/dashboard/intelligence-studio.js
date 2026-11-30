@@ -683,7 +683,7 @@
   ]) {
     limitSelect.append(new Option(txt, val));
   }
-  limitSelect.value = '20';
+  limitSelect.value = '5';
 
   const comparePicker = el('select');
   comparePicker.id = 'studio-compare-picker';
@@ -763,7 +763,7 @@
   moreToggleBtn.setAttribute('aria-expanded', 'false');
   const moreCaret = el('i', 'studio-more-caret', '▸');
   const moreBtnLabel = el('span', null, ' Filtros Avançados ');
-  const moreSummarySpan = el('span', 'studio-more-summary', '(Porte 0–200 mil · Maior crescimento % · Top 20 · Brasil)');
+  const moreSummarySpan = el('span', 'studio-more-summary', '(Porte 0–200 mil · Maior crescimento % · Top 5 · Brasil)');
   moreSummarySpan.id = 'studio-more-summary';
   moreToggleBtn.append(moreCaret, moreBtnLabel, moreSummarySpan);
 
@@ -2078,7 +2078,7 @@
     return frag;
   }
 
-  function renderEmergingTable(rowsFromTop = null, limitN = 20) {
+  function renderEmergingTable(rowsFromTop = null, limitN = 5) {
     emergingBody.replaceChildren();
     const allFiltered = getFilteredAndSortedArtists();
     const rowsToUse = Array.isArray(rowsFromTop)
@@ -2968,7 +2968,7 @@
           ? 'Todos os portes'
           : `${selectedRangePresets.size} faixa(s) de porte`;
     const ordTxt = sortSelect.selectedOptions?.[0]?.textContent || 'Maior crescimento %';
-    const limTxt = limitSelect.selectedOptions?.[0]?.textContent || 'Top 20';
+    const limTxt = limitSelect.selectedOptions?.[0]?.textContent || 'Top 5';
     const locTxt = geoUfSelect.value || geoRegionSelect.value || 'Brasil';
     const cmpVal = comparePicker.value;
     const cmpTxt = cmpVal
@@ -3005,7 +3005,7 @@
     }
 
     const filteredList = getFilteredAndSortedArtists();
-    const limitN = Math.max(1, Number(limitSelect.value) || 20);
+    const limitN = Math.max(1, Number(limitSelect.value) || 5);
     const rowsToRender = filteredList.slice(0, limitN);
     const topLabelTxt = limitN >= 300 ? `Todos (${rowsToRender.length})` : `Top ${limitN} (${rowsToRender.length} de ${filteredList.length})`;
 
@@ -3466,7 +3466,7 @@
     quickCustomMaxInp.value = '';
     syncRangeControlsFromCheckboxes();
     sortSelect.value = 'growth_pct';
-    limitSelect.value = '20';
+    limitSelect.value = '5';
     const quickInp = document.getElementById('artist-quick-search');
     if (quickInp) quickInp.value = '';
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');

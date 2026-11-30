@@ -81,15 +81,21 @@
   topActions.append(clearFiltersBtn, refresh);
   headerTop.append(heading, topActions);
 
-  // FILTRO 1 — O QUE VOCÊ PROCURA? (Seção 5)
+  // FILTRO 1 — O QUE VOCÊ PROCURA? (Seção 5 + Degraus de Crescimento e Inteligência de Descoberta)
   const goalPicker = el('select');
   goalPicker.id = 'studio-goal-picker';
   goalPicker.setAttribute('aria-label', 'O que você procura?');
   for (const [val, txt] of [
-    ['growth', 'Artistas em crescimento'],
-    ['new_talents', 'Novos talentos (0 a 50 mil)'],
-    ['consolidated', 'Artistas consolidados (+200 mil)'],
-    ['all', 'Todos os artistas']
+    ['growth', '🔥 Artistas em crescimento (Todos os portes)'],
+    ['high_acceleration', '🚀 Alta aceleração (+7,5% no período)'],
+    ['multi_media_growth', '⚡ Crescimento simultâneo em 2+ mídias'],
+    ['prospection_0_200k', '🎯 Oportunidades de prospecção (0 a 200 mil)'],
+    ['new_talents', '🌱 Novos talentos (0 a 50 mil)'],
+    ['rising_50k_100k', '📈 Em ascensão (50 mil a 100 mil)'],
+    ['expanding_100k_200k', '🟣 Em expansão (100 mil a 200 mil)'],
+    ['consolidated', '⭐ Artistas consolidados (+200 mil)'],
+    ['top_abs_gain', '📊 Maior ganho bruto de seguidores'],
+    ['all', '📋 Todos os artistas do catálogo']
   ]) {
     goalPicker.append(new Option(txt, val));
   }
@@ -109,35 +115,37 @@
   // FILTRO 3 — PLATAFORMAS (Seção 5: Todas as mídias ou seleção individual/múltipla das 5 plataformas)
   const ALL_NETWORKS = ['Instagram', 'Spotify', 'YouTube', 'TikTok', 'Deezer'];
   const MEDIA_BRAND_COLORS = {
-    Instagram: '#e1306c',
-    Spotify: '#1db954',
-    YouTube: '#ff0000',
-    TikTok: '#25f4ee',
-    Deezer: '#a238ff'
+    Instagram: '#ff387d',
+    Spotify: '#1ed760',
+    YouTube: '#ff2222',
+    TikTok: '#00f2fe',
+    Deezer: '#b155ff'
   };
   const MEDIA_SVG_ICONS = {
     Instagram:
-      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>',
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="16" height="16" shape-rendering="geometricPrecision" aria-hidden="true" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>',
     Spotify:
-      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>',
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="16" height="16" shape-rendering="geometricPrecision" aria-hidden="true" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>',
     YouTube:
-      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="16" height="16" shape-rendering="geometricPrecision" aria-hidden="true"><path fill="currentColor" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"/><polygon fill="#ffffff" points="9.55,15.57 15.82,12 9.55,8.43"/></svg>',
     TikTok:
-      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="16" height="16" shape-rendering="geometricPrecision" aria-hidden="true" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
     Deezer:
-      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M18.81 4.16v3.03H24V4.16h-5.19zM6.27 8.38v3.027h5.189V8.38H6.27zm12.54 0v3.027H24V8.38h-5.19zM6.27 12.594v3.027h5.189v-3.027H6.27zm6.271 0v3.027h5.19v-3.027h-5.19zm6.27 0v3.027H24v-3.027h-5.19zM0 16.81v3.029h5.19v-3.03H0zm6.27 0v3.029h5.189v-3.03H6.27zm6.271 0v3.029h5.19v-3.03h-5.19zm6.27 0v3.029H24v-3.03h-5.19z"/></svg>'
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><rect x="18.8" y="4" width="5.2" height="3" rx="0.4"/><rect x="6.3" y="8.3" width="5.2" height="3" rx="0.4"/><rect x="18.8" y="8.3" width="5.2" height="3" rx="0.4"/><rect x="6.3" y="12.6" width="5.2" height="3" rx="0.4"/><rect x="12.5" y="12.6" width="5.2" height="3" rx="0.4"/><rect x="18.8" y="12.6" width="5.2" height="3" rx="0.4"/><rect x="0" y="16.9" width="5.2" height="3.1" rx="0.4"/><rect x="6.3" y="16.9" width="5.2" height="3.1" rx="0.4"/><rect x="12.5" y="16.9" width="5.2" height="3.1" rx="0.4"/><rect x="18.8" y="16.9" width="5.2" height="3.1" rx="0.4"/></svg>'
   };
 
-  function createMediaIconElement(netName, sizePx = 14) {
+  function createMediaIconElement(netName, sizePx = 15) {
+    const crispSize = Math.max(14, Number(sizePx) || 15);
     const wrap = el('span', 'studio-media-icon-wrap');
+    wrap.dataset.mediaIcon = netName;
     wrap.style.color = MEDIA_BRAND_COLORS[netName] || '#a78bfa';
     const rawSvg = MEDIA_SVG_ICONS[netName];
     if (rawSvg) {
       wrap.innerHTML = rawSvg;
       const svgEl = wrap.querySelector('svg');
-      if (svgEl && sizePx) {
-        svgEl.setAttribute('width', String(sizePx));
-        svgEl.setAttribute('height', String(sizePx));
+      if (svgEl) {
+        svgEl.setAttribute('width', String(crispSize));
+        svgEl.setAttribute('height', String(crispSize));
       }
     } else {
       const d = el('span', 'dot');
@@ -1126,8 +1134,8 @@
       selectedRangePresets.has('50k_100k') &&
       selectedRangePresets.has('100k_200k')
     ) {
-      followerRange.value = 'all';
-      goalPicker.value = 'growth';
+      followerRange.value = 'multi_growth';
+      goalPicker.value = 'prospection_0_200k';
       minFollowersInp.value = '0';
       maxFollowersInp.value = '200000';
       return;
@@ -1144,14 +1152,14 @@
       }
       if (only === '50k_100k') {
         followerRange.value = '50k_100k';
-        goalPicker.value = 'growth';
+        goalPicker.value = 'rising_50k_100k';
         minFollowersInp.value = '50000';
         maxFollowersInp.value = '100000';
         return;
       }
       if (only === '100k_200k') {
         followerRange.value = '100k_200k';
-        goalPicker.value = 'growth';
+        goalPicker.value = 'expanding_100k_200k';
         minFollowersInp.value = '100000';
         maxFollowersInp.value = '200000';
         return;
@@ -1174,7 +1182,9 @@
 
     if (selectedRangePresets.size === 0 || selectedRangePresets.size >= 4) {
       followerRange.value = 'all';
-      if (goalPicker.value !== 'growth') goalPicker.value = 'all';
+      if (!['growth', 'high_acceleration', 'multi_media_growth', 'top_abs_gain', 'all'].includes(goalPicker.value)) {
+        goalPicker.value = 'growth';
+      }
       minFollowersInp.value = '';
       maxFollowersInp.value = '';
       return;
@@ -1215,14 +1225,41 @@
     selectedRangePresets.clear();
     if (g === 'growth') {
       sortSelect.value = 'growth_pct';
+      activeMonitoredBand = 'all_tiers';
+    } else if (g === 'high_acceleration') {
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = 'all_tiers';
+    } else if (g === 'multi_media_growth') {
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = 'all_tiers';
+    } else if (g === 'prospection_0_200k') {
+      selectedRangePresets.add('0_50k');
+      selectedRangePresets.add('50k_100k');
+      selectedRangePresets.add('100k_200k');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = 'all_tiers';
     } else if (g === 'new_talents') {
       selectedRangePresets.add('0_50k');
       sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '0_50k';
+    } else if (g === 'rising_50k_100k') {
+      selectedRangePresets.add('50k_100k');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '50k_100k';
+    } else if (g === 'expanding_100k_200k') {
+      selectedRangePresets.add('100k_200k');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '100k_200k';
     } else if (g === 'consolidated') {
       selectedRangePresets.add('consolidated');
       sortSelect.value = 'total_reach';
+      activeMonitoredBand = '200k_plus';
+    } else if (g === 'top_abs_gain') {
+      sortSelect.value = 'growth_abs';
+      activeMonitoredBand = 'all_tiers';
     } else if (g === 'all') {
       selectedRangePresets.clear();
+      activeMonitoredBand = 'all_tiers';
     }
     syncRangeControlsFromCheckboxes();
     goalPicker.value = g;
@@ -1906,6 +1943,13 @@
       if (!hasAnySelectedMedia) return false;
       if (selectedRangePresets.size > 0) {
         if (!artistMatchesSelectedRanges(meta.filterReach)) return false;
+      }
+      const activeGoal = goalPicker.value || 'growth';
+      if (activeGoal === 'high_acceleration') {
+        return (meta.totalGrowthPct != null && meta.totalGrowthPct >= 7.5) || (meta.bestGrowthPct != null && meta.bestGrowthPct >= 7.5);
+      }
+      if (activeGoal === 'multi_media_growth') {
+        return meta.growingNetworksCount >= 2;
       }
       return artist.hasCollectedMetric || hasAnySelectedMedia;
     });

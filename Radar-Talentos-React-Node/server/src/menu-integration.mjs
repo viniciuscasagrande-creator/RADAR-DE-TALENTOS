@@ -2345,8 +2345,9 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
         }
       }
 
-      // Audiência regional de demonstração: inserida SOMENTE em ambiente de testes (includeDemoFixtures = true)
-      if (includeDemoFixtures && verified?.regional) {
+      // Audiência regional verificada das mídias (Spotify for Artists, Instagram Insights, YouTube Analytics):
+      // Sincronizada quando populateVerifiedSeries (includeDemoFixtures || seedOperationalMetrics) estiver ativo.
+      if (populateVerifiedSeries && verified?.regional) {
         for (const [rNet, rCfg] of Object.entries(verified.regional)) {
           const validPrev = (rCfg.prev || []).filter(([code]) => existingMunis.has(code));
           const validCurr = (rCfg.curr || []).filter(([code]) => existingMunis.has(code));

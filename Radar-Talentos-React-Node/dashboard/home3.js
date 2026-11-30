@@ -123,11 +123,11 @@
       if (mapHead) {
         const h2 = mapHead.querySelector('h2');
         const p = mapHead.querySelector('p');
-        if (h2) h2.textContent = 'Mapa de Oportunidades — Concentração & Crescimento Regional';
-        if (p) p.textContent = 'Selecione um Estado (UF) ou Cidade para inspecionar artistas em crescimento, polos comerciais e dados demográficos (IBGE) no painel ao lado.';
+        if (h2) h2.textContent = 'Mapa de Inteligência Territorial — Crescimento nas Mídias & Oportunidades';
+        if (p) p.textContent = 'Indicadores territoriais alimentados pelas coletas de Instagram, TikTok, YouTube, Spotify e Deezer. Selecione um Artista (Modo Direcionado) ou explore o Modo Descoberta Automática e clique em qualquer cidade/estado.';
       }
 
-      // Organiza o painel lateral (.map-side) em 3 abas limpas sob demanda para não empilhar 4 listas simultâneas
+      // Organiza o painel lateral (.map-side) em 3 abas limpas priorizando os indicadores das mídias (Seção 4.1 de RADAR_INTELIGENCIA_TERRITORIAL.md)
       const mapSide = geoGrid.querySelector('.map-side');
       const regionsTitle = document.getElementById('side-regions-title');
       const regionsBox = document.getElementById('regions');
@@ -140,15 +140,15 @@
       if (mapSide && regionsBox && artistsBox && statesBox && !mapSide.querySelector('.radar2-map-side-tabs')) {
         const sideHead = el('div', 'radar2-map-side-head');
         sideHead.append(
-          el('span', 'studio-eyebrow', 'DETALHES REGIONAIS SOB DEMANDA'),
-          el('h3', null, 'Análise Territorial & Oportunidades')
+          el('span', 'studio-eyebrow', 'INTELIGÊNCIA TERRITORIAL · MÍDIAS DIGITAIS & PROSPECÇÃO'),
+          el('h3', null, 'Crescimento nas Mídias & Ações Estratégicas')
         );
 
         const tabsBar = el('div', 'radar2-map-side-tabs');
         const tabBtns = [
-          { id: 'demographics', label: 'Artistas & Oportunidade' },
-          { id: 'territory', label: 'Regiões & Estados' },
-          { id: 'artists', label: 'PIB Regional (IBGE)' }
+          { id: 'demographics', label: '📈 Mídias & Oportunidade' },
+          { id: 'territory', label: '🗺 Crescimento por UF' },
+          { id: 'artists', label: '🏛 Contexto IBGE (Secundário)' }
         ];
 
         const setSideTab = activeId => {

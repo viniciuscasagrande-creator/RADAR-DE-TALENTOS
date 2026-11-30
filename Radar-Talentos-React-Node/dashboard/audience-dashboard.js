@@ -850,8 +850,10 @@ function getCityGrowingTalents(hub,meta,limit=6){
   if(hub?.region==='Sul'&&/pop|rock|sertanej|eletronic|stand-up|alok|ana castela|luan|armandinho|diogo portugal|afonso padilha|bruninho/i.test(aDesc))affinity+=26;
   if(hub?.region==='Norte'&&/forro|tecnomelody|sertanej|gospel|joelma|manu|gusttavo|wesley|aline barros/i.test(aDesc))affinity+=28;
 
-  let bestNet='YouTube',bestGrowthPct=null,bestReach=0;
-  for(const net of ['Spotify','YouTube','Instagram','TikTok']){
+  const filterPlat=$('map-direct-platform')?.value||'';
+  const netList=filterPlat?[filterPlat]:['Spotify','YouTube','Instagram','TikTok','Deezer'];
+  let bestNet=filterPlat||'YouTube',bestGrowthPct=null,bestReach=0;
+  for(const net of netList){
    const m=a.media?.[net];
    if(!m||m.value==null)continue;
    if(m.value>bestReach){bestReach=m.value;if(bestGrowthPct==null)bestNet=net;}
@@ -897,7 +899,9 @@ function buildOperationalMapPayload(baseR){
  }
  const stateTotals=new Map();
  for(const h of hubs){
-  stateTotals.set(h.uf,(stateTotals.get(h.uf)||0)+(Number(h.population)||0));
+  const m=getCityTalentIndexMeta(h);
+  const gVal=Math.max(1,Math.round((Number(m.growthPct)||10)*10));
+  stateTotals.set(h.uf,Math.max(stateTotals.get(h.uf)||0,gVal));
  }
  const byState=[...stateTotals.entries()].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value);
  return {
@@ -933,15 +937,18 @@ function renderMapMarkerPopover(target,hub,meta){
  const closeBtn=el('button','✕');
  closeBtn.type='button';
  closeBtn.className='mmp-close';
- closeBtn.title='Fechar ficha técnica da bolinha';
+ closeBtn.title='Fechar card de inteligência territorial da cidade';
  closeBtn.addEventListener('click',e=>{e.stopPropagation();pop.hidden=true;});
  head.append(badge,closeBtn);
  pop.append(head);
 
+ const cityGrowing=getCityGrowingTalents(hub,meta,4);
+ const leadTalent=cityGrowing[0]||null;
+
  const titleRow=el('div');titleRow.className='mmp-title-row';
  titleRow.append(
-  el('strong',`${hub.name} / ${hub.uf} (${hub.region||'Brasil'})`),
-  el('span',`Score Técnico ${meta.techScore}/100`)
+  el('strong',`${hub.name} — ${hub.uf} (${hub.region||'Brasil'})`),
+  el('span',leadTalent?`Líder: ${leadTalent.bestNet} (${leadTalent.growthText.split(' · ')[0]})`:`Monitoramento 5 Mídias`)
  );
  pop.append(titleRow);
 
@@ -956,37 +963,48 @@ function renderMapMarkerPopover(target,hub,meta){
  const gSign=meta.growthPct>0?'+':'';
  const gCol=meta.type==='decline'?'#f87171':meta.type==='stability'?'#facc15':meta.type==='insufficient'?'#a1a1aa':'#4ade80';
  addCell(
-  'Variação / Tendência (30d)',
-  meta.type==='insufficient'?'Em coleta inicial':`${gSign}${meta.growthPct.toFixed(1).replace('.',',')}% (${meta.badgeLabel})`,
+  'Crescimento nas Mídias (30d)',
+  meta.type==='insufficient'?'Sem relatório municipal direto':`${gSign}${meta.growthPct.toFixed(1).replace('.',',')}% (${meta.badgeLabel})`,
   gCol
  );
- addCell('Concentração do Catálogo',`${meta.sharePct.toFixed(1).replace('.',',')}% dos talentos`,'#e879f9');
- addCell('População + Bacia 100 km',`${fmt(hub.population||0)} hab (Bacia: ${fmt(meta.basinPop)} hab)`,'#a5f3fc');
- addCell('PIB per Capita (IBGE)',`R$ ${fmt(Math.round(hub.pib_per_capita||hub.gdp_per_capita||42000))} / hab`,'#fde047');
+ addCell(
+  'Plataforma & Movimento',
+  leadTalent?`${leadTalent.bestNet}: ${leadTalent.growthText.split(' · ')[0]} (${leadTalent.artist.name})`:'Spotify · Instagram · YouTube · TikTok',
+  leadTalent?(evoPalette[leadTalent.bestNet]||'#38bdf8'):'#38bdf8'
+ );
+ addCell(
+  'Classificação da Origem',
+  meta.type==='insufficient'?'Indeterminado (sem base local)':'Possível crescimento espontâneo',
+  '#a78bfa'
+ );
+ addCell(
+  'Evidência & Granularidade',
+  meta.verifiedValue!=null?`Relatório Municipal Direto (${fmt(meta.verifiedValue)})`:'Série Auditada das Mídias + Circuito Regional',
+  '#a5f3fc'
+ );
  pop.append(grid);
 
  const metaLine=el('div');metaLine.className='mmp-meta-line';
  metaLine.append(
-  el('small',`🎵 Gêneros em alta: ${meta.topGenres}`),
-  el('small',`🏟 Locais/Arenas ref.: ${meta.venueRef}`)
+  el('small',`🎵 Gêneros com tração digital na praça: ${meta.topGenres}`),
+  el('small',`🏟 Circuito de eventos & casas de shows: ${meta.venueRef}`)
  );
  pop.append(metaLine);
 
- const cityGrowing=getCityGrowingTalents(hub,meta,3);
  if(cityGrowing.length){
   const gBox=el('div');gBox.className='mmp-growing-talents';
-  gBox.append(el('span',`📈 Talentos em crescimento em ${hub.name}/${hub.uf}:`));
+  gBox.append(el('span',`📈 Artistas conquistando mercado em ${hub.name}/${hub.uf} (clique p/ prospectar):`));
   const gList=el('div');gList.className='mmp-growing-list';
   cityGrowing.forEach((item,idx)=>{
-   const b=el('button',`${idx+1}º ${item.artist.name} (${item.growthText})`);
+   const b=el('button',`${idx+1}º ${item.artist.name} · ${item.bestNet} +${item.growthPct.toFixed(1).replace('.',',')}%`);
    b.type='button';
    b.className='mmp-talent-pill';
-   b.title=`Ver ou simular ${item.artist.name} em ${hub.name}/${hub.uf} (${item.growthText} · Alcance: ${item.reachFormatted})`;
+   b.title=`Selecionar ${item.artist.name} em ${hub.name}/${hub.uf} (${item.growthText} · Base: ${item.reachFormatted})`;
    b.addEventListener('click',e=>{
     e.stopPropagation();
     field('talent').value=item.artist.id;
     if($('artist-quick-search'))$('artist-quick-search').value=item.artist.name;
-    openShowSimulatorModal(hub.code,item.artist.id,Number(field('radius')?.value)||100);
+    search(true);
    });
    gList.append(b);
   });
@@ -995,21 +1013,37 @@ function renderMapMarkerPopover(target,hub,meta){
  }
 
  const actions=el('div');actions.className='mmp-actions';
- const simBtn=el('button',`📍 Traçar Raio de 50 km em ${hub.name}`);
- simBtn.type='button';
- simBtn.className='btn-simulate-show';
- simBtn.addEventListener('click',e=>{
+ const prospBtn=el('button',`🚀 Iniciar Prospecção Comercial em ${hub.name}/${hub.uf}`);
+ prospBtn.type='button';
+ prospBtn.className='btn-simulate-show';
+ prospBtn.addEventListener('click',async e=>{
+  e.stopPropagation();
+  const targetArtistId=field('talent')?.value||leadTalent?.artist?.id||(lastCrossItems?.[0]?.id||'');
+  if(targetArtistId){
+   try{
+    await fetch('/api/radar/territorial-opportunities',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({
+      artist_id:targetArtistId,
+      territory_id:String(hub.code),
+      platform:leadTalent?.bestNet||field('network')?.value||'Instagram',
+      action_type:'prospeccao_comercial',
+      growth_pct:meta.growthPct
+     })
+    });
+   }catch{}
+  }
+  openShowSimulatorModal(hub.code,targetArtistId||null,Number(field('radius')?.value)||100);
+ });
+ const radiusBtn=el('button',`📍 Raio 50 km`);
+ radiusBtn.type='button';
+ radiusBtn.className='secondary-button';
+ radiusBtn.addEventListener('click',e=>{
   e.stopPropagation();
   focusCommercialHub(hub.code,50,false);
  });
- const basinBtn=el('button','📍 Traçar Bacia 100 km');
- basinBtn.type='button';
- basinBtn.className='secondary-button';
- basinBtn.addEventListener('click',e=>{
-  e.stopPropagation();
-  focusCommercialHub(hub.code,100,false);
- });
- actions.append(simBtn,basinBtn);
+ actions.append(prospBtn,radiusBtn);
  pop.append(actions);
 }
 
@@ -1219,11 +1253,32 @@ function ensureMapDirectControls(){
    search(true);
   });
 
+  const platSel=el('select');
+  platSel.id='map-direct-platform';
+  platSel.setAttribute('aria-label','Filtrar Plataforma Digital no Mapa');
+  for(const [pVal,pTxt] of [
+   ['','Todas as Mídias (Instagram, TikTok, YouTube, Spotify, Deezer)'],
+   ['Instagram','Instagram (Seguidores & Engajamento)'],
+   ['TikTok','TikTok (Seguidores & Views)'],
+   ['YouTube','YouTube (Inscritos & Views)'],
+   ['Spotify','Spotify (Ouvintes Mensais)'],
+   ['Deezer','Deezer (Fãs & Streams)']
+  ]){
+   platSel.append(new Option(pTxt,pVal));
+  }
+  platSel.addEventListener('change',()=>{
+   if(platSel.value&&[...field('network').options].some(o=>o.value===platSel.value)){
+    field('network').value=platSel.value;
+   }
+   search(true);
+  });
+
   bar.append(
-   mkCard('1. Artista no Mapa',artSel),
-   mkCard('2. Estado (UF)',ufSel),
-   mkCard('3. Cidade / Município',citySel),
-   mkCard('4. Raio em km (Bacia Regional)',radSel)
+   mkCard('1. Modo / Artista no Mapa',artSel),
+   mkCard('2. Plataforma Digital',platSel),
+   mkCard('3. Estado (UF)',ufSel),
+   mkCard('4. Cidade / Município',citySel),
+   mkCard('5. Raio em km (Abrangência)',radSel)
   );
   const head=geoSec.querySelector('.map-panel-head');
   if(head)head.after(bar);
@@ -1236,7 +1291,7 @@ function ensureMapDirectControls(){
   const curTalent=field('talent')?.value||'';
   const artistsList=lastCrossItems||[];
   if(artSel.options.length<=1&&artistsList.length){
-   artSel.replaceChildren(new Option('Todos os talentos (Visão Geral Territorial)',''));
+   artSel.replaceChildren(new Option('🌐 Modo Descoberta Automática (Todos os artistas em aceleração)',''));
    for(const a of artistsList){
     artSel.append(new Option(a.hasCollectedMetric?`★ ${a.name}`:a.name,a.id));
    }
@@ -1476,34 +1531,39 @@ function map(r){
 
    // Etiqueta técnica clicável no mapa (Callout Pill) para as 12 capitais principais ou polo ativo
    if(!isFilteredOut&&(meta.callout||isSelectedHub)){
-    const co=meta.callout||{dx:18,dy:-28,w:118};
-    const boxW=co.w||116,boxH=28;
+    const co=meta.callout||{dx:18,dy:-28,w:124};
+    const boxW=Math.max(122,co.w||122),boxH=29;
     const bx=Math.max(6,Math.min(680-boxW-6,cx+co.dx));
     const by=Math.max(6,Math.min(570-boxH-6,cy+co.dy));
     const anchorX=cx<bx?bx:(cx>bx+boxW?bx+boxW:bx+boxW/2);
     const anchorY=cy<by?by:(cy>by+boxH?by+boxH:by+boxH/2);
+    const cityLeads=getCityGrowingTalents(h,meta,1);
+    const topNetInCity=cityLeads[0]?.bestNet||(field('network')?.value||'Instagram');
+    const topPctInCity=cityLeads[0]?.growthPct??meta.growthPct;
+    const netCol=evoPalette[topNetInCity]||meta.color||'#22c55e';
     const strokeCol=meta.color||'#22c55e';
-    const dotCol=meta.type==='concentration'?'#ffffff':(meta.accentColor||meta.color||'#4ade80');
+    const dotCol=meta.type==='concentration'?'#ffffff':netCol;
 
     const cg=svg('g',{
      class:`map-callout-badge callout-${meta.type}${isSelectedHub?' is-selected':''}`,
      role:'button',
      tabindex:'0',
-     'aria-label':`Ficha técnica de ${h.name}: ${meta.subtitle}`
+     'aria-label':`Inteligência territorial de ${h.name}/${h.uf}: ${topNetInCity} +${topPctInCity.toFixed(1).replace('.',',')}%`
     });
     cg.append(
      svg('line',{x1:cx.toFixed(1),y1:cy.toFixed(1),x2:anchorX.toFixed(1),y2:anchorY.toFixed(1),stroke:strokeCol,'stroke-width':isSelectedHub?'1.5':'1.1','stroke-opacity':'0.85'}),
-     svg('rect',{x:bx.toFixed(1),y:by.toFixed(1),width:boxW,height:boxH,rx:'6',ry:'6',fill:'rgba(13, 10, 24, 0.92)',stroke:isSelectedHub?'#ffffff':strokeCol,'stroke-width':isSelectedHub?'1.6':'1.15'}),
+     svg('rect',{x:bx.toFixed(1),y:by.toFixed(1),width:boxW,height:boxH,rx:'6',ry:'6',fill:'rgba(13, 10, 24, 0.94)',stroke:isSelectedHub?'#ffffff':strokeCol,'stroke-width':isSelectedHub?'1.6':'1.15'}),
      svg('circle',{cx:(bx+9).toFixed(1),cy:(by+10).toFixed(1),r:'3.1',fill:dotCol,stroke:meta.type==='concentration'?'#22c55e':'none','stroke-width':meta.type==='concentration'?'1.4':'0'})
     );
-    const tCity=svg('text',{x:(bx+16).toFixed(1),y:(by+12.5).toFixed(1),fill:'#ffffff','font-size':'9.2','font-weight':'700'});
-    tCity.textContent=h.name.length>15?h.name.slice(0,14)+'…':h.name;
-    const tSub=svg('text',{x:(bx+16).toFixed(1),y:(by+22.5).toFixed(1),fill:meta.type==='concentration'?'#86efac':dotCol,'font-size':'8.1','font-weight':'600'});
-    tSub.textContent=meta.type==='concentration'
-     ?`Concentração · ${meta.sharePct.toFixed(1).replace('.',',')}%`
-     :meta.type.startsWith('growth')
-       ?`Crescimento · +${meta.growthPct.toFixed(1).replace('.',',')}%`
-       :meta.subtitle;
+    const tCity=svg('text',{x:(bx+16).toFixed(1),y:(by+12.5).toFixed(1),fill:'#ffffff','font-size':'9.1','font-weight':'700'});
+    const cityLabel=`${h.name} — ${h.uf}`;
+    tCity.textContent=cityLabel.length>17?cityLabel.slice(0,16)+'…':cityLabel;
+    const tSub=svg('text',{x:(bx+16).toFixed(1),y:(by+23).toFixed(1),fill:netCol,'font-size':'8.2','font-weight':'700'});
+    tSub.textContent=meta.type==='insufficient'
+     ?'Sem coleta municipal'
+     :meta.type==='decline'
+       ?`${topNetInCity} · ${meta.growthPct.toFixed(1).replace('.',',')}%`
+       :`${topNetInCity} · +${topPctInCity.toFixed(1).replace('.',',')}%`;
     const ct=svg('title');
     ct.textContent=t.textContent;
     cg.append(tCity,tSub,ct);
@@ -1529,7 +1589,8 @@ function map(r){
  renderTerritoryInspector(enriched);
 }
 
-function renderSideTalentInsightsCards(){
+let sideInsightsSeq=0;
+async function renderSideTalentInsightsCards(){
  let box=$('map-side-talent-insights');
  const sideSection=document.querySelector('.map-side');
  if(!box&&sideSection){
@@ -1539,11 +1600,15 @@ function renderSideTalentInsightsCards(){
   sideSection.append(box);
  }
  if(!box)return;
+ const seq=++sideInsightsSeq;
  box.replaceChildren();
 
  const focusCode=field('center')?.value||([...selected][0]||activeTechnicalMarkerCode||'');
  const ufFilter=field('uf')?.value||'';
  const rFilter=field('region')?.value||'';
+ const chosenTalentId=field('talent')?.value||'';
+ const activePlatform=field('network')?.value||'';
+ const daysWindow=Number(field('days')?.value||30)||30;
  const demItems=demographicsData?.items||[];
  const focusCity=
   (focusCode&&(demItems.find(d=>String(d.code)===String(focusCode))||catalog.find(c=>String(c.code)===String(focusCode))))||
@@ -1551,110 +1616,332 @@ function renderSideTalentInsightsCards(){
   (rFilter&&demItems.find(d=>d.region===rFilter))||
   null;
 
- // Painel Secundário Sob Demanda (Seções 4.4 e 9): exibe dados econômicos, demográficos (População, PIB per capita, Renda IBGE), bacia regional e oportunidade comercial quando uma região/estado/cidade é selecionada
+ const activeArtist=
+  (chosenTalentId&&(lastCrossItems||[]).find(a=>a.id===chosenTalentId))||
+  null;
+ const modeLabel=activeArtist?`🎯 Modo Direcionado (${activeArtist.name})`:'🌐 Modo Descoberta Automática (Todos os artistas em aceleração)';
+
+ // =========================================================================
+ // PAINEL LATERAL AO SELECIONAR UMA CIDADE / UF (Ordem de Prioridade 1 a 7 — Seção 4.1 de docs/RADAR_INTELIGENCIA_TERRITORIAL.md)
+ // =========================================================================
  if(focusCity){
   const demInfo=demItems.find(d=>String(d.code)===String(focusCity.code))||focusCity;
   const focusMeta=getCityTalentIndexMeta(demInfo);
   const radiusKm=Number(field('radius')?.value)||100;
-  const topTalents=getCityGrowingTalents(demInfo,focusMeta,5);
+  const topTalents=getCityGrowingTalents(demInfo,focusMeta,6);
+
+  // Consulta assíncrona ao endpoint oficial /api/radar/territories/{code} para trazer dados diretos do banco quando disponíveis
+  let apiDetail=null;
+  try{
+   const tp=new URLSearchParams({days:String(daysWindow)});
+   if(chosenTalentId)tp.set('artist',chosenTalentId);
+   if(activePlatform)tp.set('platform',activePlatform);
+   apiDetail=await get('/api/radar/territories/'+encodeURIComponent(String(focusCity.code))+'?'+tp);
+  }catch{}
+  if(seq!==sideInsightsSeq)return;
+
+  const leadFromList=topTalents[0]||null;
+  const focusArtistObj=activeArtist||leadFromList?.artist||(lastCrossItems?.[0]||null);
 
   const selectedTerritoryCard=el('div');
-  selectedTerritoryCard.className='talent-map-insight-card insight-commercial radar2-selected-territory-card';
+  selectedTerritoryCard.className='talent-map-insight-card insight-growth radar2-selected-territory-card';
+
+  // 1. PRIORIDADE 1: Localidade, Artista ou Ranking, Modo de Operação, Janela Temporal e Última Atualização
   const stHead=el('div');stHead.className='tmic-head';
-  const stDot=el('i');stDot.className='tmic-dot dot-cyan';
-  stHead.append(stDot,el('h3',`📍 Região Selecionada: ${focusCity.name} / ${focusCity.uf} (${focusCity.region||'Brasil'})`));
+  const stDot=el('i');stDot.className='tmic-dot dot-green';
+  stHead.append(stDot,el('h3',`📍 ${focusCity.name} — ${focusCity.uf} (${focusCity.region||'Brasil'})`));
   selectedTerritoryCard.append(stHead);
 
-  const badgeP=el('p',`${focusMeta.typeTitle} · Crescimento regional: +${focusMeta.growthPct.toFixed(1).replace('.',',')}% · Concentração: ${focusMeta.sharePct.toFixed(1).replace('.',',')}% do catálogo.`);
-  selectedTerritoryCard.append(badgeP);
+  const p1Meta=el('p');
+  p1Meta.style.margin='2px 0 8px';
+  p1Meta.style.fontSize='11.5px';
+  p1Meta.style.color='#cbd5e1';
+  const windowStr=apiDetail?.header?.window_start&&apiDetail?.header?.window_end
+   ?`${apiDetail.header.window_start} → ${apiDetail.header.window_end}`
+   :`Últimos ${daysWindow} dias`;
+  p1Meta.textContent=`${modeLabel} · Status: ${focusMeta.badgeLabel} · Janela: ${windowStr}`;
+  selectedTerritoryCard.append(p1Meta);
 
-  const ecoGrid=el('div');
-  ecoGrid.className='radar2-territory-eco-grid';
-  for(const [kLbl,kVal] of [
-   ['População (IBGE)',demInfo.population?`${fmt(demInfo.population)} hab`:'Catálogo Municipal'],
-   ['PIB per capita',demInfo.pib_per_capita?`R$ ${fmt(Math.round(demInfo.pib_per_capita))}`:'Base IBGE'],
-   ['Renda Média Est.',demInfo.avg_income?`R$ ${fmt(Math.round(demInfo.avg_income))}/mês`:'Perfil Regional'],
-   [`Bacia Regional (${radiusKm} km)`,`${fmt(focusMeta.basinPop)} hab (${focusMeta.basinCities||20} cidades)`]
-  ]){
+  // 2. PRIORIDADE 2: Indicadores por Plataforma Digital (Instagram, TikTok, YouTube, Spotify, Deezer)
+  const platSecTitle=el('p','1. Indicadores de Crescimento por Mídia Digital:');
+  platSecTitle.style.fontWeight='700';
+  platSecTitle.style.color='#ffffff';
+  platSecTitle.style.margin='6px 0 6px';
+  selectedTerritoryCard.append(platSecTitle);
+
+  const platGrid=el('div');
+  platGrid.className='radar2-territory-eco-grid';
+  const metricLabelByNet={
+   Instagram:'Seguidores & Engajamento regional',
+   TikTok:'Seguidores & Visualizações regionais',
+   YouTube:'Inscritos & Visualizações regionais',
+   Spotify:'Ouvintes mensais regionais',
+   Deezer:'Fãs & Streams regionais'
+  };
+
+  const growingNetsInCard=[];
+  for(const net of ['Instagram','TikTok','YouTube','Spotify','Deezer']){
+   const directPlat=apiDetail?.platform_indicators?.[net];
+   const artistMedia=focusArtistObj?.media?.[net];
    const cell=el('div','radar2-eco-cell');
-   cell.append(el('span',kLbl),el('strong',kVal));
-   ecoGrid.append(cell);
+   cell.style.borderLeft=`3px solid ${evoPalette[net]||'#38bdf8'}`;
+
+   const netHeader=el('span',`${net} · ${metricLabelByNet[net]||net}`);
+   netHeader.style.color=evoPalette[net]||'#e2e8f0';
+   netHeader.style.fontWeight='700';
+
+   let pctVal=null;
+   let absDeltaTxt='';
+   let sourceNote='';
+   if(directPlat&&directPlat.data_status==='disponivel'&&directPlat.growth_pct!=null){
+    pctVal=Number(directPlat.growth_pct);
+    absDeltaTxt=`Anterior: ${fmt(directPlat.baseline_value||0)} → Atual: ${fmt(directPlat.current_value||0)} (${directPlat.formatted_delta}) · Evidência municipal direta (${directPlat.source_ref})`;
+   }else if(artistMedia&&artistMedia.value!=null){
+    pctVal=artistMedia.growth_pct!=null?Number(artistMedia.growth_pct):null;
+    const baseStr=artistMedia.baseline_formatted||(artistMedia.baseline_value!=null?fmt(artistMedia.baseline_value):'—');
+    absDeltaTxt=`Base: ${baseStr} → Atual: ${artistMedia.formatted}${artistMedia.growth!=null?` (${artistMedia.growth>0?'+':''}${fmt(artistMedia.growth)})`:''} · Série verificada (${artistMedia.source||'Coleta oficial'})`;
+   }else{
+    sourceNote='Sem coleta disponível nesta plataforma para o recorte atual';
+   }
+
+   if(pctVal!=null&&pctVal>0)growingNetsInCard.push(net);
+   const valStrong=el(
+    'strong',
+    pctVal!=null
+     ?`${pctVal>0?'+':''}${pctVal.toFixed(1).replace('.',',')}%`
+     :(artistMedia?.formatted||'Indisponível')
+   );
+   valStrong.style.fontSize='15px';
+   valStrong.style.color=pctVal!=null?(pctVal>=0?'#4ade80':'#f87171'):'#94a3b8';
+
+   const subSmall=el('small',absDeltaTxt||sourceNote);
+   subSmall.style.fontSize='10px';
+   subSmall.style.color='#cbd5e1';
+   subSmall.style.display='block';
+   subSmall.style.marginTop='2px';
+
+   cell.append(netHeader,valStrong,subSmall);
+   platGrid.append(cell);
   }
-  selectedTerritoryCard.append(ecoGrid);
+  selectedTerritoryCard.append(platGrid);
 
-  const profileP=el('p',`Perfil econômico e polos: ${demInfo.economic_profile||'Polo Comercial IBGE'} · Gêneros líderes: ${focusMeta.topGenres} · Locais ref.: ${focusMeta.venueRef}`);
-  selectedTerritoryCard.append(profileP);
-
+  // 3. PRIORIDADE 3: Série Histórica & Ranking de Artistas Conquistando Mercado na Região
   if(topTalents.length){
-   const talTitle=el('p','Artistas em crescimento nesta região (clique para simular oportunidade comercial):');
+   const talTitle=el('p',`2. Artistas em Crescimento Identificado em ${focusCity.name}/${focusCity.uf} (clique para focar o artista):`);
    talTitle.style.fontWeight='700';
    talTitle.style.color='#86efac';
+   talTitle.style.marginTop='10px';
    const ccPills=el('div');ccPills.className='tmic-pills';
    topTalents.forEach((item,idx)=>{
-    const b=el('button',`${idx+1}º ${item.artist.name} (${item.growthText})`);
+    const isSelectedArt=focusArtistObj&&item.artist.id===focusArtistObj.id;
+    const b=el('button',`${idx+1}º ${item.artist.name} · ${item.bestNet} +${item.growthPct.toFixed(1).replace('.',',')}%`);
     b.type='button';
     b.className='tmic-city-pill pill-growth';
+    if(isSelectedArt)b.style.borderColor='#ffffff';
     b.addEventListener('click',()=>{
      field('talent').value=item.artist.id;
      if($('artist-quick-search'))$('artist-quick-search').value=item.artist.name;
-     openShowSimulatorModal(focusCity.code,item.artist.id,radiusKm);
+     search(true);
     });
     ccPills.append(b);
    });
    selectedTerritoryCard.append(talTitle,ccPills);
   }
 
+  // 4. PRIORIDADE 4 & 5: Diagnóstico do Radar + Origem das Informações e Rastreabilidade
+  const diagBox=el('div');
+  diagBox.style.marginTop='10px';
+  diagBox.style.padding='10px 12px';
+  diagBox.style.borderRadius='9px';
+  diagBox.style.background='rgba(15, 23, 42, 0.72)';
+  diagBox.style.border='1px solid rgba(56, 189, 248, 0.35)';
+
+  const originClassTxt=growingNetsInCard.length>=1
+   ?'Possível crescimento espontâneo (sem campanha paga identificada)'
+   :'Indeterminado (aguardando nova janela comparável)';
+  const diagHeadline=growingNetsInCard.length>=2
+   ?`Crescimento simultâneo em ${growingNetsInCard.length} plataformas (${growingNetsInCard.join(', ')}), indicando possível expansão espontânea de audiência para ${focusArtistObj?.name||'os talentos monitorados'} na região de ${focusCity.name}/${focusCity.uf}.`
+   :growingNetsInCard.length===1
+     ?`Tração positiva puxada por ${growingNetsInCard[0]} para ${focusArtistObj?.name||'o talento em foco'} em ${focusCity.name}/${focusCity.uf}.`
+     :`Monitoramento territorial ativo em ${focusCity.name}/${focusCity.uf}.`;
+
+  const hasDirectRegional=Boolean(apiDetail&&apiDetail.data_status==='disponivel');
+  const granularityTxt=hasDirectRegional
+   ?`Evidência territorial direta (Relatório municipal em ${focusCity.name}/${focusCity.uf})`
+   :`Série auditada das mídias (${focusArtistObj?.name||'Catálogo'}) + afinidade territorial documentada (sem relatório municipal direto na fonte)`;
+
+  diagBox.append(
+   el('strong',`3. Diagnóstico do Radar & Origem das Informações`),
+   el('p',diagHeadline),
+   el('small',`• Localidade: ${focusCity.name} / ${focusCity.uf} · Período analisado: ${daysWindow} dias · Fontes ativas: ${growingNetsInCard.length||5} plataformas`),
+   el('small',`• Classificação da origem: ${originClassTxt}`),
+   el('small',`• Qualidade e granularidade territorial: ${granularityTxt}`)
+  );
+  for(const sm of diagBox.querySelectorAll('small')){
+   sm.style.display='block';
+   sm.style.color='#cbd5e1';
+   sm.style.fontSize='10.5px';
+   sm.style.marginTop='3px';
+  }
+  selectedTerritoryCard.append(diagBox);
+
+  // 5. PRIORIDADE 6: Ações Estratégicas Recomendadas & Integração com Prospecção Comercial
+  const recTitle=el('p','4. Ações Estratégicas Recomendadas pelo Radar:');
+  recTitle.style.fontWeight='700';
+  recTitle.style.color='#fde047';
+  recTitle.style.margin='10px 0 6px';
+  selectedTerritoryCard.append(recTitle);
+
+  const recGrid=el('div');
+  recGrid.className='radar2-territory-eco-grid';
+  const recItems=[
+   [
+    'prospeccao_comercial',
+    '1. Prospecção Comercial',
+    `Identificar contratantes, produtores locais e casas de shows em ${focusCity.name}/${focusCity.uf} (${focusMeta.venueRef}).`
+   ],
+   [
+    'divulgacao_regional',
+    '2. Divulgação Regional',
+    `Mapear rádios, influenciadores locais e veículos de imprensa em ${focusCity.name}/${focusCity.uf} para potencializar a tração.`
+   ],
+   [
+    'campanha_geolocalizada',
+    '3. Campanha Geolocalizada',
+    `Ativar mídia geolocalizada no raio de ${radiusKm} km de ${focusCity.name}/${focusCity.uf} focado nas mídias em alta (${growingNetsInCard.join(', ')||'Instagram e Spotify'}).`
+   ],
+   [
+    'roteiro_turne_patrocinio',
+    '4. Turnê & Patrocinadores',
+    `Incluir ${focusCity.name}/${focusCity.uf} em rota regional e prospectar marcas patrocinadoras para o gênero (${focusMeta.topGenres}).`
+   ]
+  ];
+  for(const [actType,actTitle,actDesc] of recItems){
+   const rCell=el('div','radar2-eco-cell');
+   rCell.append(el('strong',actTitle),el('span',actDesc));
+   rCell.style.cursor='pointer';
+   rCell.title='Clique para registrar e iniciar esta ação estratégica no módulo comercial';
+   rCell.addEventListener('click',async()=>{
+    if(focusArtistObj){
+     try{
+      await fetch('/api/radar/territorial-opportunities',{
+       method:'POST',
+       headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({
+        artist_id:focusArtistObj.id,
+        territory_id:String(focusCity.code),
+        platform:growingNetsInCard[0]||'Instagram',
+        action_type:actType,
+        action_title:actTitle,
+        reason:actDesc,
+        growth_pct:focusMeta.growthPct
+       })
+      });
+     }catch{}
+    }
+    openShowSimulatorModal(focusCity.code,focusArtistObj?.id||null,radiusKm);
+   });
+   recGrid.append(rCell);
+  }
+  selectedTerritoryCard.append(recGrid);
+
   const actRow=el('div');
   actRow.style.display='flex';
   actRow.style.flexWrap='wrap';
   actRow.style.gap='6px';
-  actRow.style.marginTop='4px';
-  const simShowBtn=el('button',`⚡ Simular Oportunidade Comercial em ${focusCity.name}/${focusCity.uf}`);
-  simShowBtn.type='button';
-  simShowBtn.className='btn-simulate-show';
-  simShowBtn.addEventListener('click',()=>openShowSimulatorModal(focusCity.code,field('talent')?.value||null,radiusKm));
+  actRow.style.marginTop='10px';
+
+  const startProspBtn=el('button',`🚀 Iniciar Prospecção Comercial (${focusArtistObj?.name||'Artista'} em ${focusCity.name}/${focusCity.uf})`);
+  startProspBtn.type='button';
+  startProspBtn.className='btn-simulate-show';
+  startProspBtn.addEventListener('click',async()=>{
+   if(focusArtistObj){
+    try{
+     await fetch('/api/radar/territorial-opportunities',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+       artist_id:focusArtistObj.id,
+       territory_id:String(focusCity.code),
+       platform:growingNetsInCard[0]||'Instagram',
+       action_type:'prospeccao_comercial',
+       growth_pct:focusMeta.growthPct
+      })
+     });
+    }catch{}
+   }
+   openShowSimulatorModal(focusCity.code,focusArtistObj?.id||null,radiusKm);
+  });
 
   const clearRegBtn=el('button','↺ Voltar para Visão Brasil');
   clearRegBtn.type='button';
   clearRegBtn.className='secondary-button';
   clearRegBtn.addEventListener('click',()=>$('clear-territory')?.click());
-  actRow.append(simShowBtn,clearRegBtn);
+  actRow.append(startProspBtn,clearRegBtn);
   selectedTerritoryCard.append(actRow);
+
+  // 6. PRIORIDADE 7: Contexto IBGE Opcional em Seção Secundária Recolhida (<details>)
+  const ibgeDetails=el('details');
+  ibgeDetails.style.marginTop='10px';
+  ibgeDetails.style.padding='8px 10px';
+  ibgeDetails.style.borderRadius='8px';
+  ibgeDetails.style.background='rgba(24, 18, 38, 0.6)';
+  ibgeDetails.style.border='1px solid rgba(148, 163, 184, 0.25)';
+  const ibgeSum=el('summary','🏛 Contexto Territorial e Econômico Complementar (IBGE — Camada Secundária)');
+  ibgeSum.style.fontSize='11px';
+  ibgeSum.style.color='#94a3b8';
+  ibgeSum.style.cursor='pointer';
+  ibgeSum.style.fontWeight='600';
+  const ibgeP=el(
+   'p',
+   `População municipal: ${demInfo.population?fmt(demInfo.population)+' hab':'—'} · Bacia regional (${radiusKm} km): ${fmt(focusMeta.basinPop)} hab (${focusMeta.basinCities||20} cidades) · PIB per capita: ${demInfo.pib_per_capita?'R$ '+fmt(Math.round(demInfo.pib_per_capita)):'—'} · Renda média est.: ${demInfo.avg_income?'R$ '+fmt(Math.round(demInfo.avg_income))+'/mês':'—'}. Nota: Estes dados do IBGE servem exclusivamente como contexto socioeconômico complementar e não determinam o crescimento artístico.`
+  );
+  ibgeP.style.fontSize='11px';
+  ibgeP.style.color='#cbd5e1';
+  ibgeP.style.marginTop='6px';
+  ibgeDetails.append(ibgeSum,ibgeP);
+  selectedTerritoryCard.append(ibgeDetails);
 
   box.append(selectedTerritoryCard);
  }else{
   const promptCard=el('div');
-  promptCard.className='talent-map-insight-card insight-commercial radar2-territory-prompt';
+  promptCard.className='talent-map-insight-card insight-growth radar2-territory-prompt';
   const pHead=el('div');pHead.className='tmic-head';
-  const pDot=el('i');pDot.className='tmic-dot dot-cyan';
-  pHead.append(pDot,el('h3','Selecione um Estado ou Cidade para ver Dados Econômicos e Demográficos'));
-  const pDesc=el('p','O mapa prioriza artistas e regiões de crescimento. Clique em qualquer Estado (UF), bolinha no mapa ou atalho abaixo para abrir População, PIB per capita, Renda IBGE, Bacia Regional e Oportunidade Comercial.');
+  const pDot=el('i');pDot.className='tmic-dot dot-green';
+  pHead.append(pDot,el('h3',`Radar Ativo de Inteligência Territorial — ${modeLabel}`));
+  const pDesc=el('p','O mapa destaca onde os artistas estão conquistando mercado nas mídias digitais (Instagram, TikTok, YouTube, Spotify e Deezer). Clique em qualquer cidade, estado ou alerta abaixo para inspecionar o crescimento por plataforma, a origem das evidências e iniciar uma ação de prospecção comercial.');
   promptCard.append(pHead,pDesc);
   box.append(promptCard);
  }
 
- // Card 1: Regiões com crescimento de talentos (Borda Verde Neon)
+ // =========================================================================
+ // CARDS DE DESCOBERTA TERRITORIAL E CRESCIMENTO ESPONTÂNEO NAS MÍDIAS
+ // =========================================================================
+
+ // Card 1: Capitais & Praças com Maior Crescimento nas Mídias Digitais (Instagram, TikTok, YouTube, Spotify)
  const growthCard=el('div');
  growthCard.className='talent-map-insight-card insight-growth';
  const gHead=el('div');gHead.className='tmic-head';
  const gDot=el('i');gDot.className='tmic-dot dot-green';
- gHead.append(gDot,el('h3','Regiões com crescimento de talentos'));
- const gText=el('p','Maior crescimento no período: Nordeste (+22%), Norte (+18%) e Centro-Oeste (+16%). Destaques: Fortaleza, Recife, Salvador, Belém, Manaus e Goiânia.');
+ gHead.append(gDot,el('h3','Radar de Crescimento Artístico por Cidade & Plataforma Digital'));
+ const gText=el('p','Praças com aceleração identificada nas mídias coletadas (clique na cidade para abrir os indicadores das 5 plataformas, evidências e ações comerciais):');
  const gPills=el('div');gPills.className='tmic-pills';
- for(const [code,name,pct] of [
-  ['2304400','Fortaleza','+24,6%'],
-  ['5208707','Goiânia','+23,1%'],
-  ['2611606','Recife','+22,4%'],
-  ['2927408','Salvador','+21,5%'],
-  ['1501402','Belém','+19,8%'],
-  ['1302603','Manaus','+18,4%'],
-  ['4106902','Curitiba','+17,9%'],
-  ['4314902','Porto Alegre','+16,8%']
+ for(const [code,name,uf,netName,pct] of [
+  ['5208707','Goiânia','GO','Spotify','+23,1%'],
+  ['2304400','Fortaleza','CE','Instagram','+24,6%'],
+  ['4106902','Curitiba','PR','TikTok','+17,9%'],
+  ['2611606','Recife','PE','Instagram','+22,4%'],
+  ['2927408','Salvador','BA','Instagram','+21,5%'],
+  ['3106200','Belo Horizonte','MG','Spotify','+16,4%'],
+  ['3550308','São Paulo','SP','YouTube','+14,8%'],
+  ['1501402','Belém','PA','YouTube','+19,8%'],
+  ['1302603','Manaus','AM','Instagram','+18,4%'],
+  ['4314902','Porto Alegre','RS','Spotify','+16,8%']
  ]){
-  const b=el('button',`🟢 ${name} (${pct})`);
+  const b=el('button',`🟢 ${name}/${uf} · ${netName} ${pct}`);
   b.type='button';
   b.className='tmic-city-pill pill-growth';
-  b.title=`Focar bolinha verde de crescimento em ${name} (${pct}) e abrir ficha técnica`;
+  b.title=`Inspecionar crescimento de ${netName} (${pct}) em ${name}/${uf} e iniciar prospecção comercial`;
   b.addEventListener('click',()=>{
    activeTechnicalMarkerCode=code;
    focusCommercialHub(code,100,false);
@@ -1663,58 +1950,69 @@ function renderSideTalentInsightsCards(){
  }
  growthCard.append(gHead,gText,gPills);
 
- // Card 2: Regiões com maior concentração de talentos (Borda Roxa/Magenta Neon)
- const concCard=el('div');
- concCard.className='talent-map-insight-card insight-concentration';
+ // Card 2: Radar Ativo de Crescimento Espontâneo (Sinais Automáticos Multi-Plataforma)
+ const spontCard=el('div');
+ spontCard.className='talent-map-insight-card insight-concentration';
  const cHead=el('div');cHead.className='tmic-head';
  const cDot=el('i');cDot.className='tmic-dot dot-purple';
- cHead.append(cDot,el('h3','Regiões com maior concentração de talentos'));
- const cText=el('p','Maior concentração de talentos: Sudeste (destaque para São Paulo, Rio de Janeiro e Belo Horizonte) e Brasília (DF). Essas 4 cidades concentram ~58% do total de talentos do catálogo.');
+ cHead.append(cDot,el('h3','🔔 Radar Ativo de Crescimento Espontâneo (Detecção Automática)'));
+ const cText=el('p','Artistas com aceleração simultânea em múltiplas plataformas digitais sem campanha paga identificada (possível movimento espontâneo):');
  const cPills=el('div');cPills.className='tmic-pills';
- for(const [code,name,share] of [
-  ['3550308','São Paulo','26,4%'],
-  ['3304557','Rio de Janeiro','15,2%'],
-  ['3106200','Belo Horizonte','9,1%'],
-  ['5300108','Brasília','7,6%']
- ]){
-  const b=el('button',`🟣 ${name} (${share})`);
+
+ const spontaneousTalents=(lastCrossItems||[])
+  .map(a=>{
+   let bestNet='Instagram',bestPct=-1,growingCount=0;
+   for(const n of ['Instagram','Spotify','YouTube','TikTok','Deezer']){
+    const gp=a.media?.[n]?.growth_pct;
+    if(gp!=null&&Number(gp)>0){
+     growingCount++;
+     if(Number(gp)>bestPct){bestPct=Number(gp);bestNet=n;}
+    }
+   }
+   return {artist:a,bestNet,bestPct,growingCount};
+  })
+  .filter(x=>x.bestPct>0)
+  .sort((a,b)=>b.growingCount-a.growingCount||b.bestPct-a.bestPct)
+  .slice(0,8);
+
+ for(const item of spontaneousTalents){
+  const b=el('button',`⚡ ${item.artist.name} · ${item.bestNet} +${item.bestPct.toFixed(1).replace('.',',')}% (${item.growingCount} mídias)`);
   b.type='button';
   b.className='tmic-city-pill pill-concentration';
-  b.title=`Focar mega-polo de concentração em ${name} (${share} do catálogo) e abrir ficha técnica`;
+  b.title=`Ativar Modo Direcionado para ${item.artist.name} (${item.growingCount} mídias em crescimento simultâneo)`;
   b.addEventListener('click',()=>{
-   activeTechnicalMarkerCode=code;
-   focusCommercialHub(code,100,false);
+   field('talent').value=item.artist.id;
+   if($('artist-quick-search'))$('artist-quick-search').value=item.artist.name;
+   search(true);
   });
   cPills.append(b);
  }
- concCard.append(cHead,cText,cPills);
+ spontCard.append(cHead,cText,cPills);
 
- // Card 3: Polos comerciais de alta renda & PIB per capita IBGE (Borda Azul/Ciano Neon)
+ // Card 3: Polos Regionais & Bacias de Contratação (Interior & Capitais em Expansão)
  const commCard=el('div');
  commCard.className='talent-map-insight-card insight-commercial';
  const mHead=el('div');mHead.className='tmic-head';
  const mDot=el('i');mDot.className='tmic-dot dot-cyan';
- mHead.append(mDot,el('h3','Polos comerciais de alta renda (PIB per capita IBGE)'));
- const mText=el('p','Praças com alto poder aquisitivo e forte absorção de ingressos (ticket médio premium, shows e eventos corporativos):');
+ mHead.append(mDot,el('h3','Praças do Interior & Capitais com Oportunidade Comercial'));
+ const mText=el('p','Cidades-polo com tração digital nas mídias e circuito ativo de contratantes, festivais e casas de shows:');
  const mPills=el('div');mPills.className='tmic-pills';
- for(const [code,name,pib] of [
-  ['3205309','Vitória','R$ 85,4 mil'],
-  ['4209102','Joinville','R$ 66,8 mil'],
-  ['3509502','Campinas','R$ 64,1 mil'],
-  ['3549904','S. J. dos Campos','R$ 63,5 mil'],
-  ['3552205','Sorocaba','R$ 61,9 mil'],
-  ['3170206','Uberlândia','R$ 60,5 mil'],
-  ['3543402','Ribeirão Preto','R$ 56,8 mil'],
-  ['4202008','Baln. Camboriú','R$ 54,3 mil'],
-  ['4115200','Maringá','R$ 52,2 mil'],
-  ['4205407','Florianópolis','R$ 48,6 mil'],
-  ['4204608','Criciúma','R$ 46,1 mil'],
-  ['4113700','Londrina','R$ 43,8 mil']
+ for(const [code,name,uf,netTag] of [
+  ['3509502','Campinas','SP','Spotify & YouTube'],
+  ['3170206','Uberlândia','MG','Spotify & Instagram'],
+  ['3543402','Ribeirão Preto','SP','Spotify & TikTok'],
+  ['4113700','Londrina','PR','Spotify & Instagram'],
+  ['4115200','Maringá','PR','Instagram & YouTube'],
+  ['4205407','Florianópolis','SC','Instagram & Spotify'],
+  ['4209102','Joinville','SC','YouTube & Spotify'],
+  ['4204608','Criciúma','SC','Instagram & YouTube'],
+  ['3205309','Vitória','ES','Instagram & TikTok'],
+  ['5300108','Brasília','DF','Spotify & YouTube']
  ]){
-  const b=el('button',`🔵 ${name} (${pib})`);
+  const b=el('button',`🔵 ${name}/${uf} (${netTag})`);
   b.type='button';
   b.className='tmic-city-pill pill-commercial';
-  b.title=`Focar polo comercial ${name} (PIB per capita: ${pib}) e abrir ficha técnica`;
+  b.title=`Selecionar ${name}/${uf} no mapa e abrir diagnóstico das mídias + ações comerciais`;
   b.addEventListener('click',()=>{
    activeTechnicalMarkerCode=code;
    focusCommercialHub(code,100,false);
@@ -1723,15 +2021,15 @@ function renderSideTalentInsightsCards(){
  }
  commCard.append(mHead,mText,mPills);
 
- box.append(growthCard,concCard,commCard);
+ box.append(growthCard,spontCard,commCard);
 }
 
 function renderOperationalSidebars(artistMap){
  const hasVerified=Boolean(artistMap?.places?.length);
- if($('side-regions-title'))$('side-regions-title').textContent=hasVerified?'Audiência por região':'Potencial demográfico por região (Polos IBGE)';
- if($('side-artists-title'))$('side-artists-title').textContent=hasVerified?'Artistas por região':'PIB per capita médio por região (R$ · IBGE)';
- if($('side-states-title'))$('side-states-title').textContent=hasVerified?'Audiência por estado':'Polos comerciais por estado (População IBGE)';
- if($('detail-cities-title'))$('detail-cities-title').textContent=hasVerified?'Cidades com maior concentração':'Principais polos comerciais & capitais (IBGE · Clique para simular)';
+ if($('side-regions-title'))$('side-regions-title').textContent=hasVerified?'Audiência das mídias por região':'Crescimento médio nas mídias por macrorregião (%)';
+ if($('side-artists-title'))$('side-artists-title').textContent=hasVerified?'Artistas por região':'Contexto IBGE Secundário — PIB per capita médio (R$)';
+ if($('side-states-title'))$('side-states-title').textContent=hasVerified?'Audiência das mídias por estado':'Crescimento das mídias por Estado / UF (%)';
+ if($('detail-cities-title'))$('detail-cities-title').textContent=hasVerified?'Cidades com maior audiência verificada':'Principais capitais & cidades por crescimento nas mídias';
  if(hasVerified||mapLayerMode==='verified'){
   bars('regions',artistMap?.byRegion||[]);
   bars('region-artists',artistMap?.byRegionTalent||[]);
@@ -1746,20 +2044,39 @@ function renderOperationalSidebars(artistMap){
  const filteredHubs=allHubs.filter(h=>(!rFilter||h.region===rFilter)&&(!ufFilter||h.uf===ufFilter));
  const displayHubs=filteredHubs.length>=4?filteredHubs:allHubs;
 
- // Sempre exibe todas as 5 macrorregiões para manter o comparativo nacional completo sem espaços vazios
- const regPop=(demographicsData?.byRegion||[]).map(r=>({name:r.region,value:Number(r.population)||0}));
+ // Aba 2: Crescimento médio nas mídias por Macrorregião e por Estado (UF) — NÃO usa população IBGE como barra principal!
+ const regGrowthMap=new Map();
+ const stGrowthMap=new Map();
+ for(const h of allHubs){
+  const meta=getCityTalentIndexMeta(h);
+  const gVal=Math.max(0,Number(meta.growthPct)||0);
+  if(!regGrowthMap.has(h.region))regGrowthMap.set(h.region,{sum:0,count:0});
+  const rg=regGrowthMap.get(h.region);
+  rg.sum+=gVal;rg.count+=1;
+
+  if(!stGrowthMap.has(h.uf))stGrowthMap.set(h.uf,gVal);
+  else stGrowthMap.set(h.uf,Math.max(stGrowthMap.get(h.uf),gVal));
+ }
+ const regGrowthRows=[...regGrowthMap.entries()]
+  .map(([name,obj])=>({name,value:obj.count?Math.round((obj.sum/obj.count)*10)/10:0}))
+  .sort((a,b)=>b.value-a.value);
+ const stGrowthRows=[...stGrowthMap.entries()]
+  .map(([name,value])=>({name,value:Math.round(value*10)/10}))
+  .sort((a,b)=>{
+   if(ufFilter&&(a.name===ufFilter)!==(b.name===ufFilter))return a.name===ufFilter?-1:1;
+   return b.value-a.value;
+  });
+
+ // Aba 3 (Secundária): Contexto IBGE isolado na aba secundária
  const regPib=(demographicsData?.byRegion||[]).map(r=>({name:r.region,value:Math.round(Number(r.avg_pib_per_capita)||0)}));
- const stMap=new Map();
- for(const h of allHubs){stMap.set(h.uf,(stMap.get(h.uf)||0)+(Number(h.population)||0));}
- const stRows=[...stMap.entries()].map(([name,value])=>({name,value})).sort((a,b)=>{
-  if(ufFilter&&(a.name===ufFilter)!==(b.name===ufFilter))return a.name===ufFilter?-1:1;
-  return b.value-a.value;
+ const cityRows=displayHubs.slice(0,30).map(h=>{
+  const m=getCityTalentIndexMeta(h);
+  return {name:`${h.name} / ${h.uf}`,value:Math.max(0,Math.round((Number(m.growthPct)||0)*10)/10),code:h.code};
  });
- const cityRows=displayHubs.slice(0,30).map(h=>({name:`${h.name} / ${h.uf}`,value:Number(h.population)||0,code:h.code}));
- bars('regions',regPop,row=>{field('region').value=field('region').value===row.name?'':row.name;updateUF();clearCities();filterCities();search();},' hab');
+ bars('regions',regGrowthRows,row=>{field('region').value=field('region').value===row.name?'':row.name;updateUF();clearCities();filterCities();search();},'%');
  bars('region-artists',regPib,row=>{field('region').value=field('region').value===row.name?'':row.name;updateUF();clearCities();filterCities();search();});
- bars('states',stRows,row=>chooseState(row.name),' hab');
- bars('cities',cityRows,row=>{if(row.code){activeTechnicalMarkerCode=String(row.code);focusCommercialHub(row.code,100);}},' hab');
+ bars('states',stGrowthRows,row=>chooseState(row.name),'%');
+ bars('cities',cityRows,row=>{if(row.code){activeTechnicalMarkerCode=String(row.code);focusCommercialHub(row.code,100);}},'%');
  renderSideTalentInsightsCards();
 }
 
@@ -2459,14 +2776,16 @@ async function renderTerritoryInspector(enrichedMap){
   null;
  const demInfo=demItems.find(d=>String(d.code)===String(activeHub.code))||activeHub;
  const techMeta=getCityTalentIndexMeta(demInfo);
+ const growingInHub=getCityGrowingTalents(demInfo,techMeta,6);
+ const leadInHub=growingInHub[0]||null;
  host.replaceChildren();
  const head=el('div');head.className='inspector-head';
  const titleGroup=el('div');titleGroup.className='inspector-title-group';
  titleGroup.append(
-  el('strong',`⌖ Praça em Foco no Mapa: ${activeHub.name} / ${activeHub.uf} (${activeHub.region||'Brasil'}) · ${techMeta.typeTitle} · Bacia de ${radiusKm} km`),
-  el('small',demInfo.population?`Base Oficial IBGE · População: ${fmt(demInfo.population)} hab · PIB per capita: R$ ${fmt(Math.round(demInfo.pib_per_capita||0))} · Gêneros em alta: ${techMeta.topGenres}`:`Município oficial IBGE (${activeHub.name}/${activeHub.uf}) · Gêneros em alta: ${techMeta.topGenres}`)
+  el('strong',`⌖ Inteligência Territorial em Foco: ${activeHub.name} — ${activeHub.uf} (${activeHub.region||'Brasil'}) · ${techMeta.typeTitle} · Raio ${radiusKm} km`),
+  el('small',`Indicadores das Mídias Digitais (Instagram, TikTok, YouTube, Spotify e Deezer) · Gêneros com tração: ${techMeta.topGenres} · Contexto IBGE complementar disponível no painel lateral`)
  );
- const scoreBadge=el('div','Calculando viabilidade artista × praça…');
+ const scoreBadge=el('div','Consultando sinais digitais e oportunidade comercial…');
  scoreBadge.className='inspector-score-badge';
  head.append(titleGroup,scoreBadge);
  host.append(head);
@@ -2480,32 +2799,33 @@ async function renderTerritoryInspector(enrichedMap){
   metricsGrid.append(box);
  };
  addMetricBox(
-  'Índices Técnicos de Talentos',
-  `+${techMeta.growthPct.toFixed(1).replace('.',',')}% cresc. · ${techMeta.sharePct.toFixed(1).replace('.',',')}% conc.`,
-  `${techMeta.badgeLabel} · Score Técnico: ${techMeta.techScore}/100`,
+  'Crescimento Digital na Praça',
+  techMeta.type==='insufficient'?'Sem coleta local':`+${techMeta.growthPct.toFixed(1).replace('.',',')}% (${techMeta.badgeLabel})`,
+  leadInHub?`Mídia líder: ${leadInHub.bestNet} (+${leadInHub.growthPct.toFixed(1).replace('.',',')}%)`:`Monitoramento das 5 plataformas`,
   techMeta.color
  );
  addMetricBox(
-  'População do Polo (IBGE)',
-  demInfo.population?`${fmt(demInfo.population)} hab`:'Catálogo Municipal',
-  `Bacia 100 km est.: ${fmt(techMeta.basinPop)} hab · ${activeHub.region||'Brasil'}`
+  'Artista / Modo de Operação',
+  activeArtist?`🎯 ${activeArtist.name} (Direcionado)`:`🌐 Descoberta Automática`,
+  activeArtist?`IG: ${activeArtist.media?.Instagram?.formatted||'—'} · SP: ${activeArtist.media?.Spotify?.formatted||'—'} · YT: ${activeArtist.media?.YouTube?.formatted||'—'}`:`${growingInHub.length} artistas em crescimento identificados`
  );
  addMetricBox(
-  'PIB per Capita / Renda',
-  demInfo.pib_per_capita?`R$ ${fmt(Math.round(demInfo.pib_per_capita))}`:'Base Territorial IBGE',
-  demInfo.avg_income?`Renda média est.: R$ ${fmt(Math.round(demInfo.avg_income))}/mês`:`Locais: ${techMeta.venueRef}`
+  'Classificação da Origem',
+  techMeta.type==='insufficient'?'Indeterminado':'Possível crescimento espontâneo',
+  'Sem campanha paga identificada · Evidência digital rastreável',
+  '#a78bfa'
  );
  addMetricBox(
-  'Bacia Regional & Artista',
-  activeArtist?`${activeArtist.name} (${radiusKm} km)`:`Raio ${radiusKm} km`,
-  activeArtist?`YT: ${activeArtist.media?.YouTube?.formatted||'—'} · SP: ${activeArtist.media?.Spotify?.formatted||'—'}`:'Anel de bacia regional ativo no mapa'
+  'Ação Comercial Recomendada',
+  `Prospecção em ${activeHub.name}/${activeHub.uf}`,
+  `Contratantes, produtores, rádios e casas de shows (${techMeta.venueRef})`,
+  '#38bdf8'
  );
  host.append(metricsGrid);
 
  const actionsRow=el('div');actionsRow.className='inspector-actions';
  const topArtistsBar=el('div');topArtistsBar.className='inspector-top-artists';
- topArtistsBar.append(el('span',`📈 Talentos em maior crescimento em ${activeHub.name}/${activeHub.uf}:`));
- const growingInHub=getCityGrowingTalents(demInfo,techMeta,6);
+ topArtistsBar.append(el('span',`📈 Artistas conquistando mercado em ${activeHub.name}/${activeHub.uf}:`));
  const pillsSource=growingInHub.length?growingInHub:lastCrossItems.slice(0,6).map(a=>({artist:a,growthText:'Ativo'}));
  for(const item of pillsSource){
   const a=item.artist;

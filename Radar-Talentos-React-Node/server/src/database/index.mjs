@@ -247,6 +247,53 @@ export function openDatabase(filename = databasePath()) {
       status TEXT NOT NULL,
       detail TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS territorial_alerts (
+      alert_id TEXT PRIMARY KEY,
+      episode_key TEXT NOT NULL UNIQUE,
+      artist_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+      territory_id TEXT NOT NULL,
+      territory_name TEXT NOT NULL,
+      uf TEXT NOT NULL,
+      region TEXT NOT NULL,
+      granularity TEXT NOT NULL DEFAULT 'municipality' CHECK(granularity IN ('municipality','state','region','country')),
+      platform TEXT NOT NULL CHECK(platform IN ('Instagram','YouTube','Spotify','TikTok','Deezer','Multi-Mídia')),
+      metric TEXT NOT NULL,
+      baseline_value INTEGER,
+      current_value INTEGER,
+      delta INTEGER,
+      growth_pct REAL,
+      window_start TEXT NOT NULL,
+      window_end TEXT NOT NULL,
+      source_ref TEXT NOT NULL,
+      geo_quality TEXT NOT NULL DEFAULT 'direta' CHECK(geo_quality IN ('direta','estimada','indisponivel')),
+      rule_version TEXT NOT NULL DEFAULT '1.0',
+      intensity TEXT NOT NULL CHECK(intensity IN ('high','moderate','initial','stable','decline')),
+      confidence TEXT NOT NULL DEFAULT 'alta' CHECK(confidence IN ('alta','media','baixa')),
+      origin_class TEXT NOT NULL DEFAULT 'possivel_crescimento_espontaneo' CHECK(origin_class IN ('campanha_identificada','possivel_crescimento_espontaneo','organico_confirmado','indeterminado')),
+      status TEXT NOT NULL DEFAULT 'novo' CHECK(status IN ('novo','em_analise','acompanhado','encaminhado','encerrado')),
+      detected_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS territorial_opportunities (
+      opportunity_id TEXT PRIMARY KEY,
+      alert_id TEXT NOT NULL REFERENCES territorial_alerts(alert_id) ON DELETE CASCADE,
+      artist_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+      territory_id TEXT NOT NULL,
+      territory_name TEXT NOT NULL,
+      uf TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      metric TEXT NOT NULL,
+      growth_pct REAL,
+      delta INTEGER,
+      action_type TEXT NOT NULL,
+      action_title TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      owner TEXT NOT NULL DEFAULT 'Radar Comercial',
+      status TEXT NOT NULL DEFAULT 'aberta' CHECK(status IN ('aberta','em_prospeccao','negociacao','convertida','arquivada')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(alert_id, action_type)
     ) STRICT;`);
     return db;
   } catch (error) {

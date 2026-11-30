@@ -5,6 +5,12 @@ import { distributeArtistStats } from './indicator-distribution.mjs';
 import { currentDashboard } from './discovery/current-dashboard.mjs';
 import { acquisitionStatus } from './acquisition.mjs';
 import { getCrossMenuSummary, getDemographicsSummary, getArtistMediaStats, answerRadarAiQuery } from './menu-integration.mjs';
+import {
+  buildTerritorialIntelligenceMap,
+  getTerritoryIntelligenceDetail,
+  listTerritorialAlerts,
+  createTerritorialOpportunity
+} from './territorial-intelligence.mjs';
 import { buildReportsHub, buildCsvDocument, runEngineExtractionForReports } from './reports.mjs';
 import { handleDiscovery } from './discovery/http.mjs';
 import { searchDeezerSimpleApi, DEEZER_API_SPEC } from './discovery/global-search.mjs';
@@ -132,9 +138,10 @@ export function createRadarServer({
       !['GET', 'HEAD'].includes(req.method) &&
       !(eventsOnly && req.method === 'POST' && req.url === '/api/operations/sync') &&
       !(req.method === 'POST' && req.url === '/api/realtime/publish') &&
-      !(req.method === 'POST' && req.url === '/api/reports/extract-now')
+      !(req.method === 'POST' && req.url === '/api/reports/extract-now') &&
+      !(req.method === 'POST' && (req.url?.startsWith('/api/radar/territorial-opportunities') || req.url?.startsWith('/api/radar/alerts/')))
     ) {
-      res.writeHead(405, { Allow: 'GET, HEAD' }).end();
+      res.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
       return;
     }
 
@@ -702,6 +709,80 @@ export function createRadarServer({
         const result = getDemographicsSummary(database, new URL(req.url, 'http://localhost').searchParams);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
           req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        );
+        return;
+      }
+
+      if (path === '/api/radar/territorial-map' || path === '/api/radar/map') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const result = buildTerritorialIntelligenceMap(database, new URL(req.url, 'http://localhost').searchParams);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        );
+        return;
+      }
+
+      if (path.startsWith('/api/radar/territories/')) {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const territoryId = path.slice('/api/radar/territories/'.length);
+        const result = getTerritoryIntelligenceDetail(database, territoryId, new URL(req.url, 'http://localhost').searchParams);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        );
+        return;
+      }
+
+      if (path === '/api/radar/territorial-alerts' || path === '/api/radar/alerts') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const result = listTerritorialAlerts(database, new URL(req.url, 'http://localhost').searchParams);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        );
+        return;
+      }
+
+      if (
+        (path === '/api/radar/territorial-opportunities' || /^\/api\/radar\/alerts\/[^/]+\/opportunities$/.test(path)) &&
+        req.method === 'POST'
+      ) {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 32768) {
+            res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Payload muito grande' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
+          return;
+        }
+        if (path.startsWith('/api/radar/alerts/')) {
+          const parts = path.split('/');
+          body.alert_id = body.alert_id || parts[4];
+        }
+        const result = createTerritorialOpportunity(database, body);
+        socketHub?.broadcastEvent('territorial.opportunity_created', { opportunity: result.opportunity }, { sourceEdge: 'territorial-engine' });
+        res.writeHead(result.created ? 201 : 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          JSON.stringify(result)
         );
         return;
       }

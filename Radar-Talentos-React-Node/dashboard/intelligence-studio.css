@@ -169,11 +169,11 @@
   color: #ffffff !important;
 }
 
-/* 2. Linha Principal dos 4 Filtros (Seção 5): O que você procura? | Categoria | Plataformas | Período */
+/* 2. Linha Principal dos Filtros (Seção 5): O que você procura? | Categoria | Plataformas | Período | Data Início e Data Final da Pesquisa */
 .talent-home .studio-primary-row {
   display: grid;
-  grid-template-columns: minmax(195px, 1.05fr) minmax(165px, 0.85fr) auto minmax(265px, 1.15fr);
-  gap: 12px;
+  grid-template-columns: minmax(175px, 1.05fr) minmax(150px, 0.85fr) auto minmax(145px, 0.72fr) minmax(205px, 0.92fr);
+  gap: 10px;
   align-items: start;
   width: 100%;
 }
@@ -181,27 +181,20 @@
 .talent-home #studio-media-chips {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
 }
 
 .talent-home #studio-media-chips .studio-chip {
-  padding: 0 11px !important;
+  padding: 0 10px !important;
   flex-shrink: 0;
 }
 
-.talent-home .studio-period-control-wrap {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
-  align-items: center;
-  width: 100%;
-}
-
-.talent-home .studio-period-control-wrap .studio-date-trigger {
-  width: auto !important;
-  padding: 0 9px !important;
-  font-size: 11.5px !important;
+.talent-home .studio-field-daterange .studio-date-trigger {
+  justify-content: center !important;
+  white-space: nowrap;
+  padding: 0 11px !important;
+  font-size: 12px !important;
 }
 
 .talent-home .studio-field {

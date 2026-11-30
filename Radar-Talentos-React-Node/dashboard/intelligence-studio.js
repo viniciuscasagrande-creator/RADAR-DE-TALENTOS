@@ -323,10 +323,9 @@
   const dateTriggerBtn = el('button', 'studio-date-trigger');
   dateTriggerBtn.type = 'button';
   dateTriggerBtn.id = 'studio-date-modal-trigger';
-  dateTriggerBtn.title = 'Clique para abrir o Calendário e selecionar Data Início e Data Final da pesquisa';
+  dateTriggerBtn.title = 'Clique para abrir o Calendário e selecionar Data Início e Data Final da Pesquisa';
   const dateTriggerText = el('span', null, '📅 19/10/2026 → 18/11/2026');
-  const dateTriggerBadge = el('span', 'studio-date-badge', '30 dias');
-  dateTriggerBtn.append(dateTriggerText, dateTriggerBadge);
+  dateTriggerBtn.append(dateTriggerText);
 
   // Mantém os inputs Mín/Máx sincronizados em memória e no checkbox Editável do topo
   const minFollowersInp = el('input');
@@ -350,9 +349,6 @@
     const sDate = periodStartDate || availableCollectionDates[0] || '2026-10-19';
     const eDate = periodEndDate || availableCollectionDates.at(-1) || '2026-11-18';
     dateTriggerText.textContent = `📅 ${formatBrDate(sDate)} → ${formatBrDate(eDate)}`;
-    const msDiff = Date.parse(eDate) - Date.parse(sDate);
-    const days = Number.isFinite(msDiff) && msDiff >= 0 ? Math.max(1, Math.round(msDiff / 86400000)) : 30;
-    dateTriggerBadge.textContent = periodStartDate || periodEndDate ? `${days}d (Ativo)` : `${days}d`;
   }
 
   // Modal de Calendário para Seleção de Data Início e Data Final
@@ -742,14 +738,15 @@
     return wrap;
   };
 
-  // Linha Principal dos 4 Filtros (Seção 5):
-  // 1. O que você procura? | 2. Categoria | 3. Plataformas | 4. Período
+  // Linha Principal dos Filtros (Seção 5):
+  // 1. O que você procura? | 2. Categoria | 3. Plataformas | 4. Período | Data Início e Data Final da Pesquisa
   const primaryRow = el('div', 'studio-primary-row');
   primaryRow.append(
     makeCleanField('1. O que você procura?', goalPicker, 'studio-field-goal'),
     makeCleanField('2. Categoria', categorySelect, 'studio-field-category'),
     makeCleanField('3. Plataformas', mediaCheckRow, 'studio-field-medias'),
-    makeCleanField('4. Período', periodControlWrap, 'studio-field-period')
+    makeCleanField('4. Período', periodSelect, 'studio-field-period'),
+    makeCleanField('Data Início e Data Final da Pesquisa', dateTriggerBtn, 'studio-field-daterange')
   );
 
   // Área Recolhida "FILTROS AVANÇADOS" (Seção 5.1)

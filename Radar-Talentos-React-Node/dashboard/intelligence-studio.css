@@ -206,6 +206,99 @@
   width: 100%;
 }
 
+.talent-home .studio-media-checks-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+}
+
+.talent-home .studio-media-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #0d0a14;
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.talent-home .studio-media-check:hover {
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.talent-home .studio-media-check.is-checked {
+  border-color: #00f0ff;
+  background: rgba(0, 240, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.28);
+}
+
+.talent-home .studio-media-check input[type="checkbox"] {
+  width: 12px;
+  height: 12px;
+  min-height: 12px;
+  max-height: 12px;
+  margin: 0;
+  accent-color: #00f0ff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.talent-home .studio-media-compare-panel {
+  border: 1.5px solid #00f0ff;
+  background: linear-gradient(165deg, #161426 0%, #10121c 100%);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.talent-home .studio-media-compare-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.talent-home .studio-media-compare-kpi {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #14121f;
+  border: 1px solid #352d4d;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.talent-home .studio-media-compare-kpi small {
+  font-size: 9.5px;
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.talent-home .studio-media-compare-kpi strong {
+  font-size: 13.5px;
+  color: #ffffff;
+}
+
+.talent-home .studio-media-compare-kpi span {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
 /* Blocos de Conteúdo da Visão Geral */
 .talent-home .studio-content {
   display: flex;

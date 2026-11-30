@@ -149,18 +149,54 @@
   categorySelect.setAttribute('aria-label', 'Filtrar por categoria');
   categorySelect.append(new Option('Todas as 8 categorias', ''));
 
-  // 3. Filtro de Mídia
-  const network = el('select');
-  network.id = 'studio-network-picker';
-  network.setAttribute('aria-label', 'Filtrar por mídia');
-  for (const [val, txt] of [
-    ['', 'Todas as 4 mídias (Consolidado)'],
-    ['Instagram', 'Instagram (Seguidores)'],
-    ['Spotify', 'Spotify (Ouvintes mensais)'],
-    ['YouTube', 'YouTube (Inscritos)'],
-    ['TikTok', 'TikTok (Seguidores)']
+  // 3. Filtro de Mídia (Múltipla Escolha: 1, 2, 3 ou todas as 4 mídias para Filtro & Comparativo)
+  const ALL_NETWORKS = ['Instagram', 'Spotify', 'YouTube', 'TikTok'];
+  const selectedNetworks = new Set(ALL_NETWORKS);
+  const mediaCheckRow = el('div', 'studio-media-checks-row');
+  const mediaCheckboxes = new Map();
+  const network = { value: '' };
+
+  function getActiveNetworksList() {
+    if (selectedNetworks.size === 0 || selectedNetworks.size === ALL_NETWORKS.length) {
+      return [...ALL_NETWORKS];
+    }
+    return ALL_NETWORKS.filter(n => selectedNetworks.has(n));
+  }
+
+  function isMediaSubsetActive() {
+    return selectedNetworks.size > 0 && selectedNetworks.size < ALL_NETWORKS.length;
+  }
+
+  for (const [netName, shortLabel] of [
+    ['Instagram', 'IG · Insta'],
+    ['Spotify', 'SP · Spot'],
+    ['YouTube', 'YT · Tube'],
+    ['TikTok', 'TK · TikTok']
   ]) {
-    network.append(new Option(txt, val));
+    const lbl = el('label', 'studio-media-check is-checked');
+    lbl.dataset.netCheck = netName;
+    lbl.title = `Marcar/desmarcar ${netName} para filtrar e comparar mídias`;
+    const chk = el('input');
+    chk.type = 'checkbox';
+    chk.checked = true;
+    const sp = el('span', null, shortLabel);
+    lbl.append(chk, sp);
+
+    chk.addEventListener('change', () => {
+      if (chk.checked) {
+        selectedNetworks.add(netName);
+      } else {
+        selectedNetworks.delete(netName);
+        if (selectedNetworks.size === 0) {
+          for (const n of ALL_NETWORKS) selectedNetworks.add(n);
+        }
+      }
+      network.value = selectedNetworks.size === 1 ? [...selectedNetworks][0] : '';
+      render();
+    });
+
+    mediaCheckboxes.set(netName, { chk, lbl });
+    mediaCheckRow.append(lbl);
   }
 
   // 4. Filtro de Faixa de Quantidade de Seguidores / Alcance
@@ -242,7 +278,7 @@
   filterGrid.append(
     makeFilterBox('1. Artista (Filtra Tela & Mapa)', artistPicker),
     makeFilterBox('2. Categoria Artística', categorySelect),
-    makeFilterBox('3. Mídia Analisada', network),
+    makeFilterBox('3. Mídias Analisadas (1, 2, 3 ou 4)', mediaCheckRow),
     makeFilterBox('4. Faixa de Seguidores / Porte', followerRange),
     makeFilterBox('5. Seguidores (Mín / Máx)', minMaxWrap),
     makeFilterBox('6. Ordenar Ranking Por', sortSelect),
@@ -278,6 +314,13 @@
   const compareHost = el('div', 'studio-compare-host');
   compareHost.hidden = true;
   fichaPanel.append(fichaHead, fichaBody, compareHost);
+
+  // =========================================================================
+  // BLOCO 2.5: COMPARATIVO DIRETO ENTRE AS MÍDIAS SELECIONADAS (2, 3 OU 4 MÍDIAS)
+  // =========================================================================
+  const mediaComparePanel = el('article', 'studio-panel studio-media-compare-panel');
+  mediaComparePanel.id = 'studio-media-compare-panel';
+  mediaComparePanel.hidden = true;
 
   // =========================================================================
   // BLOCO 3: QUADRO CONSOLIDADO MULTI-MÍDIA (100% LARGURA)
@@ -321,6 +364,12 @@
     nb.style.padding = '0 8px';
     nb.style.fontSize = '10.5px';
     nb.addEventListener('click', () => {
+      selectedNetworks.clear();
+      if (!nVal) {
+        for (const n of ALL_NETWORKS) selectedNetworks.add(n);
+      } else {
+        selectedNetworks.add(nVal);
+      }
       network.value = nVal;
       render();
     });
@@ -373,7 +422,7 @@
   emergingPanel.append(emergingHead, emergingBody);
 
   bottomSplit.append(chartCard, emergingPanel);
-  content.append(tableCard, bottomSplit);
+  content.append(mediaComparePanel, tableCard, bottomSplit);
 
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
   status.setAttribute('role', 'status');
@@ -561,8 +610,8 @@
     return false;
   }
 
-  function computeArtistSummaryMetrics(artist, selectedNet = '') {
-    const nets = ['Instagram', 'Spotify', 'YouTube', 'TikTok'];
+  function computeArtistSummaryMetrics(artist) {
+    const activeNets = getActiveNetworksList();
     let totalReach = 0;
     let totalGrowthAbs = 0;
     let totalBaseline = 0;
@@ -573,7 +622,7 @@
     let earliestBaselineDate = '';
     let latestObservedDate = '';
 
-    for (const net of nets) {
+    for (const net of activeNets) {
       const m = artist.media?.[net];
       if (!m || m.value == null) continue;
       totalReach += Number(m.value) || 0;
@@ -598,14 +647,19 @@
     }
 
     const totalGrowthPct = hasAnyGrowth && totalBaseline > 0 ? Number(((totalGrowthAbs / totalBaseline) * 100).toFixed(1)) : bestGrowthPct;
-    const netObj = selectedNet ? artist.media?.[selectedNet] : null;
-    const relevantReach = selectedNet ? Number(netObj?.value || 0) : Math.max(totalReach, Number(artist.maxNumericValue || 0));
-    const maxSingleReach = Math.max(0, ...nets.map(n => Number(artist.media?.[n]?.value || 0)));
-    const filterReach = selectedNet ? Number(netObj?.value || 0) : maxSingleReach;
-    const relevantGrowthPct = selectedNet
+    const singleNet = activeNets.length === 1 ? activeNets[0] : '';
+    const netObj = singleNet ? artist.media?.[singleNet] : null;
+    const maxSingleReach = Math.max(0, ...activeNets.map(n => Number(artist.media?.[n]?.value || 0)));
+    const relevantReach = singleNet
+      ? Number(netObj?.value || 0)
+      : isMediaSubsetActive()
+        ? totalReach
+        : Math.max(totalReach, Number(artist.maxNumericValue || 0));
+    const filterReach = singleNet ? Number(netObj?.value || 0) : maxSingleReach;
+    const relevantGrowthPct = singleNet
       ? (netObj?.growth_pct != null ? Number(netObj.growth_pct) : -9999)
       : (totalGrowthPct != null ? totalGrowthPct : -9999);
-    const relevantGrowthAbs = selectedNet
+    const relevantGrowthAbs = singleNet
       ? (netObj?.growth != null ? Number(netObj.growth) : -999999999)
       : (hasAnyGrowth ? totalGrowthAbs : -999999999);
 
@@ -1019,20 +1073,21 @@
   }
 
   function getFilteredAndSortedArtists() {
-    const selNet = network.value;
+    const activeNets = getActiveNetworksList();
 
     const enriched = crossArtists.map(a => ({
       artist: a,
-      meta: computeArtistSummaryMetrics(a, selNet)
+      meta: computeArtistSummaryMetrics(a)
     }));
 
     const filtered = enriched.filter(({ artist, meta }) => {
       if (selectedFilterArtistId && artist.id !== selectedFilterArtistId) return false;
-      if (selNet && artist.media?.[selNet]?.value == null) return false;
+      const hasAnySelectedMedia = activeNets.some(n => artist.media?.[n]?.value != null);
+      if (!hasAnySelectedMedia) return false;
       if (!selectedFilterArtistId && selectedRangePresets.size > 0) {
         if (!artistMatchesSelectedRanges(meta.filterReach)) return false;
       }
-      return artist.hasCollectedMetric || Object.values(artist.media || {}).some(m => m?.value != null);
+      return artist.hasCollectedMetric || hasAnySelectedMedia;
     });
 
     const listToUse = filtered;
@@ -1196,14 +1251,220 @@
     emergingBody.append(tbl);
   }
 
+  function renderMediaComparisonPanel(rowsToRender) {
+    const activeNets = getActiveNetworksList();
+    if (!rowsToRender.length || activeNets.length < 2 || activeNets.length === ALL_NETWORKS.length) {
+      mediaComparePanel.hidden = true;
+      mediaComparePanel.replaceChildren();
+      return;
+    }
+
+    mediaComparePanel.hidden = false;
+    mediaComparePanel.replaceChildren();
+
+    const titleBar = el('div', 'studio-panel-title');
+    const leftTitle = el('div');
+    leftTitle.append(
+      el('span', 'studio-eyebrow', `COMPARATIVO ESPECÍFICO ENTRE ${activeNets.length} MÍDIAS SELECIONADAS · ${activeNets.join(' × ').toUpperCase()}`),
+      el('h3', null, `⚖ Comparativo Direto de Desempenho & Tração: ${activeNets.join(' vs. ')}`)
+    );
+    const resetMediaBtn = el('button', 'secondary-button', '↺ Voltar para Todas as 4 Mídias');
+    resetMediaBtn.type = 'button';
+    resetMediaBtn.style.height = '26px';
+    resetMediaBtn.style.padding = '0 10px';
+    resetMediaBtn.style.fontSize = '11px';
+    resetMediaBtn.addEventListener('click', () => {
+      for (const n of ALL_NETWORKS) selectedNetworks.add(n);
+      network.value = '';
+      render();
+    });
+    titleBar.append(leftTitle, resetMediaBtn);
+    mediaComparePanel.append(titleBar);
+
+    // KPIs agregados por mídia selecionada no recorte atual
+    const kpiRow = el('div', 'studio-media-compare-summary');
+    for (const net of activeNets) {
+      let netReachSum = 0;
+      let netGrowthSum = 0;
+      let netCount = 0;
+      let topArtistInNet = null;
+      let topGrowthInNet = -9999;
+
+      for (const { artist } of rowsToRender) {
+        const m = artist.media?.[net];
+        if (!m || m.value == null) continue;
+        netCount++;
+        netReachSum += Number(m.value) || 0;
+        if (m.growth != null) netGrowthSum += Number(m.growth) || 0;
+        if (m.growth_pct != null && m.growth_pct > topGrowthInNet) {
+          topGrowthInNet = m.growth_pct;
+          topArtistInNet = artist.name;
+        }
+      }
+
+      const kpi = el('div', 'studio-media-compare-kpi');
+      kpi.style.borderTop = `2.5px solid ${palette[net] || '#00f0ff'}`;
+      kpi.append(
+        el('small', null, `${net} (${netCount} talentos no recorte)`),
+        el('strong', null, `${formatCompact(netReachSum)} alcance somado`),
+        (() => {
+          const sp = el(
+            'span',
+            null,
+            `Variação: ${signedCompact(netGrowthSum)}${topArtistInNet ? ` · Líder: ${topArtistInNet} (+${topGrowthInNet.toFixed(1).replace('.', ',')}%)` : ''}`
+          );
+          sp.style.color = netGrowthSum >= 0 ? '#4ade80' : '#f87171';
+          return sp;
+        })()
+      );
+      kpiRow.append(kpi);
+    }
+    mediaComparePanel.append(kpiRow);
+
+    // Tabela comparativa direta entre as 2 ou 3 mídias selecionadas
+    const wrap = el('div', 'studio-table-scroll');
+    const tbl = el('table', 'studio-table');
+    const thead = el('thead');
+    const trH = el('tr');
+    trH.append(el('th', null, 'Talento / Categoria'));
+    for (const net of activeNets) {
+      trH.append(el('th', null, `${net} (Base + Crescimento)`));
+    }
+    trH.append(
+      el('th', null, 'Mídia Líder em Alcance & Share (%)'),
+      el('th', null, 'Mídia de Maior Tração (% Crescimento)'),
+      el('th', null, 'Diferença / Diagnóstico entre Mídias')
+    );
+    thead.append(trH);
+    tbl.append(thead);
+
+    const tbody = el('tbody');
+    for (const { artist: a, meta } of rowsToRender.slice(0, 20)) {
+      const tr = el('tr');
+      const tdArt = el('td');
+      const btn = el('button', 'studio-artist-btn', a.name);
+      btn.type = 'button';
+      btn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
+      tdArt.append(btn);
+      const sm = el('small', null, (a.categories || []).join(' · ') || 'Catálogo');
+      sm.style.display = 'block';
+      sm.style.fontSize = '9.5px';
+      sm.style.color = '#c4b5fd';
+      tdArt.append(sm);
+      tr.append(tdArt);
+
+      const mediaEntries = [];
+      for (const net of activeNets) {
+        const tdM = el('td');
+        const m = a.media?.[net];
+        if (m?.value != null) {
+          mediaEntries.push({
+            net,
+            val: Number(m.value) || 0,
+            growth: m.growth != null ? Number(m.growth) : 0,
+            growthPct: m.growth_pct != null ? Number(m.growth_pct) : null
+          });
+          const b = el('strong', null, m.formatted || format(m.value));
+          b.style.color = palette[net];
+          b.style.display = 'block';
+          tdM.append(b);
+          if (m.growth != null) {
+            const g = el(
+              'small',
+              null,
+              `${signedCompact(m.growth)}${m.growth_pct != null ? ` (${m.growth_pct > 0 ? '+' : ''}${m.growth_pct.toFixed(1).replace('.', ',')}%)` : ''}`
+            );
+            g.style.color = m.growth >= 0 ? '#4ade80' : '#f87171';
+            g.style.fontWeight = '700';
+            g.style.fontSize = '10px';
+            tdM.append(g);
+          }
+        } else {
+          tdM.textContent = '—';
+          tdM.style.color = '#71717a';
+        }
+        tr.append(tdM);
+      }
+
+      const byReach = [...mediaEntries].sort((x, y) => y.val - x.val);
+      const byGrowth = [...mediaEntries].filter(x => x.growthPct != null).sort((x, y) => y.growthPct - x.growthPct);
+
+      const tdLeaderReach = el('td');
+      if (byReach.length) {
+        const topR = byReach[0];
+        const share = meta.totalReach > 0 ? ((topR.val / meta.totalReach) * 100).toFixed(0) : '100';
+        const st = el('strong', null, `${topR.net} (${share}% do recorte)`);
+        st.style.color = palette[topR.net];
+        st.style.display = 'block';
+        const sub = el('small', null, `${formatCompact(topR.val)} de ${formatCompact(meta.totalReach)} somados`);
+        sub.style.fontSize = '9.5px';
+        sub.style.color = '#cbd5e1';
+        tdLeaderReach.append(st, sub);
+      } else {
+        tdLeaderReach.textContent = '—';
+      }
+      tr.append(tdLeaderReach);
+
+      const tdLeaderGrowth = el('td');
+      if (byGrowth.length) {
+        const topG = byGrowth[0];
+        const st = el('strong', null, `${topG.net}: +${topG.growthPct.toFixed(1).replace('.', ',')}%`);
+        st.style.color = '#4ade80';
+        st.style.display = 'block';
+        const sub = el('small', null, `Ganho de ${signedCompact(topG.growth)} no período`);
+        sub.style.fontSize = '9.5px';
+        sub.style.color = '#cbd5e1';
+        tdLeaderGrowth.append(st, sub);
+      } else {
+        tdLeaderGrowth.textContent = '—';
+      }
+      tr.append(tdLeaderGrowth);
+
+      const tdDiff = el('td');
+      if (byReach.length >= 2) {
+        const first = byReach[0];
+        const second = byReach[1];
+        const ratio = second.val > 0 ? (first.val / second.val).toFixed(1).replace('.', ',') : '1,0';
+        const diffAbs = first.val - second.val;
+        const diffStrong = el('strong', null, `${first.net} supera ${second.net} em +${formatCompact(diffAbs)} (${ratio}×)`);
+        diffStrong.style.color = '#e2e8f0';
+        diffStrong.style.display = 'block';
+        let diagTxt = `Equilíbrio multi-mídia entre ${activeNets.join(' e ')}`;
+        if (byGrowth.length >= 2 && byGrowth[0].net !== first.net) {
+          diagTxt = `⚡ ${byGrowth[0].net} acelera mais rápido (+${byGrowth[0].growthPct.toFixed(1).replace('.', ',')}%) que a base líder (${first.net})`;
+        } else if (byGrowth.length >= 1) {
+          diagTxt = `📈 Tração concentrada em ${byGrowth[0].net} (+${byGrowth[0].growthPct.toFixed(1).replace('.', ',')}%)`;
+        }
+        const diagSm = el('small', null, diagTxt);
+        diagSm.style.fontSize = '9.5px';
+        diagSm.style.color = '#a5f3fc';
+        tdDiff.append(diffStrong, diagSm);
+      } else {
+        tdDiff.textContent = 'Dados disponíveis em 1 mídia do recorte';
+        tdDiff.style.color = '#94a3b8';
+      }
+      tr.append(tdDiff);
+      tbody.append(tr);
+    }
+    tbl.append(tbody);
+    wrap.append(tbl);
+    mediaComparePanel.append(wrap);
+  }
+
   function render() {
+    const activeNets = getActiveNetworksList();
+    for (const [netName, entry] of mediaCheckboxes.entries()) {
+      const checked = selectedNetworks.has(netName);
+      entry.chk.checked = checked;
+      entry.lbl.classList.toggle('is-checked', checked);
+    }
     for (const [id, entry] of rangeQuickCheckboxes.entries()) {
       const checked = selectedRangePresets.has(id);
       entry.chk.checked = checked;
       entry.lbl.classList.toggle('is-checked', checked);
     }
     for (const nb of chartNetBtns) {
-      const isAct = nb.dataset.netTab === network.value;
+      const isAct = (!nb.dataset.netTab && activeNets.length === ALL_NETWORKS.length) || (activeNets.length === 1 && nb.dataset.netTab === activeNets[0]);
       nb.setAttribute('aria-pressed', String(isAct));
       nb.style.borderColor = isAct ? '#00f0ff' : '';
       nb.style.color = isAct ? '#a5f3fc' : '';
@@ -1213,6 +1474,8 @@
     const limitN = Math.max(1, Number(limitSelect.value) || 50);
     const rowsToRender = filteredList.slice(0, limitN);
 
+    renderMediaComparisonPanel(rowsToRender);
+
     const isDefaultGrowthFocus =
       selectedRangePresets.size === 3 &&
       selectedRangePresets.has('0_50k') &&
@@ -1221,7 +1484,9 @@
 
     const activeChips = [];
     if (activeCategoryId) activeChips.push(`Categoria: ${activeCategoryName || activeCategoryId}`);
-    if (network.value) activeChips.push(`Mídia: ${network.value}`);
+    if (isMediaSubsetActive()) {
+      activeChips.push(`Mídias Comparadas (${activeNets.length}): ${activeNets.join(' × ')}`);
+    }
     if (!isDefaultGrowthFocus && selectedRangePresets.size > 0) {
       const rangeNames = [];
       if (selectedRangePresets.has('0_50k')) rangeNames.push('0 a 50 mil');
@@ -1326,17 +1591,20 @@
       const t = el('table', 'studio-table'),
         head = el('thead'),
         tr = el('tr');
-      for (const h of [
-        'Artista & Estágio',
-        'Instagram (Seguidores + Variação)',
-        'Spotify (Ouvintes + Variação)',
-        'YouTube (Inscritos + Variação)',
-        'TikTok (Seguidores + Variação)',
-        'Soma Consolidada & Crescimento',
-        'Ficha & Mapa'
-      ]) {
-        tr.append(el('th', null, h));
+      const netColTitles = {
+        Instagram: 'Instagram (Seguidores + Variação)',
+        Spotify: 'Spotify (Ouvintes + Variação)',
+        YouTube: 'YouTube (Inscritos + Variação)',
+        TikTok: 'TikTok (Seguidores + Variação)'
+      };
+      tr.append(el('th', null, 'Artista & Estágio'));
+      for (const net of activeNets) {
+        tr.append(el('th', null, netColTitles[net] || net));
       }
+      tr.append(
+        el('th', null, isMediaSubsetActive() ? `Soma (${activeNets.join(' + ')}) & Crescimento` : 'Soma Consolidada & Crescimento'),
+        el('th', null, 'Ficha & Mapa')
+      );
       head.append(tr);
       t.append(head);
       const body = el('tbody');
@@ -1374,7 +1642,7 @@
         tdName.append(metaLine);
         trRow.append(tdName);
 
-        for (const net of ['Instagram', 'Spotify', 'YouTube', 'TikTok']) {
+        for (const net of activeNets) {
           const td = el('td');
           const m = a.media?.[net];
           if (m?.value != null) {
@@ -1497,6 +1765,8 @@
   function resetAllStudioFilters() {
     selectedFilterArtistId = '';
     artistPicker.value = '';
+    selectedNetworks.clear();
+    for (const n of ALL_NETWORKS) selectedNetworks.add(n);
     network.value = '';
     selectedRangePresets.clear();
     selectedRangePresets.add('0_50k');
@@ -1619,7 +1889,6 @@
     }
   });
 
-  network.addEventListener('change', render);
   followerRange.addEventListener('change', () => {
     applyRangePresetToInputs(followerRange.value);
     const filteredNow = getFilteredAndSortedArtists();

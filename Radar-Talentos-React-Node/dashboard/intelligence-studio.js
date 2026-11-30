@@ -115,6 +115,37 @@
     TikTok: '#25f4ee',
     Deezer: '#a238ff'
   };
+  const MEDIA_SVG_ICONS = {
+    Instagram:
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>',
+    Spotify:
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>',
+    YouTube:
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+    TikTok:
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>',
+    Deezer:
+      '<svg class="studio-media-svg" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M18.81 4.16v3.03H24V4.16h-5.19zM6.27 8.38v3.027h5.189V8.38H6.27zm12.54 0v3.027H24V8.38h-5.19zM6.27 12.594v3.027h5.189v-3.027H6.27zm6.271 0v3.027h5.19v-3.027h-5.19zm6.27 0v3.027H24v-3.027h-5.19zM0 16.81v3.029h5.19v-3.03H0zm6.27 0v3.029h5.189v-3.03H6.27zm6.271 0v3.029h5.19v-3.03h-5.19zm6.27 0v3.029H24v-3.03h-5.19z"/></svg>'
+  };
+
+  function createMediaIconElement(netName, sizePx = 14) {
+    const wrap = el('span', 'studio-media-icon-wrap');
+    wrap.style.color = MEDIA_BRAND_COLORS[netName] || '#a78bfa';
+    const rawSvg = MEDIA_SVG_ICONS[netName];
+    if (rawSvg) {
+      wrap.innerHTML = rawSvg;
+      const svgEl = wrap.querySelector('svg');
+      if (svgEl && sizePx) {
+        svgEl.setAttribute('width', String(sizePx));
+        svgEl.setAttribute('height', String(sizePx));
+      }
+    } else {
+      const d = el('span', 'dot');
+      d.style.background = MEDIA_BRAND_COLORS[netName] || '#a78bfa';
+      wrap.append(d);
+    }
+    return wrap;
+  }
   const selectedNetworks = new Set(ALL_NETWORKS);
   const mediaCheckRow = el('div', 'studio-chip-row');
   mediaCheckRow.id = 'studio-media-chips';
@@ -152,9 +183,9 @@
     chipBtn.setAttribute('aria-pressed', 'true');
     chipBtn.style.setProperty('--c', MEDIA_BRAND_COLORS[netName] || '#a855f7');
     chipBtn.title = `Selecionar ${netName} (clique para focar ou combinar plataformas)`;
-    const dot = el('span', 'dot');
+    const iconEl = createMediaIconElement(netName, 14);
     const sp = el('span', null, netName);
-    chipBtn.append(dot, sp);
+    chipBtn.append(iconEl, sp);
 
     const chkProxy = { checked: true };
     chipBtn.addEventListener('click', () => {
@@ -178,8 +209,8 @@
     mediaCheckRow.append(chipBtn);
   }
 
-  // Porte (seguidores): Linha única de chips sem duplicidade com "Faixa de seguidores"
-  const selectedRangePresets = new Set(['0_50k', '50k_100k', '100k_200k']);
+  // Porte (seguidores): Por padrão no modo "Artistas em crescimento" traz todos os portes (descoberta ampla), permitindo filtrar sob demanda em 0-50k, 50-100k, 100-200k ou +200k
+  const selectedRangePresets = new Set();
   const rangeCheckConfigs = [
     { id: '0_50k', label: '0 a 50 mil', min: 0, max: 50_000 },
     { id: '50k_100k', label: '50 a 100 mil', min: 50_000, max: 100_000 },
@@ -257,7 +288,7 @@
   ]) {
     followerRange.append(new Option(txt, val));
   }
-  followerRange.value = 'multi_growth';
+  followerRange.value = 'all';
 
   const syncCustomFromInline = () => {
     selectedRangePresets.add('custom');
@@ -882,12 +913,19 @@
     ['TikTok', 'TikTok'],
     ['Deezer', 'Deezer']
   ]) {
-    const nb = el('button', 'secondary-button', nLabel);
+    const nb = el('button', 'secondary-button');
     nb.type = 'button';
     nb.dataset.netTab = nVal;
     nb.style.height = '24px';
     nb.style.padding = '0 8px';
     nb.style.fontSize = '10.5px';
+    nb.style.display = 'inline-flex';
+    nb.style.alignItems = 'center';
+    nb.style.gap = '4px';
+    if (nVal && MEDIA_SVG_ICONS[nVal]) {
+      nb.append(createMediaIconElement(nVal, 11));
+    }
+    nb.append(el('span', null, nLabel));
     nb.addEventListener('click', () => {
       selectedNetworks.clear();
       if (!nVal) {
@@ -1051,7 +1089,7 @@
       selectedRangePresets.has('50k_100k') &&
       selectedRangePresets.has('100k_200k')
     ) {
-      followerRange.value = 'multi_growth';
+      followerRange.value = 'all';
       goalPicker.value = 'growth';
       minFollowersInp.value = '0';
       maxFollowersInp.value = '200000';
@@ -1099,7 +1137,7 @@
 
     if (selectedRangePresets.size === 0 || selectedRangePresets.size >= 4) {
       followerRange.value = 'all';
-      goalPicker.value = 'all';
+      if (goalPicker.value !== 'growth') goalPicker.value = 'all';
       minFollowersInp.value = '';
       maxFollowersInp.value = '';
       return;
@@ -1139,9 +1177,6 @@
     const g = goalPicker.value;
     selectedRangePresets.clear();
     if (g === 'growth') {
-      selectedRangePresets.add('0_50k');
-      selectedRangePresets.add('50k_100k');
-      selectedRangePresets.add('100k_200k');
       sortSelect.value = 'growth_pct';
     } else if (g === 'new_talents') {
       selectedRangePresets.add('0_50k');
@@ -1150,7 +1185,6 @@
       selectedRangePresets.add('consolidated');
       sortSelect.value = 'total_reach';
     } else if (g === 'all') {
-      // Todos os artistas (sem filtro de porte restritivo)
       selectedRangePresets.clear();
     }
     syncRangeControlsFromCheckboxes();
@@ -1204,6 +1238,7 @@
     let earliestBaselineDate = '';
     let latestObservedDate = '';
     let hasOfficialSource = false;
+    const growingNetworks = [];
 
     for (const net of activeNets) {
       const m = artist.media?.[net];
@@ -1221,6 +1256,9 @@
       if (m.growth != null && Number.isFinite(Number(m.growth))) {
         hasAnyGrowth = true;
         const g = Number(m.growth);
+        if (g > 0 && (m.growth_pct == null || Number(m.growth_pct) >= 0.5)) {
+          growingNetworks.push(net);
+        }
         totalGrowthAbs += g;
         const baseVal = Math.max(0, Number(m.value) - g);
         totalBaseline += baseVal;
@@ -1304,7 +1342,9 @@
       relevantGrowthAbs,
       stageBadge,
       growthClassBadge,
-      reliabilityLabel
+      reliabilityLabel,
+      growingNetworks,
+      growingNetworksCount: growingNetworks.length
     };
   }
 
@@ -1633,10 +1673,13 @@
       const card = el('div', 'studio-net-card');
       card.dataset.net = net;
       const top = el('div', 'studio-net-head');
+      const netTitleWrap = el('span', 'studio-net-title-wrap');
+      netTitleWrap.append(createMediaIconElement(net, 15));
       const netTitle = el('strong', null, net);
       netTitle.style.color = palette[net];
+      netTitleWrap.append(netTitle);
       const badge = el('span', 'studio-quality-badge', val != null ? classLabels[cls] || 'Verificado' : 'Sem coleta');
-      top.append(netTitle, badge);
+      top.append(netTitleWrap, badge);
       card.append(top);
 
       const mainMetric = el('div', 'studio-net-main');
@@ -1736,9 +1779,16 @@
           ? 'Oportunidade em estágio inicial de expansão'
           : 'Acompanhamento de catálogo e praças regionais';
 
+    const crossMediaTxt =
+      sumMeta?.growingNetworksCount >= 2
+        ? `Crescimento simultâneo em ${sumMeta.growingNetworksCount} plataformas (${sumMeta.growingNetworks.join(', ')})`
+        : sumMeta?.growingNetworksCount === 1
+          ? `Tração concentrada em ${sumMeta.growingNetworks[0]}`
+          : `${verifiedNets.length} plataforma(s) monitorada(s)`;
+
     for (const [kTitle, kVal, kSub] of [
-      ['Indicador de Crescimento', sumMeta?.growthClassBadge?.label || 'Monitorado', `Velocidade no período: ${growthSpeedTxt}`],
-      ['Plataforma de Maior Destaque', bestNetTxt, `${verifiedNets.length} plataforma(s) com presença confirmada (${verifiedNets.join(', ') || '—'})`],
+      ['Indicador de Crescimento & Aceleração', sumMeta?.growthClassBadge?.label || 'Monitorado', `Velocidade no período: ${growthSpeedTxt}`],
+      ['Cruzamento entre Mídias', bestNetTxt, crossMediaTxt],
       ['Tendência Identificada', sumMeta?.stageBadge?.label || 'Catálogo', `Período auditado: ${effPeriodStr}`],
       ['Potencial de Prospecção', potentialTxt, `Confiabilidade: ${sumMeta?.reliabilityLabel || 'Verificado'}`]
     ]) {
@@ -1773,7 +1823,10 @@
       ['TikTok', 'followers', 'Seguidores']
     ]) {
       const tr = el('tr');
-      const tdN = el('td', null, `${net} · ${label}`);
+      const tdN = el('td');
+      const tdNWrap = el('span', 'studio-th-media-wrap');
+      tdNWrap.append(createMediaIconElement(net, 13), el('span', null, `${net} · ${label}`));
+      tdN.append(tdNWrap);
       tdN.style.color = palette[net];
       const v1 = s1[net]?.[k]?.value != null ? format(s1[net][k].value) : 'Sem coleta';
       const v2 = s2[net]?.[k]?.value != null ? format(s2[net][k].value) : 'Sem coleta';
@@ -1948,9 +2001,10 @@
       for (const net of getActiveNetworksList()) {
         const m = a.media?.[net];
         if (m?.value != null) {
-          const pill = el('span', 'studio-evo-chip', `${net}: ${formatCompact(m.value)}`);
+          const pill = el('span', 'studio-evo-chip studio-th-media-wrap');
           pill.style.borderColor = palette[net];
           pill.style.color = '#fafafa';
+          pill.append(createMediaIconElement(net, 11), el('span', null, `${net}: ${formatCompact(m.value)}`));
           netsWrap.append(pill);
         }
       }
@@ -2040,8 +2094,10 @@
 
       const kpi = el('div', 'studio-media-compare-kpi');
       kpi.style.borderTop = `2.5px solid ${palette[net] || '#00f0ff'}`;
+      const kpiHead = el('small', 'studio-th-media-wrap');
+      kpiHead.append(createMediaIconElement(net, 12), el('span', null, `${net} (${netCount} talentos no recorte)`));
       kpi.append(
-        el('small', null, `${net} (${netCount} talentos no recorte)`),
+        kpiHead,
         el('strong', null, `${formatCompact(netReachSum)} alcance somado`),
         (() => {
           const sp = el(
@@ -2064,7 +2120,11 @@
     const trH = el('tr');
     trH.append(el('th', null, 'Talento / Categoria'));
     for (const net of activeNets) {
-      trH.append(el('th', null, `${net} (Base + Crescimento)`));
+      const thM = el('th');
+      const thMWrap = el('span', 'studio-th-media-wrap');
+      thMWrap.append(createMediaIconElement(net, 13), el('span', null, `${net} (Base + Crescimento)`));
+      thM.append(thMWrap);
+      trH.append(thM);
     }
     trH.append(
       el('th', null, 'Mídia Líder em Alcance & Share (%)'),
@@ -2304,6 +2364,15 @@
         gValLine.style.color = '#94a3b8';
       }
       colGrowth.append(gBadge, gValLine);
+      if (meta.growingNetworksCount >= 2) {
+        const crossBadge = el(
+          'span',
+          'studio-cross-media-badge',
+          `⚡ Crescimento simultâneo em ${meta.growingNetworksCount} mídias`
+        );
+        crossBadge.title = `Tração cruzada confirmada em: ${meta.growingNetworks.join(', ')}`;
+        colGrowth.append(crossBadge);
+      }
 
       // 4. Plataformas identificadas (respeitando a natureza de cada métrica)
       const colPlatforms = el('div', 'studio-disc-col studio-disc-platforms');
@@ -2312,14 +2381,13 @@
         const m = a.media?.[net];
         if (!m || m.value == null) continue;
         const pChip = el('span', 'studio-disc-plat-chip');
-        const pDot = el('span', 'dot');
-        pDot.style.background = MEDIA_BRAND_COLORS[net] || palette[net];
+        const pIcon = createMediaIconElement(net, 13);
         const pTxt = el(
           'span',
           null,
           `${net}: ${m.formatted || formatCompact(m.value)}${m.growth_pct != null ? ` (${m.growth_pct > 0 ? '+' : ''}${m.growth_pct.toFixed(1).replace('.', ',')}%)` : ''}`
         );
-        pChip.append(pDot, pTxt);
+        pChip.append(pIcon, pTxt);
         platPills.append(pChip);
       }
       if (!platPills.children.length) {
@@ -2409,7 +2477,17 @@
 
       const tdPlats = el('td');
       const linkedNets = ALL_NETWORKS.filter(n => a.media?.[n]?.value != null && activeNets.includes(n));
-      tdPlats.textContent = linkedNets.length ? `${linkedNets.join(' · ')} (${linkedNets.length})` : 'Catálogo inicial';
+      if (linkedNets.length) {
+        const monPlatsWrap = el('div', 'studio-disc-plat-pills');
+        for (const n of linkedNets) {
+          const mp = el('span', 'studio-disc-plat-chip');
+          mp.append(createMediaIconElement(n, 12), el('span', null, n));
+          monPlatsWrap.append(mp);
+        }
+        tdPlats.append(monPlatsWrap);
+      } else {
+        tdPlats.textContent = 'Catálogo inicial';
+      }
       tr.append(tdPlats);
 
       const tdHist = el('td');
@@ -2647,6 +2725,7 @@
     for (const netName of activeNets) {
       removableTags.push({
         label: netName,
+        mediaNet: netName,
         dotColor: MEDIA_BRAND_COLORS[netName],
         onRemove: () => {
           selectedNetworks.delete(netName);
@@ -2684,7 +2763,9 @@
     } else {
       for (const item of removableTags) {
         const tagEl = el('span', 'studio-tag');
-        if (item.dotColor) {
+        if (item.mediaNet) {
+          tagEl.append(createMediaIconElement(item.mediaNet, 12));
+        } else if (item.dotColor) {
           const d = el('span', 'studio-tag-dot');
           d.style.background = item.dotColor;
           tagEl.append(d);
@@ -2782,7 +2863,11 @@
       };
       tr.append(el('th', null, 'Artista & Estágio'));
       for (const net of activeNets) {
-        tr.append(el('th', null, netColTitles[net] || net));
+        const thNet = el('th');
+        const thWrap = el('span', 'studio-th-media-wrap');
+        thWrap.append(createMediaIconElement(net, 13), el('span', null, netColTitles[net] || net));
+        thNet.append(thWrap);
+        tr.append(thNet);
       }
       tr.append(
         el('th', null, isMediaSubsetActive() ? `Soma (${activeNets.join(' + ')}) & Crescimento` : 'Soma Consolidada & Crescimento'),
@@ -2974,9 +3059,6 @@
     periodEndDate = '';
     updateDateTriggerLabel();
     selectedRangePresets.clear();
-    selectedRangePresets.add('0_50k');
-    selectedRangePresets.add('50k_100k');
-    selectedRangePresets.add('100k_200k');
     quickCustomMinInp.value = '';
     quickCustomMaxInp.value = '';
     syncRangeControlsFromCheckboxes();
@@ -3057,9 +3139,26 @@
       if (activeCategoryId) cp.set('category', activeCategoryId);
       if (periodStartDate) cp.set('start', periodStartDate);
       if (periodEndDate) cp.set('end', periodEndDate);
+      const crossPath = '/api/radar/cross-summary?' + cp;
+      const fetchCrossShared = () => {
+        const nowMs = Date.now();
+        const cache = window.__radarCrossSummaryCache;
+        if (cache && cache.path === crossPath && nowMs - cache.ts < 4000 && cache.promise) {
+          return cache.promise.then(d => ({ ok: true, json: async () => structuredClone(d) }));
+        }
+        const p = fetch(crossPath, { cache: 'no-store' }).then(async r => {
+          if (!r.ok) throw Error(`API ${r.status}`);
+          return r.json();
+        });
+        window.__radarCrossSummaryCache = { path: crossPath, ts: nowMs, promise: p };
+        p.catch(() => {
+          if (window.__radarCrossSummaryCache?.promise === p) window.__radarCrossSummaryCache = null;
+        });
+        return p.then(d => ({ ok: true, json: async () => structuredClone(d) }));
+      };
       const [response, crossRes] = await Promise.all([
         fetch('/api/current-media', { cache: 'no-store' }).catch(() => null),
-        fetch('/api/radar/cross-summary?' + cp, { cache: 'no-store' })
+        fetchCrossShared().catch(err => ({ ok: false, status: err.message }))
       ]);
       if (!crossRes || !crossRes.ok) throw Error(`API ${crossRes?.status || 503}`);
       const crossData = await crossRes.json();

@@ -323,7 +323,7 @@ export function createRadarServer({
         return;
       }
 
-      if (path === '/api/discoveries/rising') {
+      if (path === '/api/discoveries/rising' || path === '/api/rising') {
         if (!database) {
           res.writeHead(503).end();
           return;

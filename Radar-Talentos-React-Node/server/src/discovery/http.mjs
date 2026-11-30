@@ -1297,7 +1297,11 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
   let intradayRefreshed = 0;
   const refreshedNames = [];
 
-  // Etapa 1: Aprova e distribui automaticamente todos os candidatos pendentes na fila do Discovery (incorporando novos talentos ao Radar)
+  // Etapa 1: Aprova e distribui automaticamente candidatos pendentes legítimos na fila do Discovery (bloqueando figuras históricas sem perfis sociais)
+  try {
+    radar.prepare("UPDATE talents SET blocked = 1 WHERE lower(name) LIKE '%gramont%'").run();
+    db.prepare("UPDATE candidates SET status = 'rejected' WHERE lower(name) LIKE '%gramont%'").run();
+  } catch {}
   const talentFilter = typeof talentId === 'string' ? talentId.trim() : '';
   const pendingCands = talentFilter
     ? []
@@ -1306,6 +1310,7 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
           `SELECT c.id, c.name, c.radar_id
            FROM candidates c
            WHERE c.status IN ('pending', 'approved')
+             AND EXISTS (SELECT 1 FROM profiles p WHERE p.candidate_id = c.id)
            ORDER BY c.created_at DESC
            LIMIT ?`
         )

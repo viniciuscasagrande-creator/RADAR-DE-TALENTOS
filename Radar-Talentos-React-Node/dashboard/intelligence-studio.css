@@ -296,6 +296,51 @@
   box-shadow: 0 0 8px var(--c, #a78bfa);
 }
 
+.talent-home .studio-media-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.talent-home .studio-chip:not(.is-checked):not([aria-pressed="true"]) .studio-media-icon-wrap {
+  opacity: 0.65;
+}
+
+.talent-home .studio-chip.is-checked .studio-media-icon-wrap,
+.talent-home .studio-chip[aria-pressed="true"] .studio-media-icon-wrap {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+.talent-home .studio-media-svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.talent-home .studio-net-title-wrap,
+.talent-home .studio-th-media-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.talent-home .studio-cross-media-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+  width: fit-content;
+}
+
 /* 4. Segunda Linha: Porte (seguidores) + Campos Mín/Máx colapsáveis */
 .talent-home .studio-porte-section {
   margin-top: 12px;

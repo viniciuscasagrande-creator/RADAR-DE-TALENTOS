@@ -1,7 +1,23 @@
 'use strict';
 const $=id=>document.getElementById(id),form=$('filters'),field=n=>form.elements.namedItem(n),fmt=n=>Number(n).toLocaleString('pt-BR');
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
-async function get(path){const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||`Consulta indisponível (HTTP ${r.status})`);return r.json()}
+async function get(path){
+ if(typeof window!=='undefined'&&path.startsWith('/api/radar/cross-summary?')){
+  const nowMs=Date.now();
+  const cache=window.__radarCrossSummaryCache;
+  if(cache&&cache.path===path&&nowMs-cache.ts<4000&&cache.promise){
+   return cache.promise.then(d=>structuredClone(d));
+  }
+  const p=fetch(path,{cache:'no-store'}).then(async r=>{
+   if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||`Consulta indisponível (HTTP ${r.status})`);
+   return r.json();
+  });
+  window.__radarCrossSummaryCache={path,ts:nowMs,promise:p};
+  p.catch(()=>{if(window.__radarCrossSummaryCache?.promise===p)window.__radarCrossSummaryCache=null;});
+  return p.then(d=>structuredClone(d));
+ }
+ const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||`Consulta indisponível (HTTP ${r.status})`);return r.json()
+}
 function options(select,rows,blank){const old=select.value;select.replaceChildren(new Option(blank,''),...rows.map(r=>new Option(r.name,r.id)));if([...select.options].some(o=>o.value===old))select.value=old}
 function table(id,headers,rows){const target=$(id);if(!rows.length){target.replaceChildren(el('p','Nenhum registro neste recorte.'));return}const t=el('table'),head=el('thead'),tr=el('tr');headers.forEach(h=>tr.append(el('th',h)));head.append(tr);t.append(head);const body=el('tbody');for(const row of rows){const tr=el('tr');for(const v of row){const td=el('td');td.append(v instanceof Node?v:document.createTextNode(String(v??'—')));tr.append(td)}body.append(tr)}t.append(body);target.replaceChildren(t)}
 function bars(id,rows,onClickRow=null,suffix=''){const target=$(id);if(!target)return;target.replaceChildren();if(!rows.length){target.append(el('p','Sem registros.'));return}const max=Math.max(1,...rows.map(r=>r.value));for(const r of rows){const line=el('div');line.className=onClickRow?'bar interactive-bar':'bar';const p=el('progress');p.max=max;p.value=r.value;line.append(el('span',r.name),p,el('span',fmt(r.value)+suffix));if(onClickRow){line.title='Clique para focar no mapa: '+r.name;line.addEventListener('click',()=>onClickRow(r));}target.append(line)}}

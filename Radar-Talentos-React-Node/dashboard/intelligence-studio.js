@@ -22,137 +22,61 @@
   section.setAttribute('aria-label', 'Painel consolidado da Visão Geral, Ficha 360 e Talentos em Crescimento');
 
   // =========================================================================
-  // BLOCO 1: CABEÇALHO & BARRA DE FILTROS DIRETOS (GRADE 4x2 SIMÉTRICA)
+  // BLOCO 1: CABEÇALHO & BARRA DE FILTROS REFORMULADA (BAIXA DENSIDADE + CHIPS)
   // =========================================================================
   const header = el('header', 'studio-header');
   header.id = 'studio-filters-bar';
 
-  const headerTop = el('div', 'studio-header-top');
-  const heading = el('div');
-  heading.append(
-    el('span', 'studio-eyebrow', 'VISÃO GERAL UNIFICADA · FOCO EM DESCOBERTA DE TALENTOS EM CRESCIMENTO (0 A 200 MIL) & PORTE PERSONALIZADO'),
-    el('h2', null, 'Panorama de Talentos — Descoberta em Crescimento, 5 Mídias & Ficha 360°'),
-    el(
-      'p',
-      null,
-      'Marque uma ou mais faixas de seguidores no Porte rápido (0 a 50 mil, 50 mil a 100 mil, 100 mil a 200 mil ou Personalizado editável) para descobrir quem está em crescimento antes do mainstream, ou consulte a base consolidada.'
-    )
+  // 1. Linha Superior: Eyebrow + Título com Tooltip "?" à esquerda | "Limpar filtros" (link) + "Atualizar" (primário) à direita
+  const headerTop = el('div', 'studio-top-row');
+  const heading = el('div', 'studio-title-wrap');
+  const eyebrowEl = el('span', 'studio-eyebrow', 'VISÃO GERAL · FOCO EM DESCOBERTA (0 A 200 MIL)');
+  const h2El = el('h2', null, 'Panorama de Talentos — Descoberta em Crescimento ');
+  const helpTip = el('span', 'studio-help-tip', '?');
+  helpTip.tabIndex = 0;
+  helpTip.setAttribute(
+    'data-tip',
+    'Escolha uma ou mais faixas de seguidores para descobrir quem está em crescimento antes do mainstream, ou consulte a base consolidada nas 5 mídias.'
   );
+  helpTip.setAttribute(
+    'aria-label',
+    'Ajuda: Escolha uma ou mais faixas de seguidores para descobrir quem está em crescimento antes do mainstream, ou consulte a base consolidada.'
+  );
+  h2El.append(helpTip);
+  heading.append(eyebrowEl, h2El);
 
-  // Atalhos rápidos de Faixa de Seguidores com Checkboxes (foco em descoberta: 0-50k, 50k-100k, 100k-200k + Editável + Consolidados)
-  const rangeQuickBar = el('div', 'studio-range-pills');
-  const rangeLabel = el('small', null, 'Porte rápido:');
-  rangeLabel.style.color = '#c4b5fd';
-  rangeLabel.style.fontWeight = '700';
-  rangeLabel.style.fontSize = '11.5px';
-  rangeQuickBar.append(rangeLabel);
+  const topActions = el('div', 'studio-top-actions');
+  const clearFiltersBtn = el('button', 'studio-clear-link', 'Limpar filtros');
+  clearFiltersBtn.type = 'button';
+  clearFiltersBtn.id = 'studio-clear-filters-btn';
+  const refresh = el('button', 'studio-button', '↻ Atualizar');
+  refresh.type = 'button';
+  refresh.id = 'studio-refresh-btn';
+  topActions.append(clearFiltersBtn, refresh);
+  headerTop.append(heading, topActions);
 
-  const selectedRangePresets = new Set(['0_50k', '50k_100k', '100k_200k']);
-  const rangeCheckConfigs = [
-    { id: '0_50k', label: '🌱 0 a 50 mil', min: 0, max: 50_000 },
-    { id: '50k_100k', label: '📈 50 mil a 100 mil', min: 50_000, max: 100_000 },
-    { id: '100k_200k', label: '⚡ 100 mil a 200 mil', min: 100_000, max: 200_000 },
-    { id: 'custom', label: '✏️ Editável (Personalizado)', min: null, max: null },
-    { id: 'consolidated', label: '⭐ Consolidados (+200 mil)', min: 200_000, max: Infinity }
-  ];
-
-  const rangeQuickCheckboxes = new Map();
-  const quickCustomMinInp = el('input');
-  quickCustomMinInp.type = 'number';
-  quickCustomMinInp.min = '0';
-  quickCustomMinInp.step = '10000';
-  quickCustomMinInp.placeholder = 'Mín (ex: 20000)';
-  quickCustomMinInp.title = 'Quantidade mínima de seguidores na consulta editável';
-
-  const quickCustomMaxInp = el('input');
-  quickCustomMaxInp.type = 'number';
-  quickCustomMaxInp.min = '0';
-  quickCustomMaxInp.step = '10000';
-  quickCustomMaxInp.placeholder = 'Máx (ex: 350000)';
-  quickCustomMaxInp.title = 'Quantidade máxima de seguidores na consulta editável';
-
-  for (const cfg of rangeCheckConfigs) {
-    const lbl = el('label', 'studio-range-check');
-    lbl.dataset.rangePreset = cfg.id;
-    const chk = el('input');
-    chk.type = 'checkbox';
-    chk.checked = selectedRangePresets.has(cfg.id);
-    if (chk.checked) lbl.classList.add('is-checked');
-    const txt = el('span', null, cfg.label);
-    lbl.append(chk, txt);
-
-    if (cfg.id === 'custom') {
-      const customBox = el('span', 'studio-range-custom-inputs');
-      customBox.append(quickCustomMinInp, el('span', null, 'até'), quickCustomMaxInp);
-      customBox.addEventListener('click', e => {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-      lbl.append(customBox);
-    }
-
-    chk.addEventListener('change', () => {
-      if (chk.checked) {
-        selectedRangePresets.add(cfg.id);
-      } else {
-        selectedRangePresets.delete(cfg.id);
-      }
-      syncRangeControlsFromCheckboxes();
-      const filteredNow = getFilteredAndSortedArtists();
-      if (!selectedFilterArtistId && filteredNow.length && !filteredNow.some(x => x.artist.id === activeFichaTalentId)) {
-        activeFichaTalentId = filteredNow[0].artist.id;
-        loadFicha360();
-      }
-      render();
-    });
-
-    rangeQuickCheckboxes.set(cfg.id, { chk, lbl, cfg });
-    rangeQuickBar.append(lbl);
-  }
-
-  const syncCustomFromInline = () => {
-    selectedRangePresets.add('custom');
-    const customEntry = rangeQuickCheckboxes.get('custom');
-    if (customEntry) {
-      customEntry.chk.checked = true;
-      customEntry.lbl.classList.add('is-checked');
-    }
-    minFollowersInp.value = quickCustomMinInp.value;
-    maxFollowersInp.value = quickCustomMaxInp.value;
-    followerRange.value = 'custom';
-    render();
-  };
-  quickCustomMinInp.addEventListener('input', syncCustomFromInline);
-  quickCustomMaxInp.addEventListener('input', syncCustomFromInline);
-
-  headerTop.append(heading, rangeQuickBar);
-  const activeFilterBanner = el('div', 'studio-active-filter');
-  activeFilterBanner.hidden = true;
-
-  const filterGrid = el('div', 'studio-filter-grid');
-
-  const makeFilterBox = (labelTxt, controlEl) => {
-    const lbl = el('div', 'studio-filter-card');
-    const sp = el('span', 'filter-label', labelTxt);
-    lbl.append(sp, controlEl);
-    return lbl;
-  };
-
-  // 1. Filtro de Artista (Filtra a tabela quando escolhido explicitamente)
+  // Controles principais: Artista, Período e Mídias (sempre visíveis em barra horizontal limpa)
   const artistPicker = el('select');
   artistPicker.id = 'studio-artist-picker';
   artistPicker.setAttribute('aria-label', 'Selecionar artista');
 
-  // 2. Filtro de Categoria
   const categorySelect = el('select');
   categorySelect.id = 'studio-category-picker';
   categorySelect.setAttribute('aria-label', 'Filtrar por categoria');
   categorySelect.append(new Option('Todas as 8 categorias', ''));
 
-  // 3. Filtro de Mídia (Múltipla Escolha: 1 a 5 mídias para Filtro & Comparativo)
+  // Mídias (1 a 5): Segmented control / Chips grandes com ponto colorido da marca
   const ALL_NETWORKS = ['Instagram', 'Spotify', 'Deezer', 'YouTube', 'TikTok'];
+  const MEDIA_BRAND_COLORS = {
+    Instagram: '#e1306c',
+    Spotify: '#1db954',
+    Deezer: '#a238ff',
+    YouTube: '#ff0000',
+    TikTok: '#25f4ee'
+  };
   const selectedNetworks = new Set(ALL_NETWORKS);
-  const mediaCheckRow = el('div', 'studio-media-checks-row');
+  const mediaCheckRow = el('div', 'studio-chip-row');
+  mediaCheckRow.id = 'studio-media-chips';
   const mediaCheckboxes = new Map();
   const network = { value: '' };
 
@@ -167,57 +91,135 @@
     return selectedNetworks.size > 0 && selectedNetworks.size < ALL_NETWORKS.length;
   }
 
-  for (const [netName, fullLabel] of [
-    ['Instagram', 'Instagram'],
-    ['Spotify', 'Spotify'],
-    ['Deezer', 'Deezer'],
-    ['YouTube', 'YouTube'],
-    ['TikTok', 'TikTok']
-  ]) {
-    const lbl = el('label', 'studio-media-check is-checked');
-    lbl.dataset.netCheck = netName;
-    lbl.title = `Marcar/desmarcar ${netName} para filtrar e comparar mídias`;
-    const chk = el('input');
-    chk.type = 'checkbox';
-    chk.checked = true;
-    const sp = el('span', null, fullLabel);
-    lbl.append(chk, sp);
+  for (const netName of ALL_NETWORKS) {
+    const chipBtn = el('button', 'studio-chip studio-media-chip is-checked');
+    chipBtn.type = 'button';
+    chipBtn.dataset.netCheck = netName;
+    chipBtn.setAttribute('aria-pressed', 'true');
+    chipBtn.style.setProperty('--c', MEDIA_BRAND_COLORS[netName] || '#a855f7');
+    chipBtn.title = `Ativar/desativar ${netName} para filtrar e comparar mídias`;
+    const dot = el('span', 'dot');
+    const sp = el('span', null, netName);
+    chipBtn.append(dot, sp);
 
-    chk.addEventListener('change', () => {
-      if (chk.checked) {
-        selectedNetworks.add(netName);
-      } else {
+    // Objeto compatível com .chk.checked para manter 100% de retrocompatibilidade
+    const chkProxy = { checked: true };
+    chipBtn.addEventListener('click', () => {
+      if (selectedNetworks.has(netName)) {
         selectedNetworks.delete(netName);
         if (selectedNetworks.size === 0) {
           for (const n of ALL_NETWORKS) selectedNetworks.add(n);
         }
+      } else {
+        selectedNetworks.add(netName);
       }
       network.value = selectedNetworks.size === 1 ? [...selectedNetworks][0] : '';
       render();
     });
 
-    mediaCheckboxes.set(netName, { chk, lbl });
-    mediaCheckRow.append(lbl);
+    mediaCheckboxes.set(netName, { chk: chkProxy, lbl: chipBtn });
+    mediaCheckRow.append(chipBtn);
   }
 
-  // 4. Filtro de Faixa de Quantidade de Seguidores / Alcance
+  // Porte (seguidores): Linha única de chips sem duplicidade com "Faixa de seguidores"
+  const selectedRangePresets = new Set(['0_50k', '50k_100k', '100k_200k']);
+  const rangeCheckConfigs = [
+    { id: '0_50k', label: '0 a 50 mil', min: 0, max: 50_000 },
+    { id: '50k_100k', label: '50 a 100 mil', min: 50_000, max: 100_000 },
+    { id: '100k_200k', label: '100 a 200 mil', min: 100_000, max: 200_000 },
+    { id: 'custom', label: 'Personalizado', min: null, max: null },
+    { id: 'consolidated', label: 'Consolidados (+200 mil)', min: 200_000, max: Infinity }
+  ];
+
+  const rangeQuickCheckboxes = new Map();
+  const porteChipsRow = el('div', 'studio-chip-row');
+  porteChipsRow.id = 'studio-porte-chips';
+
+  const quickCustomMinInp = el('input');
+  quickCustomMinInp.type = 'number';
+  quickCustomMinInp.min = '0';
+  quickCustomMinInp.step = '10000';
+  quickCustomMinInp.placeholder = '0';
+  quickCustomMinInp.title = 'Quantidade mínima de seguidores na consulta personalizada';
+
+  const quickCustomMaxInp = el('input');
+  quickCustomMaxInp.type = 'number';
+  quickCustomMaxInp.min = '0';
+  quickCustomMaxInp.step = '10000';
+  quickCustomMaxInp.placeholder = '200.000';
+  quickCustomMaxInp.title = 'Quantidade máxima de seguidores na consulta personalizada';
+
+  const customRangeInlineRow = el('div', 'studio-custom-range-row');
+  customRangeInlineRow.id = 'studio-custom-range-row';
+  customRangeInlineRow.append(
+    el('span', null, 'Mín.'),
+    quickCustomMinInp,
+    el('span', null, 'até'),
+    quickCustomMaxInp,
+    el('span', null, 'seguidores')
+  );
+
+  for (const cfg of rangeCheckConfigs) {
+    const isAct = selectedRangePresets.has(cfg.id);
+    const chipBtn = el('button', `studio-chip studio-porte-chip${isAct ? ' is-checked' : ''}`, cfg.label);
+    chipBtn.type = 'button';
+    chipBtn.dataset.rangePreset = cfg.id;
+    chipBtn.setAttribute('aria-pressed', String(isAct));
+
+    const chkProxy = { checked: isAct };
+    chipBtn.addEventListener('click', () => {
+      if (selectedRangePresets.has(cfg.id)) {
+        selectedRangePresets.delete(cfg.id);
+      } else {
+        selectedRangePresets.add(cfg.id);
+      }
+      syncRangeControlsFromCheckboxes();
+      const filteredNow = getFilteredAndSortedArtists();
+      if (!selectedFilterArtistId && filteredNow.length && !filteredNow.some(x => x.artist.id === activeFichaTalentId)) {
+        activeFichaTalentId = filteredNow[0].artist.id;
+        loadFicha360();
+      }
+      render();
+    });
+
+    rangeQuickCheckboxes.set(cfg.id, { chk: chkProxy, lbl: chipBtn, cfg });
+    porteChipsRow.append(chipBtn);
+  }
+
+  // Select em memória para manter sincronia interna sem exibir caixa duplicada
   const followerRange = el('select');
   followerRange.id = 'studio-follower-range';
-  followerRange.setAttribute('aria-label', 'Faixa de quantidade de seguidores');
   for (const [val, txt] of [
     ['multi_growth', 'Foco Descoberta: 0 a 200 mil (Em Crescimento)'],
-    ['0_50k', '0 a 50 mil (Novos Talentos / Descoberta)'],
-    ['50k_100k', '50 mil a 100 mil (Em Ascensão Inicial)'],
-    ['100k_200k', '100 mil a 200 mil (Em Expansão)'],
-    ['custom', 'Editável / Personalizado (Mínimo / Máximo)'],
-    ['consolidated', 'Artistas Consolidados (Acima de 200 mil)'],
-    ['all', 'Todos os portes (0 a Consolidados)']
+    ['0_50k', '0 a 50 mil'],
+    ['50k_100k', '50 a 100 mil'],
+    ['100k_200k', '100 a 200 mil'],
+    ['custom', 'Personalizado'],
+    ['consolidated', 'Consolidados (+200 mil)'],
+    ['all', 'Todos os portes']
   ]) {
     followerRange.append(new Option(txt, val));
   }
   followerRange.value = 'multi_growth';
 
-  // 5. Card de Período (Data Início e Data Final com Modal de Calendário Interativo)
+  const syncCustomFromInline = () => {
+    selectedRangePresets.add('custom');
+    const customEntry = rangeQuickCheckboxes.get('custom');
+    if (customEntry) {
+      customEntry.chk.checked = true;
+      customEntry.lbl.classList.add('is-checked');
+      customEntry.lbl.setAttribute('aria-pressed', 'true');
+    }
+    customRangeInlineRow.classList.add('is-open');
+    minFollowersInp.value = quickCustomMinInp.value;
+    maxFollowersInp.value = quickCustomMaxInp.value;
+    followerRange.value = 'custom';
+    render();
+  };
+  quickCustomMinInp.addEventListener('input', syncCustomFromInline);
+  quickCustomMaxInp.addEventListener('input', syncCustomFromInline);
+
+  // Período (Data Início e Data Final com Modal de Calendário Interativo)
   let periodStartDate = '';
   let periodEndDate = '';
   let availableCollectionDates = ['2026-10-19', '2026-11-03', '2026-11-11', '2026-11-18'];
@@ -509,22 +511,20 @@
 
   dateTriggerBtn.addEventListener('click', openPeriodCalendarModal);
 
-  // 6. Ordenação
+  // Ordenação, Limite e Comparar 2º artista (recolhidos em "Mais filtros")
   const sortSelect = el('select');
   sortSelect.id = 'studio-sort-picker';
   sortSelect.setAttribute('aria-label', 'Ordenar artistas por');
   for (const [val, txt] of [
-    ['growth_pct', 'Maior Crescimento Percentual (%)'],
-    ['growth_abs', 'Maior Ganho de Seguidores (+Absoluto)'],
-    ['total_reach', 'Maior Alcance Consolidado (Soma)'],
-    ['media_reach', 'Maior Alcance na Mídia Selecionada']
+    ['growth_pct', 'Maior crescimento %'],
+    ['growth_abs', 'Maior ganho absoluto (+seguidores)'],
+    ['total_reach', 'Maior alcance consolidado (soma)'],
+    ['media_reach', 'Maior alcance na mídia selecionada']
   ]) {
     sortSelect.append(new Option(txt, val));
   }
   sortSelect.value = 'growth_pct';
 
-  // 7. Quantidade exibida (Top 5, Top 10, Top 20, Top 50) + Comparar 2º artista (Dual Card)
-  const limitCompareWrap = el('div', 'studio-dual-row');
   const limitSelect = el('select');
   limitSelect.id = 'studio-limit-picker';
   limitSelect.setAttribute('aria-label', 'Quantidade de artistas exibidos no Top');
@@ -542,28 +542,69 @@
   const comparePicker = el('select');
   comparePicker.id = 'studio-compare-picker';
   comparePicker.setAttribute('aria-label', 'Comparar com 2º artista na Ficha 360°');
-  limitCompareWrap.append(limitSelect, comparePicker);
 
-  // 8. Ações Rápidas
-  const actionsWrap = el('div', 'studio-dual-row');
-  const clearFiltersBtn = el('button', 'secondary-button', '↺ Limpar Filtros');
-  clearFiltersBtn.type = 'button';
-  const refresh = el('button', 'studio-button', '↻ Atualizar');
-  refresh.type = 'button';
-  actionsWrap.append(clearFiltersBtn, refresh);
+  // Helper para criar campo leve sem caixa pesada (label discreto + controle)
+  const makeCleanField = (labelTxt, controlEl, extraCls = '') => {
+    const wrap = el('div', `studio-field${extraCls ? ' ' + extraCls : ''}`);
+    const lbl = el('span', 'studio-field-label', labelTxt);
+    wrap.append(lbl, controlEl);
+    return wrap;
+  };
 
-  filterGrid.append(
-    makeFilterBox('1. Artista (Filtra Tela & Mapa)', artistPicker),
-    makeFilterBox('2. Categoria Artística', categorySelect),
-    makeFilterBox('3. Mídias Analisadas (1 a 5 Mídias)', mediaCheckRow),
-    makeFilterBox('4. Faixa de Seguidores / Porte', followerRange),
-    makeFilterBox('5. Período (Data Início e Data Final)', dateTriggerBtn),
-    makeFilterBox('6. Ordenar Ranking Por', sortSelect),
-    makeFilterBox('7. Limite / Comparar 2º Artista', limitCompareWrap),
-    makeFilterBox('8. Execução & Limpeza', actionsWrap)
+  // Linha Principal: Artista | Período | Mídias (1 a 5)
+  const primaryRow = el('div', 'studio-primary-row');
+  primaryRow.append(
+    makeCleanField('Artista', artistPicker, 'studio-field-artist'),
+    makeCleanField('Período', dateTriggerBtn, 'studio-field-period'),
+    makeCleanField('Mídias (1 a 5)', mediaCheckRow, 'studio-field-medias')
   );
 
-  header.append(headerTop, filterGrid, activeFilterBanner);
+  // Segunda Linha: Porte (seguidores) — única linha de chips + campos Mín/Máx colapsáveis ao clicar em "Personalizado"
+  const porteSection = el('div', 'studio-porte-section');
+  porteSection.append(
+    makeCleanField('Porte (seguidores)', porteChipsRow, 'studio-field-porte'),
+    customRangeInlineRow
+  );
+
+  // Seção Colapsável "Mais filtros" (Categoria artística, Ordenar ranking por, Limite, Comparar com)
+  const moreSection = el('div', 'studio-more-section');
+  const moreToggleBtn = el('button', 'studio-more-toggle');
+  moreToggleBtn.type = 'button';
+  moreToggleBtn.id = 'studio-more-btn';
+  moreToggleBtn.setAttribute('aria-expanded', 'false');
+  const moreCaret = el('i', 'studio-more-caret', '▸');
+  const moreBtnLabel = el('span', null, ' Mais filtros ');
+  const moreSummarySpan = el('span', 'studio-more-summary', '(Todas as 8 categorias · Maior crescimento % · Top 20)');
+  moreSummarySpan.id = 'studio-more-summary';
+  moreToggleBtn.append(moreCaret, moreBtnLabel, moreSummarySpan);
+
+  const moreBody = el('div', 'studio-more-body');
+  moreBody.id = 'studio-more-body';
+  moreBody.append(
+    makeCleanField('Categoria artística', categorySelect),
+    makeCleanField('Ordenar ranking por', sortSelect),
+    makeCleanField('Limite', limitSelect),
+    makeCleanField('Comparar com', comparePicker)
+  );
+
+  moreToggleBtn.addEventListener('click', () => {
+    const isExpanded = moreToggleBtn.getAttribute('aria-expanded') === 'true';
+    moreToggleBtn.setAttribute('aria-expanded', String(!isExpanded));
+    moreBody.classList.toggle('is-open', !isExpanded);
+  });
+  moreSection.append(moreToggleBtn, moreBody);
+
+  // Barra Unificada de Filtros Ativos (Chips removíveis com × + Contador de talentos encontrados)
+  const activeFilterBanner = el('div', 'studio-status-bar');
+  activeFilterBanner.setAttribute('role', 'status');
+  activeFilterBanner.setAttribute('aria-live', 'polite');
+  const activeTagsBox = el('div', 'studio-active-tags');
+  activeTagsBox.id = 'studio-active-tags';
+  const foundCountSpan = el('span', 'studio-found-count', '0 talentos encontrados');
+  foundCountSpan.id = 'studio-found-count';
+  activeFilterBanner.append(activeTagsBox, foundCountSpan);
+
+  header.append(headerTop, primaryRow, porteSection, moreSection, activeFilterBanner);
 
   // =========================================================================
   // BLOCO 2: FICHA 360° OFICIAL DO ARTISTA SELECIONADO (4 CARDS + GRÁFICO)
@@ -794,7 +835,9 @@
       const checked = selectedRangePresets.has(id);
       entry.chk.checked = checked;
       entry.lbl.classList.toggle('is-checked', checked);
+      entry.lbl.setAttribute('aria-pressed', String(checked));
     }
+    customRangeInlineRow.classList.toggle('is-open', selectedRangePresets.has('custom'));
 
     if (
       selectedRangePresets.size === 3 &&
@@ -1840,18 +1883,33 @@
     mediaComparePanel.append(wrap);
   }
 
+  function updateMoreFiltersSummary() {
+    const catTxt = categorySelect.selectedOptions?.[0]?.textContent || 'Todas as 8 categorias';
+    const ordTxt = sortSelect.selectedOptions?.[0]?.textContent || 'Maior crescimento %';
+    const limTxt = limitSelect.selectedOptions?.[0]?.textContent || 'Top 20';
+    const cmpVal = comparePicker.value;
+    const cmpTxt = cmpVal
+      ? ` · vs. ${(comparePicker.selectedOptions?.[0]?.textContent || '').replace(/^★\s*/, '').replace(/\s*\([^)]*\)$/, '')}`
+      : '';
+    moreSummarySpan.textContent = `(${catTxt} · ${ordTxt} · ${limTxt}${cmpTxt})`;
+  }
+
   function render() {
     const activeNets = getActiveNetworksList();
     for (const [netName, entry] of mediaCheckboxes.entries()) {
       const checked = selectedNetworks.has(netName);
       entry.chk.checked = checked;
       entry.lbl.classList.toggle('is-checked', checked);
+      entry.lbl.setAttribute('aria-pressed', String(checked));
     }
     for (const [id, entry] of rangeQuickCheckboxes.entries()) {
       const checked = selectedRangePresets.has(id);
       entry.chk.checked = checked;
       entry.lbl.classList.toggle('is-checked', checked);
+      entry.lbl.setAttribute('aria-pressed', String(checked));
     }
+    customRangeInlineRow.classList.toggle('is-open', selectedRangePresets.has('custom'));
+
     for (const nb of chartNetBtns) {
       const isAct = (!nb.dataset.netTab && activeNets.length === ALL_NETWORKS.length) || (activeNets.length === 1 && nb.dataset.netTab === activeNets[0]);
       nb.setAttribute('aria-pressed', String(isAct));
@@ -1867,7 +1925,7 @@
     // Atualiza o seletor "Comparar 2º Artista" com os artistas que atendem aos filtros ativos acima
     const prevComp = comparePicker.value;
     comparePicker.replaceChildren();
-    comparePicker.append(new Option('Comparar: sem 2º artista', ''));
+    comparePicker.append(new Option('Sem 2º artista', ''));
     for (const { artist: a, meta } of filteredList) {
       const gInfo = meta.relevantGrowthPct > -999 ? ` (${meta.relevantGrowthPct > 0 ? '+' : ''}${meta.relevantGrowthPct.toFixed(1).replace('.', ',')}%)` : '';
       comparePicker.append(new Option(`★ ${a.name}${gInfo}`, a.id));
@@ -1876,61 +1934,130 @@
       comparePicker.value = prevComp;
     }
 
+    updateMoreFiltersSummary();
     renderMediaComparisonPanel(rowsToRender);
 
-    const isDefaultGrowthFocus =
-      selectedRangePresets.size === 3 &&
-      selectedRangePresets.has('0_50k') &&
-      selectedRangePresets.has('50k_100k') &&
-      selectedRangePresets.has('100k_200k');
-
-    const activeChips = [];
-    if (activeCategoryId) activeChips.push(`Categoria: ${activeCategoryName || activeCategoryId}`);
-    if (isMediaSubsetActive()) {
-      activeChips.push(`Mídias Comparadas (${activeNets.length}): ${activeNets.join(' × ')}`);
-    }
-    if (periodStartDate || periodEndDate) {
-      activeChips.push(`Período: ${formatBrDate(periodStartDate || availableCollectionDates[0])} → ${formatBrDate(periodEndDate || availableCollectionDates.at(-1))}`);
-    }
-    if (!isDefaultGrowthFocus && selectedRangePresets.size > 0) {
-      const rangeNames = [];
-      if (selectedRangePresets.has('0_50k')) rangeNames.push('0 a 50 mil');
-      if (selectedRangePresets.has('50k_100k')) rangeNames.push('50 mil a 100 mil');
-      if (selectedRangePresets.has('100k_200k')) rangeNames.push('100 mil a 200 mil');
-      if (selectedRangePresets.has('consolidated')) rangeNames.push('Consolidados (+200 mil)');
-      if (selectedRangePresets.has('custom')) {
-        const minS = (quickCustomMinInp.value || minFollowersInp.value) ? formatCompact(Number(quickCustomMinInp.value || minFollowersInp.value)) : '0';
-        const maxS = (quickCustomMaxInp.value || maxFollowersInp.value) ? formatCompact(Number(quickCustomMaxInp.value || maxFollowersInp.value)) : 'Sem limite';
-        rangeNames.push(`Editável (${minS} até ${maxS})`);
-      }
-      if (rangeNames.length) activeChips.push(`Faixas: ${rangeNames.join(' + ')}`);
-    }
+    // Barra de Status com Chips Removíveis (clique no × para tirar) e Contador de Talentos
+    const removableTags = [];
     if (selectedFilterArtistId) {
       const selArt = crossArtists.find(a => a.id === selectedFilterArtistId);
-      if (selArt) activeChips.push(`Artista Filtrado: ${selArt.name}`);
+      removableTags.push({
+        label: selArt ? selArt.name : selectedFilterArtistId,
+        onRemove: () => {
+          selectedFilterArtistId = '';
+          activeSearchQuery = '';
+          artistPicker.value = '';
+          const quickInp = document.getElementById('artist-quick-search');
+          if (quickInp) quickInp.value = '';
+          const mainTalentSel = document.querySelector('#filters select[name="talent"]');
+          if (mainTalentSel) mainTalentSel.value = '';
+          render();
+          loadFicha360();
+        }
+      });
     } else if (activeSearchQuery) {
-      activeChips.push(`Busca por Nome: "${activeSearchQuery}"`);
+      removableTags.push({
+        label: `Busca: "${activeSearchQuery}"`,
+        onRemove: () => {
+          activeSearchQuery = '';
+          selectedFilterArtistId = '';
+          artistPicker.value = '';
+          const quickInp = document.getElementById('artist-quick-search');
+          if (quickInp) quickInp.value = '';
+          render();
+          loadFicha360();
+        }
+      });
     }
 
-    if (activeChips.length) {
-      activeFilterBanner.hidden = false;
-      activeFilterBanner.replaceChildren();
-      activeFilterBanner.append(
-        el('span', null, `🔍 Filtros Ativos (${filteredList.length} talentos encontrados): ${activeChips.join(' · ')}`),
-        (() => {
-          const clr = el('button', 'secondary-button', '✕ Mostrar Todos os Talentos');
-          clr.type = 'button';
-          clr.style.height = '24px';
-          clr.style.padding = '0 9px';
-          clr.style.fontSize = '11px';
-          clr.addEventListener('click', () => resetAllStudioFilters());
-          return clr;
-        })()
-      );
-    } else {
-      activeFilterBanner.hidden = true;
-      activeFilterBanner.replaceChildren();
+    if (activeCategoryId) {
+      removableTags.push({
+        label: `Categoria: ${activeCategoryName || activeCategoryId}`,
+        onRemove: () => {
+          if (typeof window.setRadarCategoryFilter === 'function') {
+            window.setRadarCategoryFilter('', '');
+          } else {
+            activeCategoryId = '';
+            activeCategoryName = '';
+            categorySelect.value = '';
+            load(true);
+          }
+        }
+      });
     }
+
+    if (periodStartDate || periodEndDate) {
+      const pLbl = `${formatBrDate(periodStartDate || availableCollectionDates[0])} → ${formatBrDate(periodEndDate || availableCollectionDates.at(-1))}`;
+      removableTags.push({
+        label: `Período: ${pLbl}`,
+        onRemove: () => {
+          periodStartDate = '';
+          periodEndDate = '';
+          updateDateTriggerLabel();
+          load(false);
+        }
+      });
+    }
+
+    // Mídias ativas como chips removíveis
+    for (const netName of activeNets) {
+      removableTags.push({
+        label: netName,
+        dotColor: MEDIA_BRAND_COLORS[netName],
+        onRemove: () => {
+          selectedNetworks.delete(netName);
+          if (selectedNetworks.size === 0) {
+            for (const n of ALL_NETWORKS) selectedNetworks.add(n);
+          }
+          network.value = selectedNetworks.size === 1 ? [...selectedNetworks][0] : '';
+          render();
+        }
+      });
+    }
+
+    // Faixas de Porte ativas como chips removíveis
+    for (const cfg of rangeCheckConfigs) {
+      if (!selectedRangePresets.has(cfg.id)) continue;
+      let rangeTagLabel = cfg.label;
+      if (cfg.id === 'custom') {
+        const minS = (quickCustomMinInp.value || minFollowersInp.value) ? formatCompact(Number(quickCustomMinInp.value || minFollowersInp.value)) : '0';
+        const maxS = (quickCustomMaxInp.value || maxFollowersInp.value) ? formatCompact(Number(quickCustomMaxInp.value || maxFollowersInp.value)) : 'Sem limite';
+        rangeTagLabel = `Personalizado (${minS}–${maxS})`;
+      }
+      removableTags.push({
+        label: rangeTagLabel,
+        onRemove: () => {
+          selectedRangePresets.delete(cfg.id);
+          syncRangeControlsFromCheckboxes();
+          render();
+        }
+      });
+    }
+
+    activeTagsBox.replaceChildren();
+    if (!removableTags.length) {
+      activeTagsBox.append(el('span', 'studio-tags-empty', 'Nenhum filtro ativo. Mostrando todos os talentos.'));
+    } else {
+      for (const item of removableTags) {
+        const tagEl = el('span', 'studio-tag');
+        if (item.dotColor) {
+          const d = el('span', 'studio-tag-dot');
+          d.style.background = item.dotColor;
+          tagEl.append(d);
+        }
+        tagEl.append(document.createTextNode(item.label));
+        const rmBtn = el('button', null, '×');
+        rmBtn.type = 'button';
+        rmBtn.setAttribute('aria-label', `Remover ${item.label}`);
+        rmBtn.title = `Remover filtro: ${item.label}`;
+        rmBtn.addEventListener('click', item.onRemove);
+        tagEl.append(rmBtn);
+        activeTagsBox.append(tagEl);
+      }
+    }
+
+    foundCountSpan.textContent =
+      filteredList.length === 1 ? '1 talento encontrado' : `${filteredList.length} talentos encontrados`;
 
     chart.replaceChildren();
     tableWrap.replaceChildren();
@@ -2380,9 +2507,18 @@
     loadFicha360();
   });
 
-  comparePicker.addEventListener('change', loadFicha360);
+  comparePicker.addEventListener('change', () => {
+    updateMoreFiltersSummary();
+    loadFicha360();
+  });
   clearFiltersBtn.addEventListener('click', resetAllStudioFilters);
-  refresh.addEventListener('click', () => load(false));
+  refresh.addEventListener('click', async () => {
+    await load(false);
+    refresh.textContent = 'Atualizado ✓';
+    setTimeout(() => {
+      refresh.textContent = '↻ Atualizar';
+    }, 1200);
+  });
 
   window.addEventListener('radar:quick-artist-search', ev => {
     activeSearchQuery = ev?.detail?.query?.trim() || '';

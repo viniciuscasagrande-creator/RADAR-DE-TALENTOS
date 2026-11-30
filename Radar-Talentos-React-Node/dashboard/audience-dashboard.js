@@ -79,6 +79,7 @@ function chooseState(uf){
  clearCities();
  const stateHub=(demographicsData?.items||[]).find(d=>d.uf===uf&&d.lat!=null)||catalog.find(c=>c.uf===uf&&c.lat!=null);
  if(stateHub){
+  activeTechnicalMarkerCode=String(stateHub.code);
   selected.add(String(stateHub.code));
   $('center-search').value=`${stateHub.name} / ${stateHub.uf}`;
   filterCenters(false);
@@ -90,6 +91,9 @@ function chooseState(uf){
  filterCities();
  updateQuickHubsHighlight();
  search();
+ if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+  window.dispatchEvent(new CustomEvent('radar:territory-selected',{detail:{uf,code:stateHub?.code||''}}));
+ }
  if(stateHub){
   $('map-territory-inspector')?.scrollIntoView({behavior:'smooth',block:'nearest'});
  }
@@ -99,6 +103,7 @@ function chooseCity(code,autoActivateRadius=true,openSimModalOnMapClick=false){
  const wasSelected=selected.has(codeStr);
  if(wasSelected&&!openSimModalOnMapClick){
   selected.delete(codeStr);
+  if(activeTechnicalMarkerCode===codeStr)activeTechnicalMarkerCode='';
   if(field('center').value===codeStr&&!selected.size){
    field('center').value='';
    $('center-search').value='';
@@ -108,6 +113,7 @@ function chooseCity(code,autoActivateRadius=true,openSimModalOnMapClick=false){
  }else if(selected.size<100){
   if(openSimModalOnMapClick)selected.clear();
   selected.add(codeStr);
+  activeTechnicalMarkerCode=codeStr;
   const cityObj=catalog.find(c=>String(c.code)===codeStr)||(demographicsData?.items||[]).find(d=>String(d.code)===codeStr);
   if(autoActivateRadius&&cityObj?.lat!=null){
    $('center-search').value=`${cityObj.name} / ${cityObj.uf}`;
@@ -127,6 +133,9 @@ function chooseCity(code,autoActivateRadius=true,openSimModalOnMapClick=false){
  selectedChips();
  updateQuickHubsHighlight();
  search();
+ if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+  window.dispatchEvent(new CustomEvent('radar:territory-selected',{detail:{code:activeTechnicalMarkerCode}}));
+ }
  if(openSimModalOnMapClick){
   openShowSimulatorModal(codeStr,field('talent')?.value||null,Number(field('radius')?.value)||100);
  }
@@ -151,6 +160,9 @@ function focusCommercialHub(code,radiusKm=100,openSimModal=false){
  selectedChips();
  updateQuickHubsHighlight();
  search();
+ if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+  window.dispatchEvent(new CustomEvent('radar:territory-selected',{detail:{code:String(cityObj.code),uf:cityObj.uf}}));
+ }
  if(openSimModal){
   openShowSimulatorModal(String(cityObj.code),field('talent')?.value||null,radiusKm);
  }else{
@@ -212,7 +224,7 @@ $('center-search').addEventListener('keydown',e=>{
   }
  }
 });
-$('clear-territory').addEventListener('click',()=>{field('region').value='';updateUF();field('uf').value='';field('center').value='';$('center-search').value='';field('radius').value='';$('radius-slider').value=0;clearCities();filterCities();filterCenters();updateQuickHubsHighlight();search()});
+$('clear-territory').addEventListener('click',()=>{activeTechnicalMarkerCode='';field('region').value='';updateUF();field('uf').value='';field('center').value='';$('center-search').value='';field('radius').value='';$('radius-slider').value=0;clearCities();filterCities();filterCenters();updateQuickHubsHighlight();search()});
 field('modality').addEventListener('change',()=>{field('submodality').value='';subs();search()});
 for(const key of ['submodality','category','talent'])field(key).addEventListener('change',searchOnChange);
 function searchOnChange(){
@@ -556,7 +568,7 @@ function svg(tag,attrs={}){const e=document.createElementNS('http://www.w3.org/2
 const project=([lon,lat])=>[20+(lon+75)*15,20+(6-lat)*13];
 
 let activeMapIndexFilter='all';
-let activeTechnicalMarkerCode='3550308';
+let activeTechnicalMarkerCode='';
 
 const FALLBACK_STRATEGIC_HUBS=[
  // Mega-Polos de Concentração (Sudeste + Brasília)
@@ -1105,6 +1117,7 @@ function ensureMapDirectControls(){
    if(ufSel.value){
     chooseState(ufSel.value);
    }else{
+    activeTechnicalMarkerCode='';
     field('region').value='';
     updateUF();
     field('uf').value='';
@@ -1116,6 +1129,9 @@ function ensureMapDirectControls(){
     filterCities();
     filterCenters(false);
     search();
+    if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+     window.dispatchEvent(new CustomEvent('radar:territory-selected',{detail:{uf:'',code:''}}));
+    }
    }
   });
 
@@ -1124,10 +1140,14 @@ function ensureMapDirectControls(){
   citySel.setAttribute('aria-label','Selecionar Cidade / Município');
   citySel.addEventListener('change',()=>{
    if(!citySel.value){
+    activeTechnicalMarkerCode='';
     field('center').value='';
     $('center-search').value='';
     clearCities();
     search(true);
+    if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+     window.dispatchEvent(new CustomEvent('radar:territory-selected',{detail:{code:''}}));
+    }
     return;
    }
    const radVal=Number($('map-direct-radius')?.value||field('radius')?.value||100)||100;
@@ -1144,6 +1164,9 @@ function ensureMapDirectControls(){
     selectedChips();
     updateQuickHubsHighlight();
     search(true);
+    if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+     window.dispatchEvent(new CustomEvent('radar:territory-selected',{detail:{code:String(cObj.code),uf:cObj.uf}}));
+    }
    }
   });
 
@@ -1480,8 +1503,9 @@ function map(r){
  const dock=el('div');
  dock.className='map-smart-dock';
  renderMapFloatingLegend(dock,indexCounts);
- const fallbackHub=selectedMarkerPayload?.hub||enriched.hubs?.[0]||null;
- const fallbackMeta=selectedMarkerPayload?.meta||(fallbackHub?getCityTalentIndexMeta(fallbackHub,valuesByCity.get(String(fallbackHub.code))?.value):null);
+ const hasExplicitRegionSelection=Boolean(field('center')?.value||selected.size>0||activeTechnicalMarkerCode||field('uf')?.value);
+ const fallbackHub=hasExplicitRegionSelection?(selectedMarkerPayload?.hub||enriched.hubs?.[0]||null):null;
+ const fallbackMeta=hasExplicitRegionSelection?(selectedMarkerPayload?.meta||(fallbackHub?getCityTalentIndexMeta(fallbackHub,valuesByCity.get(String(fallbackHub.code))?.value):null)):null;
  if(fallbackHub&&fallbackMeta){
   renderMapMarkerPopover(dock,fallbackHub,fallbackMeta);
  }
@@ -1501,19 +1525,54 @@ function renderSideTalentInsightsCards(){
  if(!box)return;
  box.replaceChildren();
 
- // Card 0: Talentos em Crescimento na Praça Selecionada
- const focusCode=field('center')?.value||([...selected][0]||activeTechnicalMarkerCode||'3550308');
- const focusCity=(demographicsData?.items||[]).find(d=>String(d.code)===String(focusCode))||catalog.find(c=>String(c.code)===String(focusCode))||(demographicsData?.items?.[0]||null);
+ const focusCode=field('center')?.value||([...selected][0]||activeTechnicalMarkerCode||'');
+ const ufFilter=field('uf')?.value||'';
+ const rFilter=field('region')?.value||'';
+ const demItems=demographicsData?.items||[];
+ const focusCity=
+  (focusCode&&(demItems.find(d=>String(d.code)===String(focusCode))||catalog.find(c=>String(c.code)===String(focusCode))))||
+  (ufFilter&&demItems.find(d=>d.uf===ufFilter))||
+  (rFilter&&demItems.find(d=>d.region===rFilter))||
+  null;
+
+ // Painel Secundário Sob Demanda (Seções 4.4 e 9): exibe dados econômicos, demográficos (População, PIB per capita, Renda IBGE), bacia regional e oportunidade comercial quando uma região/estado/cidade é selecionada
  if(focusCity){
-  const focusMeta=getCityTalentIndexMeta(focusCity);
-  const topTalents=getCityGrowingTalents(focusCity,focusMeta,4);
+  const demInfo=demItems.find(d=>String(d.code)===String(focusCity.code))||focusCity;
+  const focusMeta=getCityTalentIndexMeta(demInfo);
+  const radiusKm=Number(field('radius')?.value)||100;
+  const topTalents=getCityGrowingTalents(demInfo,focusMeta,5);
+
+  const selectedTerritoryCard=el('div');
+  selectedTerritoryCard.className='talent-map-insight-card insight-commercial radar2-selected-territory-card';
+  const stHead=el('div');stHead.className='tmic-head';
+  const stDot=el('i');stDot.className='tmic-dot dot-cyan';
+  stHead.append(stDot,el('h3',`📍 Região Selecionada: ${focusCity.name} / ${focusCity.uf} (${focusCity.region||'Brasil'})`));
+  selectedTerritoryCard.append(stHead);
+
+  const badgeP=el('p',`${focusMeta.typeTitle} · Crescimento regional: +${focusMeta.growthPct.toFixed(1).replace('.',',')}% · Concentração: ${focusMeta.sharePct.toFixed(1).replace('.',',')}% do catálogo.`);
+  selectedTerritoryCard.append(badgeP);
+
+  const ecoGrid=el('div');
+  ecoGrid.className='radar2-territory-eco-grid';
+  for(const [kLbl,kVal] of [
+   ['População (IBGE)',demInfo.population?`${fmt(demInfo.population)} hab`:'Catálogo Municipal'],
+   ['PIB per capita',demInfo.pib_per_capita?`R$ ${fmt(Math.round(demInfo.pib_per_capita))}`:'Base IBGE'],
+   ['Renda Média Est.',demInfo.avg_income?`R$ ${fmt(Math.round(demInfo.avg_income))}/mês`:'Perfil Regional'],
+   [`Bacia Regional (${radiusKm} km)`,`${fmt(focusMeta.basinPop)} hab (${focusMeta.basinCities||20} cidades)`]
+  ]){
+   const cell=el('div','radar2-eco-cell');
+   cell.append(el('span',kLbl),el('strong',kVal));
+   ecoGrid.append(cell);
+  }
+  selectedTerritoryCard.append(ecoGrid);
+
+  const profileP=el('p',`Perfil econômico e polos: ${demInfo.economic_profile||'Polo Comercial IBGE'} · Gêneros líderes: ${focusMeta.topGenres} · Locais ref.: ${focusMeta.venueRef}`);
+  selectedTerritoryCard.append(profileP);
+
   if(topTalents.length){
-   const cityCard=el('div');
-   cityCard.className='talent-map-insight-card insight-growth';
-   const ccHead=el('div');ccHead.className='tmic-head';
-   const ccDot=el('i');ccDot.className='tmic-dot dot-green';
-   ccHead.append(ccDot,el('h3',`Talentos em crescimento em ${focusCity.name}/${focusCity.uf}`));
-   const ccText=el('p',`${focusMeta.badgeLabel} (+${focusMeta.growthPct.toFixed(1).replace('.',',')}% no período) · Gêneros líderes: ${focusMeta.topGenres}. Clique em um talento para simular show:`);
+   const talTitle=el('p','Artistas em crescimento nesta região (clique para simular oportunidade comercial):');
+   talTitle.style.fontWeight='700';
+   talTitle.style.color='#86efac';
    const ccPills=el('div');ccPills.className='tmic-pills';
    topTalents.forEach((item,idx)=>{
     const b=el('button',`${idx+1}º ${item.artist.name} (${item.growthText})`);
@@ -1522,13 +1581,40 @@ function renderSideTalentInsightsCards(){
     b.addEventListener('click',()=>{
      field('talent').value=item.artist.id;
      if($('artist-quick-search'))$('artist-quick-search').value=item.artist.name;
-     openShowSimulatorModal(focusCity.code,item.artist.id,Number(field('radius')?.value)||100);
+     openShowSimulatorModal(focusCity.code,item.artist.id,radiusKm);
     });
     ccPills.append(b);
    });
-   cityCard.append(ccHead,ccText,ccPills);
-   box.append(cityCard);
+   selectedTerritoryCard.append(talTitle,ccPills);
   }
+
+  const actRow=el('div');
+  actRow.style.display='flex';
+  actRow.style.flexWrap='wrap';
+  actRow.style.gap='6px';
+  actRow.style.marginTop='4px';
+  const simShowBtn=el('button',`⚡ Simular Oportunidade Comercial em ${focusCity.name}/${focusCity.uf}`);
+  simShowBtn.type='button';
+  simShowBtn.className='btn-simulate-show';
+  simShowBtn.addEventListener('click',()=>openShowSimulatorModal(focusCity.code,field('talent')?.value||null,radiusKm));
+
+  const clearRegBtn=el('button','↺ Voltar para Visão Brasil');
+  clearRegBtn.type='button';
+  clearRegBtn.className='secondary-button';
+  clearRegBtn.addEventListener('click',()=>$('clear-territory')?.click());
+  actRow.append(simShowBtn,clearRegBtn);
+  selectedTerritoryCard.append(actRow);
+
+  box.append(selectedTerritoryCard);
+ }else{
+  const promptCard=el('div');
+  promptCard.className='talent-map-insight-card insight-commercial radar2-territory-prompt';
+  const pHead=el('div');pHead.className='tmic-head';
+  const pDot=el('i');pDot.className='tmic-dot dot-cyan';
+  pHead.append(pDot,el('h3','Selecione um Estado ou Cidade para ver Dados Econômicos e Demográficos'));
+  const pDesc=el('p','O mapa prioriza artistas e regiões de crescimento. Clique em qualquer Estado (UF), bolinha no mapa ou atalho abaixo para abrir População, PIB per capita, Renda IBGE, Bacia Regional e Oportunidade Comercial.');
+  promptCard.append(pHead,pDesc);
+  box.append(promptCard);
  }
 
  // Card 1: Regiões com crescimento de talentos (Borda Verde Neon)
@@ -2330,20 +2416,23 @@ async function renderTerritoryInspector(enrichedMap){
  const host=$('map-territory-inspector');
  if(!host)return;
  const seq=++inspectorSeq;
- const centerCode=field('center')?.value||([...selected][0]||'');
+ const centerCode=field('center')?.value||([...selected][0]||activeTechnicalMarkerCode||'');
  const ufFilter=field('uf')?.value||'';
  const rFilter=field('region')?.value||'';
  const demItems=demographicsData?.items||[];
- const activeHub=
-  (centerCode&&(demItems.find(d=>String(d.code)===String(centerCode))||catalog.find(c=>String(c.code)===String(centerCode))))||
-  (ufFilter&&demItems.find(d=>d.uf===ufFilter))||
-  (rFilter&&demItems.find(d=>d.region===rFilter))||
-  demItems[0]||
-  null;
+ const hasExplicitSelection=Boolean(centerCode||ufFilter||rFilter);
+ const activeHub=hasExplicitSelection
+  ?((centerCode&&(demItems.find(d=>String(d.code)===String(centerCode))||catalog.find(c=>String(c.code)===String(centerCode))))||
+    (ufFilter&&demItems.find(d=>d.uf===ufFilter))||
+    (rFilter&&demItems.find(d=>d.region===rFilter))||
+    null)
+  :null;
  if(!activeHub){
-  host.replaceChildren(el('p','Clique em qualquer estado ou município no mapa para inspecionar o potencial da praça e simular a viabilidade comercial.'));
+  host.hidden=true;
+  host.replaceChildren();
   return;
  }
+ host.hidden=false;
  const radiusKm=Number(field('radius')?.value)||100;
  const chosenTalentId=field('talent')?.value||'';
  const activeArtist=

@@ -1311,8 +1311,16 @@
   function focusArtistFichaAndMap(talentId, scrollTarget = null) {
     if (!talentId) return;
     activeFichaTalentId = talentId;
-    fichaExplicitlyOpen = true;
-    fichaPanel.hidden = false;
+    const isMapTarget = Boolean(
+      scrollTarget &&
+      (scrollTarget.id === 'geography' || scrollTarget.id === 'radar-map-opportunities-section')
+    );
+    if (isMapTarget) {
+      fichaExplicitlyOpen = document.body.dataset.radarMode === 'advanced';
+    } else {
+      fichaExplicitlyOpen = true;
+    }
+    fichaPanel.hidden = !fichaExplicitlyOpen;
     const found = crossArtists.find(a => a.id === talentId);
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');
     if (mainTalentSel) {
@@ -1328,6 +1336,11 @@
       }
       mapArtistSel.value = talentId;
       mapArtistSel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (isMapTarget) {
+      switchDiscoveryView('map', true);
+      loadFicha360();
+      return;
     }
     render();
     loadFicha360();
@@ -2514,22 +2527,37 @@
 
     // Controla visibilidade das seções conforme a Área Ativa (Seção 4) e o Modo Simples / Avançado (Seção 11)
     const isAdvancedMode = document.body.dataset.radarMode === 'advanced';
-    const shouldShowFicha = Boolean(fichaExplicitlyOpen || selectedFilterArtistId || activeSearchQuery || isAdvancedMode);
+    const shouldShowFicha = Boolean(
+      (activeDiscoveryView !== 'map' && (fichaExplicitlyOpen || selectedFilterArtistId || activeSearchQuery)) ||
+      isAdvancedMode
+    );
     fichaPanel.hidden = !shouldShowFicha;
+
+    const geoSection =
+      document.getElementById('radar-map-opportunities-section') ||
+      document.querySelector('main .geo-grid');
 
     if (activeDiscoveryView === 'monitored') {
       discoveryListPanel.hidden = true;
       monitoredPanel.hidden = false;
       content.hidden = !isAdvancedMode;
+      if (geoSection) geoSection.hidden = !isAdvancedMode;
     } else if (activeDiscoveryView === 'rankings') {
       discoveryListPanel.hidden = true;
       monitoredPanel.hidden = true;
       content.hidden = false;
+      if (geoSection) geoSection.hidden = !isAdvancedMode;
+    } else if (activeDiscoveryView === 'map') {
+      discoveryListPanel.hidden = true;
+      monitoredPanel.hidden = true;
+      content.hidden = !isAdvancedMode;
+      if (geoSection) geoSection.hidden = false;
     } else {
-      // 'discover' ou 'map'
+      // 'discover'
       discoveryListPanel.hidden = false;
       monitoredPanel.hidden = true;
       content.hidden = !isAdvancedMode;
+      if (geoSection) geoSection.hidden = !isAdvancedMode;
     }
 
     // Barra de Status com Chips Removíveis (clique no × para tirar) e Contador de Talentos

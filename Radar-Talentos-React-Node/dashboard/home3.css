@@ -23,13 +23,27 @@
 .home3-enabled .home3-categories-bar .kpi{height:72px;min-height:72px;max-height:72px;padding:10px 12px;background:#241b38;border:1px solid #2e2447;box-shadow:none}
 .home3-enabled .home3-categories-bar .kpi:hover,.home3-enabled .home3-categories-bar .kpi[aria-pressed="true"]{border-color:#a78bfa;background:rgba(139,92,246,.18);box-shadow:none}
 
-/* Painel Lateral do Mapa de Oportunidades sob Demanda (Seção 9) */
+/* Painel Lateral do Mapa de Oportunidades sob Demanda (Seções 4.4 e 9) */
 .radar2-map-side-head{margin-bottom:8px}
 .radar2-map-side-head h3{margin:2px 0 0;font-size:15px;color:#f3f1f8}
 .radar2-map-side-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #2e2447}
 .radar2-side-tab-btn{height:30px!important;min-height:30px!important;padding:0 10px!important;border-radius:7px!important;background:#241b38!important;border:1px solid #2e2447!important;color:#a39bb5!important;font-size:11.5px!important;font-weight:600!important;cursor:pointer;box-shadow:none!important}
 .radar2-side-tab-btn:hover{border-color:#3f3160!important;color:#f3f1f8!important}
 .radar2-side-tab-btn[aria-pressed="true"]{background:rgba(139,92,246,.22)!important;border-color:#a78bfa!important;color:#ffffff!important}
+
+/* Legenda simplificada e visual limpo do Mapa (Seção 9 e Seção 12) */
+.home3-enabled #geography{border:1px solid #2e2447!important;box-shadow:0 10px 28px rgba(0,0,0,.35)!important;background:#181226!important}
+.home3-enabled .map-side{border:1px solid #2e2447!important;box-shadow:0 10px 28px rgba(0,0,0,.35)!important;background:#181226!important}
+.home3-enabled #geography > .map-legend{display:none!important}
+.home3-enabled #map-direct-controls{background:#130e1e!important;border:1px solid #2e2447!important;box-shadow:none!important;padding:10px 12px!important;margin:8px 0 10px!important}
+.home3-enabled #map-direct-controls .filter-card{background:#211933!important;border:1px solid #2e2447!important;box-shadow:none!important;border-radius:9px!important}
+.home3-enabled #map-direct-controls .filter-label{color:#a39bb5!important;font-size:10px!important;letter-spacing:.05em!important}
+.home3-enabled .radar2-territory-eco-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 0}
+.home3-enabled .radar2-eco-cell{padding:6px 8px;border-radius:8px;background:#130e1e;border:1px solid #2e2447;display:flex;flex-direction:column;gap:2px}
+.home3-enabled .radar2-eco-cell span{font-size:9.5px;font-weight:700;text-transform:uppercase;color:#a39bb5;letter-spacing:.04em}
+.home3-enabled .radar2-eco-cell strong{font-size:12.5px;color:#ffffff}
+.home3-enabled .radar2-selected-territory-card{border-color:#06b6d4!important;background:linear-gradient(160deg,rgba(14,34,48,.88),rgba(18,14,30,.98))!important}
+.home3-enabled .radar2-territory-prompt{border-style:dashed!important;border-color:#3f3160!important;box-shadow:none!important}
 
 .home3-enabled .radar-studio{margin:0;background:#181226;border:1px solid #2e2447;box-shadow:0 12px 32px rgba(0,0,0,.38);padding:18px;border-radius:14px}
 .home3-enabled .studio-header{padding-bottom:12px;border-bottom:1px solid #2e2447}

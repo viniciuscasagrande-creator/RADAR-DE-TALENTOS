@@ -146,9 +146,9 @@
 
         const tabsBar = el('div', 'radar2-map-side-tabs');
         const tabBtns = [
+          { id: 'demographics', label: 'Artistas & Oportunidade' },
           { id: 'territory', label: 'Regiões & Estados' },
-          { id: 'artists', label: 'Artistas na Região' },
-          { id: 'demographics', label: 'Demografia & Oportunidade' }
+          { id: 'artists', label: 'PIB Regional (IBGE)' }
         ];
 
         const setSideTab = activeId => {
@@ -179,15 +179,16 @@
         }
 
         mapSide.prepend(sideHead, tabsBar);
-        setSideTab('territory');
+        setSideTab('demographics');
 
-        // Quando o usuário seleciona um estado ou cidade no mapa, abre os detalhes territoriais/demográficos relevantes
+        // Quando o usuário seleciona um estado ou cidade no mapa ou nos seletores, exibe o painel secundário de oportunidade e demografia (Seção 4.4 e Seção 9)
+        window.addEventListener('radar:territory-selected', () => {
+          setSideTab('demographics');
+        });
         const mapEl = document.getElementById('map');
         mapEl?.addEventListener('click', e => {
-          if (e.target?.closest?.('circle, path, [data-uf], [data-code]')) {
-            if (insightsBox && insightsBox.textContent.trim().length > 0) {
-              setSideTab('demographics');
-            }
+          if (e.target?.closest?.('circle, path, g.map-index-marker, g.map-callout-badge, [data-uf], [data-code]')) {
+            setSideTab('demographics');
           }
         });
       }

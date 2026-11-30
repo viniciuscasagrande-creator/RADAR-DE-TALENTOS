@@ -1610,6 +1610,11 @@
     }
   };
 
+  window.focusRadarStudioArtistOnMap = function (talentId) {
+    if (!talentId) return;
+    focusArtistFichaAndMap(talentId, document.getElementById('geography'));
+  };
+
   function renderFicha360Cards(stats, currentRows) {
     fichaBody.replaceChildren();
     const verifiedNets = ['Instagram', 'Spotify', 'YouTube', 'TikTok', 'Deezer'].filter(

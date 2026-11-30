@@ -1,7 +1,8 @@
 import {openCurrent,metricsByNetwork} from './open-social.mjs';
 import {confirmedYoutube, youtubeCurrent} from './youtube-current.mjs';
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
-export function currentDashboard(db,radar,{q='',talent='',clock=()=>new Date()}={}){
+export function currentDashboard(db,radar,{q='',talent='',clock=()=>new Date()}={},clockArg=null){
+ if(typeof clockArg==='function')clock=clockArg;
  if(typeof q!=='string'||q.length>120||typeof talent!=='string'||talent.length>150)throw Error('Filtro inválido');
  const source=db.prepare("SELECT enabled FROM sources WHERE id='youtube-public-current'").get();
  const openEnabled=db.prepare("SELECT enabled FROM sources WHERE id='open-social-current'").get()?.enabled;if(!source?.enabled&&!openEnabled)return {items:[],source:'Fontes por perfil',scope:'current',available:false};

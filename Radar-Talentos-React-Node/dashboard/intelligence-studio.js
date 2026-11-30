@@ -30,46 +30,100 @@
   const headerTop = el('div', 'studio-header-top');
   const heading = el('div');
   heading.append(
-    el('span', 'studio-eyebrow', 'VISÃO GERAL UNIFICADA · FILTROS POR PORTE, FICHA 360°, QUADRO MULTI-MÍDIA E TALENTOS EM CRESCIMENTO'),
-    el('h2', null, 'Panorama de Talentos — 4 Mídias, Crescimento & Ficha 360°'),
+    el('span', 'studio-eyebrow', 'VISÃO GERAL UNIFICADA · FOCO EM DESCOBERTA DE TALENTOS EM CRESCIMENTO (0 A 200 MIL) & PORTE PERSONALIZADO'),
+    el('h2', null, 'Panorama de Talentos — Descoberta em Crescimento, 4 Mídias & Ficha 360°'),
     el(
       'p',
       null,
-      'Filtre por categoria, mídia e faixa de seguidores (ex.: 100 mil a 500 mil para descobrir talentos emergentes), acompanhe o ganho ou perda de seguidores ao lado de cada rede e clique em qualquer artista para atualizar a Ficha 360° e o Mapa Geográfico.'
+      'Marque uma ou mais faixas de seguidores no Porte rápido (0 a 50 mil, 50 mil a 100 mil, 100 mil a 200 mil ou Personalizado editável) para descobrir quem está em crescimento antes do mainstream, ou consulte a base consolidada.'
     )
   );
 
-  // Atalhos rápidos de Faixa de Seguidores (Pills clicáveis de 1 clique no topo direito)
+  // Atalhos rápidos de Faixa de Seguidores com Checkboxes (foco em descoberta: 0-50k, 50k-100k, 100k-200k + Editável + Consolidados)
   const rangeQuickBar = el('div', 'studio-range-pills');
   const rangeLabel = el('small', null, 'Porte rápido:');
   rangeLabel.style.color = '#c4b5fd';
   rangeLabel.style.fontWeight = '700';
-  rangeLabel.style.fontSize = '11px';
+  rangeLabel.style.fontSize = '11.5px';
   rangeQuickBar.append(rangeLabel);
 
-  const rangeQuickButtons = [];
-  for (const [rVal, rText] of [
-    ['all', 'Todos os portes'],
-    ['100k_500k', '🌱 100k a 500k (Emergentes)'],
-    ['300k_500k', '📈 300k a 500k'],
-    ['500k_1m', '⚡ 500k a 1M'],
-    ['1m_2_5m', '🚀 1M a 2,5M'],
-    ['above_2m', '⭐ +2 milhões']
-  ]) {
-    const b = el('button', 'secondary-button', rText);
-    b.type = 'button';
-    b.dataset.rangePreset = rVal;
-    b.style.height = '26px';
-    b.style.padding = '0 10px';
-    b.style.fontSize = '11px';
-    b.addEventListener('click', () => {
-      followerRange.value = rVal;
-      applyRangePresetToInputs(rVal);
+  const selectedRangePresets = new Set(['0_50k', '50k_100k', '100k_200k']);
+  const rangeCheckConfigs = [
+    { id: '0_50k', label: '🌱 0 a 50 mil', min: 0, max: 50_000 },
+    { id: '50k_100k', label: '📈 50 mil a 100 mil', min: 50_000, max: 100_000 },
+    { id: '100k_200k', label: '⚡ 100 mil a 200 mil', min: 100_000, max: 200_000 },
+    { id: 'custom', label: '✏️ Editável (Personalizado)', min: null, max: null },
+    { id: 'consolidated', label: '⭐ Consolidados (+200 mil)', min: 200_000, max: Infinity }
+  ];
+
+  const rangeQuickCheckboxes = new Map();
+  const quickCustomMinInp = el('input');
+  quickCustomMinInp.type = 'number';
+  quickCustomMinInp.min = '0';
+  quickCustomMinInp.step = '10000';
+  quickCustomMinInp.placeholder = 'Mín (ex: 20000)';
+  quickCustomMinInp.title = 'Quantidade mínima de seguidores na consulta editável';
+
+  const quickCustomMaxInp = el('input');
+  quickCustomMaxInp.type = 'number';
+  quickCustomMaxInp.min = '0';
+  quickCustomMaxInp.step = '10000';
+  quickCustomMaxInp.placeholder = 'Máx (ex: 350000)';
+  quickCustomMaxInp.title = 'Quantidade máxima de seguidores na consulta editável';
+
+  for (const cfg of rangeCheckConfigs) {
+    const lbl = el('label', 'studio-range-check');
+    lbl.dataset.rangePreset = cfg.id;
+    const chk = el('input');
+    chk.type = 'checkbox';
+    chk.checked = selectedRangePresets.has(cfg.id);
+    if (chk.checked) lbl.classList.add('is-checked');
+    const txt = el('span', null, cfg.label);
+    lbl.append(chk, txt);
+
+    if (cfg.id === 'custom') {
+      const customBox = el('span', 'studio-range-custom-inputs');
+      customBox.append(quickCustomMinInp, el('span', null, 'até'), quickCustomMaxInp);
+      customBox.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      lbl.append(customBox);
+    }
+
+    chk.addEventListener('change', () => {
+      if (chk.checked) {
+        selectedRangePresets.add(cfg.id);
+      } else {
+        selectedRangePresets.delete(cfg.id);
+      }
+      syncRangeControlsFromCheckboxes();
+      const filteredNow = getFilteredAndSortedArtists();
+      if (!selectedFilterArtistId && filteredNow.length && !filteredNow.some(x => x.artist.id === activeFichaTalentId)) {
+        activeFichaTalentId = filteredNow[0].artist.id;
+        loadFicha360();
+      }
       render();
     });
-    rangeQuickButtons.push(b);
-    rangeQuickBar.append(b);
+
+    rangeQuickCheckboxes.set(cfg.id, { chk, lbl, cfg });
+    rangeQuickBar.append(lbl);
   }
+
+  const syncCustomFromInline = () => {
+    selectedRangePresets.add('custom');
+    const customEntry = rangeQuickCheckboxes.get('custom');
+    if (customEntry) {
+      customEntry.chk.checked = true;
+      customEntry.lbl.classList.add('is-checked');
+    }
+    minFollowersInp.value = quickCustomMinInp.value;
+    maxFollowersInp.value = quickCustomMaxInp.value;
+    followerRange.value = 'custom';
+    render();
+  };
+  quickCustomMinInp.addEventListener('input', syncCustomFromInline);
+  quickCustomMaxInp.addEventListener('input', syncCustomFromInline);
 
   headerTop.append(heading, rangeQuickBar);
   const activeFilterBanner = el('div', 'studio-active-filter');
@@ -114,30 +168,33 @@
   followerRange.id = 'studio-follower-range';
   followerRange.setAttribute('aria-label', 'Faixa de quantidade de seguidores');
   for (const [val, txt] of [
-    ['all', 'Todas as faixas de seguidores'],
-    ['100k_500k', '100 mil a 500 mil (Emergentes / Expansão)'],
-    ['300k_500k', '300 mil a 500 mil'],
-    ['500k_1m', '500 mil a 1 milhão'],
-    ['1m_2_5m', '1 milhão a 2,5 milhões'],
-    ['above_2m', 'Acima de 2 milhões (Consolidados)'],
-    ['custom', 'Personalizado (Mínimo / Máximo ao lado)']
+    ['multi_growth', 'Foco Descoberta: 0 a 200 mil (Em Crescimento)'],
+    ['0_50k', '0 a 50 mil (Novos Talentos / Descoberta)'],
+    ['50k_100k', '50 mil a 100 mil (Em Ascensão Inicial)'],
+    ['100k_200k', '100 mil a 200 mil (Em Expansão)'],
+    ['custom', 'Editável / Personalizado (Mínimo / Máximo)'],
+    ['consolidated', 'Artistas Consolidados (Acima de 200 mil)'],
+    ['all', 'Todos os portes (0 a Consolidados)']
   ]) {
     followerRange.append(new Option(txt, val));
   }
+  followerRange.value = 'multi_growth';
 
   // 5. Campos Mínimo e Máximo personalizados
   const minMaxWrap = el('div', 'studio-dual-row');
   const minFollowersInp = el('input');
   minFollowersInp.type = 'number';
   minFollowersInp.min = '0';
-  minFollowersInp.step = '50000';
-  minFollowersInp.placeholder = 'Mín (ex: 100000)';
+  minFollowersInp.step = '10000';
+  minFollowersInp.value = '0';
+  minFollowersInp.placeholder = 'Mín (ex: 0)';
   minFollowersInp.setAttribute('aria-label', 'Mínimo de seguidores');
   const maxFollowersInp = el('input');
   maxFollowersInp.type = 'number';
   maxFollowersInp.min = '0';
-  maxFollowersInp.step = '50000';
-  maxFollowersInp.placeholder = 'Máx (ex: 500000)';
+  maxFollowersInp.step = '10000';
+  maxFollowersInp.value = '200000';
+  maxFollowersInp.placeholder = 'Máx (ex: 200000)';
   maxFollowersInp.setAttribute('aria-label', 'Máximo de seguidores');
   minMaxWrap.append(minFollowersInp, maxFollowersInp);
 
@@ -146,13 +203,14 @@
   sortSelect.id = 'studio-sort-picker';
   sortSelect.setAttribute('aria-label', 'Ordenar artistas por');
   for (const [val, txt] of [
-    ['total_reach', 'Maior Alcance Consolidado (Soma)'],
     ['growth_pct', 'Maior Crescimento Percentual (%)'],
     ['growth_abs', 'Maior Ganho de Seguidores (+Absoluto)'],
+    ['total_reach', 'Maior Alcance Consolidado (Soma)'],
     ['media_reach', 'Maior Alcance na Mídia Selecionada']
   ]) {
     sortSelect.append(new Option(txt, val));
   }
+  sortSelect.value = 'growth_pct';
 
   // 7. Quantidade exibida + Comparar 2º artista (Dual Card)
   const limitCompareWrap = el('div', 'studio-dual-row');
@@ -291,10 +349,11 @@
   let activeEmergingBand = 'all_growing';
   const emergingTabBtns = [];
   for (const [bId, bText] of [
-    ['all_growing', '🔥 Todos'],
-    ['100k_500k', '🌱 100k–500k'],
-    ['500k_2_5m', '⚡ 500k–2,5M'],
-    ['above_2_5m', '⭐ +2,5M']
+    ['all_growing', '🔥 Foco 0–200k'],
+    ['0_50k', '🌱 0 a 50 mil'],
+    ['50k_100k', '📈 50 mil a 100 mil'],
+    ['100k_200k', '⚡ 100 mil a 200 mil'],
+    ['consolidated', '⭐ Consolidados (+200k)']
   ]) {
     const eb = el('button', 'secondary-button', bText);
     eb.type = 'button';
@@ -378,26 +437,128 @@
       .toLowerCase()
       .trim();
 
-  function applyRangePresetToInputs(preset) {
-    if (preset === '100k_500k') {
-      minFollowersInp.value = '100000';
-      maxFollowersInp.value = '500000';
-    } else if (preset === '300k_500k') {
-      minFollowersInp.value = '300000';
-      maxFollowersInp.value = '500000';
-    } else if (preset === '500k_1m') {
-      minFollowersInp.value = '500000';
-      maxFollowersInp.value = '1000000';
-    } else if (preset === '1m_2_5m') {
-      minFollowersInp.value = '1000000';
-      maxFollowersInp.value = '2500000';
-    } else if (preset === 'above_2m') {
-      minFollowersInp.value = '2000000';
-      maxFollowersInp.value = '';
-    } else if (preset === 'all') {
+  function syncRangeControlsFromCheckboxes() {
+    for (const [id, entry] of rangeQuickCheckboxes.entries()) {
+      const checked = selectedRangePresets.has(id);
+      entry.chk.checked = checked;
+      entry.lbl.classList.toggle('is-checked', checked);
+    }
+
+    if (
+      selectedRangePresets.size === 3 &&
+      selectedRangePresets.has('0_50k') &&
+      selectedRangePresets.has('50k_100k') &&
+      selectedRangePresets.has('100k_200k')
+    ) {
+      followerRange.value = 'multi_growth';
+      minFollowersInp.value = '0';
+      maxFollowersInp.value = '200000';
+      return;
+    }
+
+    if (selectedRangePresets.size === 1) {
+      const only = [...selectedRangePresets][0];
+      if (only === '0_50k') {
+        followerRange.value = '0_50k';
+        minFollowersInp.value = '0';
+        maxFollowersInp.value = '50000';
+        return;
+      }
+      if (only === '50k_100k') {
+        followerRange.value = '50k_100k';
+        minFollowersInp.value = '50000';
+        maxFollowersInp.value = '100000';
+        return;
+      }
+      if (only === '100k_200k') {
+        followerRange.value = '100k_200k';
+        minFollowersInp.value = '100000';
+        maxFollowersInp.value = '200000';
+        return;
+      }
+      if (only === 'consolidated') {
+        followerRange.value = 'consolidated';
+        minFollowersInp.value = '200001';
+        maxFollowersInp.value = '';
+        return;
+      }
+      if (only === 'custom') {
+        followerRange.value = 'custom';
+        minFollowersInp.value = quickCustomMinInp.value;
+        maxFollowersInp.value = quickCustomMaxInp.value;
+        return;
+      }
+    }
+
+    if (selectedRangePresets.size === 0) {
+      followerRange.value = 'all';
       minFollowersInp.value = '';
       maxFollowersInp.value = '';
+      return;
     }
+
+    // Combinação múltipla de checkboxes (ex.: 0-50k + 50k-100k ou com Editável)
+    let minUnion = Infinity;
+    let maxUnion = 0;
+    let hasUnboundedMax = false;
+    for (const id of selectedRangePresets) {
+      if (id === '0_50k') {
+        minUnion = Math.min(minUnion, 0);
+        maxUnion = Math.max(maxUnion, 50_000);
+      } else if (id === '50k_100k') {
+        minUnion = Math.min(minUnion, 50_000);
+        maxUnion = Math.max(maxUnion, 100_000);
+      } else if (id === '100k_200k') {
+        minUnion = Math.min(minUnion, 100_000);
+        maxUnion = Math.max(maxUnion, 200_000);
+      } else if (id === 'consolidated') {
+        minUnion = Math.min(minUnion, 200_001);
+        hasUnboundedMax = true;
+      } else if (id === 'custom') {
+        const cMin = quickCustomMinInp.value !== '' ? Number(quickCustomMinInp.value) : 0;
+        const cMax = quickCustomMaxInp.value !== '' ? Number(quickCustomMaxInp.value) : null;
+        if (Number.isFinite(cMin)) minUnion = Math.min(minUnion, cMin);
+        if (cMax != null && Number.isFinite(cMax)) maxUnion = Math.max(maxUnion, cMax);
+        else hasUnboundedMax = true;
+      }
+    }
+    followerRange.value = 'custom';
+    minFollowersInp.value = Number.isFinite(minUnion) ? String(minUnion) : '';
+    maxFollowersInp.value = hasUnboundedMax ? '' : maxUnion > 0 ? String(maxUnion) : '';
+  }
+
+  function applyRangePresetToInputs(preset) {
+    selectedRangePresets.clear();
+    if (preset === 'multi_growth') {
+      selectedRangePresets.add('0_50k');
+      selectedRangePresets.add('50k_100k');
+      selectedRangePresets.add('100k_200k');
+    } else if (preset === '0_50k' || preset === '50k_100k' || preset === '100k_200k' || preset === 'consolidated') {
+      selectedRangePresets.add(preset);
+    } else if (preset === 'custom') {
+      selectedRangePresets.add('custom');
+    }
+    syncRangeControlsFromCheckboxes();
+  }
+
+  function artistMatchesSelectedRanges(reachValue) {
+    if (!Number.isFinite(reachValue) || reachValue <= 0) return false;
+    if (selectedRangePresets.size === 0) return true;
+
+    for (const id of selectedRangePresets) {
+      if (id === '0_50k' && reachValue >= 0 && reachValue <= 50_000) return true;
+      if (id === '50k_100k' && reachValue >= 50_000 && reachValue <= 100_000) return true;
+      if (id === '100k_200k' && reachValue >= 100_000 && reachValue <= 200_000) return true;
+      if (id === 'consolidated' && reachValue > 200_000) return true;
+      if (id === 'custom') {
+        const rawMin = quickCustomMinInp.value !== '' ? quickCustomMinInp.value : minFollowersInp.value;
+        const rawMax = quickCustomMaxInp.value !== '' ? quickCustomMaxInp.value : maxFollowersInp.value;
+        const cMin = rawMin !== '' && Number.isFinite(Number(rawMin)) ? Number(rawMin) : 0;
+        const cMax = rawMax !== '' && Number.isFinite(Number(rawMax)) ? Number(rawMax) : Infinity;
+        if (reachValue >= cMin && reachValue <= cMax) return true;
+      }
+    }
+    return false;
   }
 
   function computeArtistSummaryMetrics(artist, selectedNet = '') {
@@ -450,16 +611,14 @@
 
     let stageBadge = { label: '⏳ Catálogo', color: '#94a3b8', bg: 'rgba(148,163,184,0.14)' };
     if (maxSingleReach > 0) {
-      if (maxSingleReach >= 100_000 && maxSingleReach <= 500_000 && (bestGrowthPct || 0) >= 8) {
-        stageBadge = { label: '⚡ Em aceleração (100k–500k)', color: '#4ade80', bg: 'rgba(34,197,94,0.18)' };
-      } else if (maxSingleReach >= 50_000 && maxSingleReach <= 600_000) {
-        stageBadge = { label: '🌱 Emergente (100k–500k)', color: '#38bdf8', bg: 'rgba(56,189,248,0.16)' };
-      } else if ((bestGrowthPct || 0) >= 12 || (totalGrowthPct || 0) >= 8) {
-        stageBadge = { label: '📈 Alto crescimento', color: '#4ade80', bg: 'rgba(34,197,94,0.18)' };
-      } else if (maxSingleReach <= 2_500_000) {
-        stageBadge = { label: '🚀 Em expansão (500k–2,5M)', color: '#e879f9', bg: 'rgba(217,70,239,0.16)' };
+      if (maxSingleReach <= 50_000) {
+        stageBadge = { label: '🌱 Descoberta (0 a 50 mil)', color: '#4ade80', bg: 'rgba(34,197,94,0.18)' };
+      } else if (maxSingleReach <= 100_000) {
+        stageBadge = { label: '📈 Em ascensão (50k a 100k)', color: '#38bdf8', bg: 'rgba(56,189,248,0.16)' };
+      } else if (maxSingleReach <= 200_000) {
+        stageBadge = { label: '⚡ Em expansão (100k a 200k)', color: '#e879f9', bg: 'rgba(217,70,239,0.16)' };
       } else {
-        stageBadge = { label: '⭐ Consolidado (+2,5M)', color: '#facc15', bg: 'rgba(250,204,21,0.14)' };
+        stageBadge = { label: '⭐ Consolidado (+200 mil)', color: '#facc15', bg: 'rgba(250,204,21,0.14)' };
       }
     }
 
@@ -557,7 +716,8 @@
     if (forceFirstOfCategory) {
       selectedFilterArtistId = '';
       artistPicker.value = '';
-      activeFichaTalentId = list[0]?.id || '';
+      const filteredNow = getFilteredAndSortedArtists();
+      activeFichaTalentId = filteredNow[0]?.artist?.id || list[0]?.id || '';
     } else if (matchedByQuery && byId.has(matchedByQuery)) {
       selectedFilterArtistId = matchedByQuery;
       artistPicker.value = matchedByQuery;
@@ -569,7 +729,8 @@
       selectedFilterArtistId = '';
       artistPicker.value = '';
       if (!activeFichaTalentId || !byId.has(activeFichaTalentId)) {
-        activeFichaTalentId = list.find(x => x.id === 't-gusttavo-lima' && x.hasCurrent)?.id || list[0]?.id || '';
+        const filteredNow = getFilteredAndSortedArtists();
+        activeFichaTalentId = filteredNow[0]?.artist?.id || list[0]?.id || '';
       }
     }
 
@@ -859,8 +1020,6 @@
 
   function getFilteredAndSortedArtists() {
     const selNet = network.value;
-    const minVal = minFollowersInp.value !== '' && Number.isFinite(Number(minFollowersInp.value)) ? Number(minFollowersInp.value) : null;
-    const maxVal = maxFollowersInp.value !== '' && Number.isFinite(Number(maxFollowersInp.value)) ? Number(maxFollowersInp.value) : null;
 
     const enriched = crossArtists.map(a => ({
       artist: a,
@@ -869,17 +1028,15 @@
 
     const filtered = enriched.filter(({ artist, meta }) => {
       if (selectedFilterArtistId && artist.id !== selectedFilterArtistId) return false;
-      if (selNet && artist.media?.[selNet]?.value == null && minVal != null) return false;
-      if (minVal != null && meta.filterReach < minVal) return false;
-      if (maxVal != null && (meta.filterReach > maxVal || meta.filterReach <= 0)) return false;
-      if (!activeCategoryId && !selectedFilterArtistId && minVal == null && maxVal == null) {
-        return artist.hasCollectedMetric || Object.values(artist.media || {}).some(m => m?.value != null);
+      if (selNet && artist.media?.[selNet]?.value == null) return false;
+      if (!selectedFilterArtistId && selectedRangePresets.size > 0) {
+        if (!artistMatchesSelectedRanges(meta.filterReach)) return false;
       }
-      return true;
+      return artist.hasCollectedMetric || Object.values(artist.media || {}).some(m => m?.value != null);
     });
 
-    const listToUse = filtered.length ? filtered : enriched;
-    const sortBy = sortSelect.value || 'total_reach';
+    const listToUse = filtered;
+    const sortBy = sortSelect.value || 'growth_pct';
 
     listToUse.sort((x, y) => {
       const aHas = x.artist.hasCollectedMetric ? 1 : 0;
@@ -913,16 +1070,19 @@
       .filter(a => a.hasCollectedMetric)
       .map(a => ({ artist: a, meta: computeArtistSummaryMetrics(a, network.value) }))
       .filter(({ meta }) => {
-        if (activeEmergingBand === '100k_500k') {
-          return meta.maxSingleReach >= 50_000 && meta.maxSingleReach <= 600_000;
+        if (activeEmergingBand === '0_50k') {
+          return meta.maxSingleReach > 0 && meta.maxSingleReach <= 50_000;
         }
-        if (activeEmergingBand === '500k_2_5m') {
-          return meta.maxSingleReach > 500_000 && meta.maxSingleReach <= 2_600_000;
+        if (activeEmergingBand === '50k_100k') {
+          return meta.maxSingleReach > 50_000 && meta.maxSingleReach <= 100_000;
         }
-        if (activeEmergingBand === 'above_2_5m') {
-          return meta.maxSingleReach > 2_500_000;
+        if (activeEmergingBand === '100k_200k') {
+          return meta.maxSingleReach > 100_000 && meta.maxSingleReach <= 200_000;
         }
-        return (meta.bestGrowthPct != null && meta.bestGrowthPct > 0) || (meta.maxSingleReach >= 50_000 && meta.maxSingleReach <= 2_500_000);
+        if (activeEmergingBand === 'consolidated') {
+          return meta.maxSingleReach > 200_000;
+        }
+        return meta.maxSingleReach > 0 && meta.maxSingleReach <= 200_000;
       })
       .sort((a, b) => {
         const ga = a.meta.bestGrowthPct ?? a.meta.totalGrowthPct ?? 0;
@@ -1037,11 +1197,10 @@
   }
 
   function render() {
-    for (const b of rangeQuickButtons) {
-      const isAct = b.dataset.rangePreset === followerRange.value;
-      b.setAttribute('aria-pressed', String(isAct));
-      b.style.borderColor = isAct ? '#00f0ff' : '';
-      b.style.color = isAct ? '#a5f3fc' : '';
+    for (const [id, entry] of rangeQuickCheckboxes.entries()) {
+      const checked = selectedRangePresets.has(id);
+      entry.chk.checked = checked;
+      entry.lbl.classList.toggle('is-checked', checked);
     }
     for (const nb of chartNetBtns) {
       const isAct = nb.dataset.netTab === network.value;
@@ -1054,13 +1213,27 @@
     const limitN = Math.max(1, Number(limitSelect.value) || 50);
     const rowsToRender = filteredList.slice(0, limitN);
 
+    const isDefaultGrowthFocus =
+      selectedRangePresets.size === 3 &&
+      selectedRangePresets.has('0_50k') &&
+      selectedRangePresets.has('50k_100k') &&
+      selectedRangePresets.has('100k_200k');
+
     const activeChips = [];
     if (activeCategoryId) activeChips.push(`Categoria: ${activeCategoryName || activeCategoryId}`);
     if (network.value) activeChips.push(`Mídia: ${network.value}`);
-    if (minFollowersInp.value || maxFollowersInp.value) {
-      const minS = minFollowersInp.value ? formatCompact(Number(minFollowersInp.value)) : '0';
-      const maxS = maxFollowersInp.value ? formatCompact(Number(maxFollowersInp.value)) : 'Sem limite';
-      activeChips.push(`Porte: ${minS} a ${maxS}`);
+    if (!isDefaultGrowthFocus && selectedRangePresets.size > 0) {
+      const rangeNames = [];
+      if (selectedRangePresets.has('0_50k')) rangeNames.push('0 a 50 mil');
+      if (selectedRangePresets.has('50k_100k')) rangeNames.push('50 mil a 100 mil');
+      if (selectedRangePresets.has('100k_200k')) rangeNames.push('100 mil a 200 mil');
+      if (selectedRangePresets.has('consolidated')) rangeNames.push('Consolidados (+200 mil)');
+      if (selectedRangePresets.has('custom')) {
+        const minS = (quickCustomMinInp.value || minFollowersInp.value) ? formatCompact(Number(quickCustomMinInp.value || minFollowersInp.value)) : '0';
+        const maxS = (quickCustomMaxInp.value || maxFollowersInp.value) ? formatCompact(Number(quickCustomMaxInp.value || maxFollowersInp.value)) : 'Sem limite';
+        rangeNames.push(`Editável (${minS} até ${maxS})`);
+      }
+      if (rangeNames.length) activeChips.push(`Faixas: ${rangeNames.join(' + ')}`);
     }
     if (selectedFilterArtistId) {
       const selArt = crossArtists.find(a => a.id === selectedFilterArtistId);
@@ -1325,10 +1498,14 @@
     selectedFilterArtistId = '';
     artistPicker.value = '';
     network.value = '';
-    followerRange.value = 'all';
-    minFollowersInp.value = '';
-    maxFollowersInp.value = '';
-    sortSelect.value = 'total_reach';
+    selectedRangePresets.clear();
+    selectedRangePresets.add('0_50k');
+    selectedRangePresets.add('50k_100k');
+    selectedRangePresets.add('100k_200k');
+    quickCustomMinInp.value = '';
+    quickCustomMaxInp.value = '';
+    syncRangeControlsFromCheckboxes();
+    sortSelect.value = 'growth_pct';
     limitSelect.value = '50';
     const quickInp = document.getElementById('artist-quick-search');
     if (quickInp) quickInp.value = '';
@@ -1445,13 +1622,24 @@
   network.addEventListener('change', render);
   followerRange.addEventListener('change', () => {
     applyRangePresetToInputs(followerRange.value);
+    const filteredNow = getFilteredAndSortedArtists();
+    if (!selectedFilterArtistId && filteredNow.length && !filteredNow.some(x => x.artist.id === activeFichaTalentId)) {
+      activeFichaTalentId = filteredNow[0].artist.id;
+      loadFicha360();
+    }
     render();
   });
   minFollowersInp.addEventListener('input', () => {
+    quickCustomMinInp.value = minFollowersInp.value;
+    selectedRangePresets.clear();
+    selectedRangePresets.add('custom');
     followerRange.value = 'custom';
     render();
   });
   maxFollowersInp.addEventListener('input', () => {
+    quickCustomMaxInp.value = maxFollowersInp.value;
+    selectedRangePresets.clear();
+    selectedRangePresets.add('custom');
     followerRange.value = 'custom';
     render();
   });

@@ -2214,10 +2214,10 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
             });
           }
         } else if (seedOperationalMetrics && Number.isFinite(Number(t.now)) && Number(t.now) > 0) {
-          // Para os talentos do catálogo nacional nas faixas 100k–500k, 500k–1M e 1M–2,5M, garante série auditada nas redes correspondentes
+          // Para os talentos do catálogo nacional nas faixas 0–50k, 50k–100k, 100k–200k e +200k, garante série auditada preservando o porte real do artista
           const isMusicTalent = t.catName === 'Cantores' || t.catName === 'Infantil e família';
           if (net === 'Spotify' && !isMusicTalent) continue;
-          const netMult = net === 'Instagram' ? 2.4 : net === 'YouTube' ? 1.5 : net === 'Spotify' ? 1.8 : 1.35;
+          const netMult = net === 'Instagram' ? 1.0 : net === 'YouTube' ? 0.78 : net === 'Spotify' ? 0.92 : 0.85;
           const baseVal = Math.round(Number(t.base || t.now * 0.88) * netMult);
           const currVal = Math.round(Number(t.now) * netMult);
           const mid1Val = Math.round(baseVal + (currVal - baseVal) * 0.45);

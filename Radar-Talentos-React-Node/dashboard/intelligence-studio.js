@@ -901,12 +901,12 @@
   const monTierCardsBar = el('div', 'studio-monitored-tiers-bar');
   const monTierBtns = new Map();
   const monTierConfigs = [
-    { id: 'saved_watchlist', title: '★ Minha Carteira Salva', sub: 'Artistas salvos para monitoramento próximo e evolução diária', color: '#fbbf24' },
-    { id: '0_50k', title: '1. Novos Talentos (0 a 50 mil)', sub: 'Descobertas iniciais acelerando rumo a 50 mil', color: '#4ade80' },
-    { id: '50k_100k', title: '2. Em Ascensão (50 mil a 100 mil)', sub: 'Artistas rompendo a barreira de 50 mil a 100 mil', color: '#38bdf8' },
-    { id: '100k_200k', title: '3. Em Expansão (100 mil a 200 mil)', sub: 'Tração forte rumo à consolidação nacional', color: '#e879f9' },
-    { id: '200k_plus', title: '4. Consolidados (+200 mil)', sub: 'Artistas acima de 200 mil com crescimento monitorado', color: '#a78bfa' },
-    { id: 'all_tiers', title: 'Todos por Faixa de Porte', sub: 'Visão geral de todas as faixas de evolução', color: '#f3f1f8' }
+    { id: 'saved_watchlist', eyebrow: 'Carteira VIP', title: '★ Minha Carteira Salva', sub: 'Artistas salvos para monitoramento próximo e evolução diária', color: '#fbbf24' },
+    { id: '0_50k', eyebrow: '0 a 50 mil', title: '1. Novos Talentos', sub: 'Descobertas iniciais acelerando rumo a 50 mil', color: '#4ade80' },
+    { id: '50k_100k', eyebrow: '50 a 100 mil', title: '2. Em Ascensão', sub: 'Artistas rompendo a barreira de 50 a 100 mil', color: '#38bdf8' },
+    { id: '100k_200k', eyebrow: '100 a 200 mil', title: '3. Em Expansão', sub: 'Tração forte rumo à consolidação nacional', color: '#e879f9' },
+    { id: '200k_plus', eyebrow: '+200 mil', title: '4. Consolidados', sub: 'Artistas acima de 200 mil com crescimento monitorado', color: '#a78bfa' },
+    { id: 'all_tiers', eyebrow: 'Todas as faixas', title: 'Todos por Faixa', sub: 'Visão geral de todas as faixas de evolução', color: '#f3f1f8' }
   ];
 
   for (const tc of monTierConfigs) {
@@ -916,11 +916,12 @@
     tCard.style.setProperty('--tier-c', tc.color);
     tCard.setAttribute('aria-pressed', String(tc.id === activeMonitoredBand));
     const tHead = el('div', 'studio-mon-tier-head');
-    const tTitle = el('strong', null, tc.title);
-    const tCount = el('span', 'studio-mon-tier-count', '0');
-    tHead.append(tTitle, tCount);
+    const tEyebrow = el('span', 'studio-mon-tier-eyebrow', tc.eyebrow);
+    const tCount = el('span', 'studio-mon-tier-count', '0 artistas');
+    tHead.append(tEyebrow, tCount);
+    const tTitle = el('strong', 'studio-mon-tier-title', tc.title);
     const tSub = el('small', null, tc.sub);
-    tCard.append(tHead, tSub);
+    tCard.append(tHead, tTitle, tSub);
     tCard.addEventListener('click', () => {
       activeMonitoredBand = tc.id;
       for (const [id, entry] of monTierBtns.entries()) {
@@ -3559,7 +3560,8 @@
       tierCounts[item.tier.tierId] = (tierCounts[item.tier.tierId] || 0) + 1;
     }
     for (const [id, entry] of monTierBtns.entries()) {
-      entry.countEl.textContent = `${tierCounts[id] || 0} artista(s)`;
+      const cnt = tierCounts[id] || 0;
+      entry.countEl.textContent = cnt === 1 ? '1 artista' : `${cnt} artistas`;
       entry.btn.setAttribute('aria-pressed', String(id === activeMonitoredBand));
     }
 

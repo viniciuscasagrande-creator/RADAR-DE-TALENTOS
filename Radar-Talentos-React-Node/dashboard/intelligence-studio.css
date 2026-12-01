@@ -1380,7 +1380,8 @@
 /* Artistas Monitorados por Faixas de Crescimento (0–50k, 50k–100k, 100k–200k, +200k) */
 .talent-home .studio-monitored-tiers-bar {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -1388,17 +1389,22 @@
 .talent-home .studio-mon-tier-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 5px;
-  padding: 10px 12px !important;
-  height: auto !important;
-  min-height: 68px !important;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 11px 12px !important;
+  height: 100% !important;
+  min-height: 92px !important;
   border-radius: 10px !important;
   background: #140f20 !important;
   border: 1px solid #2e2447 !important;
   border-top: 2.5px solid var(--tier-c, #a78bfa) !important;
   text-align: left;
+  white-space: normal !important;
   cursor: pointer;
   box-shadow: none !important;
   transition: all 0.15s ease;
@@ -1421,17 +1427,36 @@
   justify-content: space-between;
   gap: 6px;
   width: 100%;
+  min-width: 0;
 }
 
+.talent-home .studio-mon-tier-eyebrow {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tier-c, #a78bfa);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.talent-home .studio-mon-tier-title,
 .talent-home .studio-mon-tier-head strong {
-  font-size: 12px;
+  display: block;
+  font-size: 12.5px;
   font-weight: 700;
   color: #ffffff;
   line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
 .talent-home .studio-mon-tier-count {
-  font-size: 10.5px;
+  flex-shrink: 0;
+  font-size: 10px;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
@@ -1441,10 +1466,13 @@
 }
 
 .talent-home .studio-mon-tier-card small {
+  display: block;
   font-size: 10.5px;
   color: #a39bb5;
-  line-height: 1.3;
+  line-height: 1.35;
   white-space: normal;
+  overflow-wrap: break-word;
+  margin-top: auto;
 }
 
 .talent-home .studio-mon-tier-section {
@@ -1636,13 +1664,6 @@
 /* =========================================================================
    CARTEIRA SALVA (ARTISTAS MONITORADOS) & RELATÓRIO DE EVOLUÇÃO DIÁRIA
    ========================================================================= */
-.talent-home .studio-monitored-tiers-bar {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
 .talent-home .studio-mon-quick-select {
   height: 32px;
   padding: 0 10px;
@@ -2148,6 +2169,12 @@
   line-height: 1.35;
 }
 
+@media (max-width: 1320px) {
+  .talent-home .studio-monitored-tiers-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1200px) {
   .studio-evo-top-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2158,15 +2185,20 @@
   .studio-evo-coverage-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .talent-home .studio-monitored-tiers-bar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 720px) {
   .studio-evo-top-cards,
   .studio-evo-coverage-grid,
-  .talent-home .studio-mon-panorama-kpis,
+  .talent-home .studio-mon-panorama-kpis {
+    grid-template-columns: 1fr;
+  }
+  .talent-home .studio-monitored-tiers-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
   .talent-home .studio-monitored-tiers-bar {
     grid-template-columns: 1fr;
   }

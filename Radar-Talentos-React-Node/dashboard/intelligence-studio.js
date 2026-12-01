@@ -81,25 +81,24 @@
   topActions.append(clearFiltersBtn, refresh);
   headerTop.append(heading, topActions);
 
-  // FILTRO 1 — O QUE VOCÊ PROCURA? (Seção 5 + Degraus de Crescimento e Inteligência de Descoberta)
+  // FILTRO 1 — O QUE VOCÊ PROCURA? (Padrão inicial: 0 a 100 mil em todas as plataformas; faixas principais no topo e opções secundárias de crescimento por último)
   const goalPicker = el('select');
   goalPicker.id = 'studio-goal-picker';
   goalPicker.setAttribute('aria-label', 'O que você procura?');
   for (const [val, txt] of [
+    ['range_0_100k', '🎯 0 a 100 mil seguidores (Todas as plataformas)'],
+    ['expanding_100k_200k', '🟣 100 mil a 200 mil seguidores'],
+    ['range_200k_400k', '🔵 200 mil a 400 mil seguidores'],
+    ['range_500k_10m', '⭐ 500 mil até 10 milhões de seguidores'],
     ['growth', '🔥 Artistas em crescimento (Todos os portes)'],
     ['high_acceleration', '🚀 Alta aceleração (+7,5% no período)'],
     ['multi_media_growth', '⚡ Crescimento simultâneo em 2+ mídias'],
-    ['prospection_0_200k', '🎯 Oportunidades de prospecção (0 a 200 mil)'],
-    ['new_talents', '🌱 Novos talentos (0 a 50 mil)'],
-    ['rising_50k_100k', '📈 Em ascensão (50 mil a 100 mil)'],
-    ['expanding_100k_200k', '🟣 Em expansão (100 mil a 200 mil)'],
-    ['consolidated', '⭐ Artistas consolidados (+200 mil)'],
     ['top_abs_gain', '📊 Maior ganho bruto de seguidores'],
     ['all', '📋 Todos os artistas do catálogo']
   ]) {
     goalPicker.append(new Option(txt, val));
   }
-  goalPicker.value = 'growth';
+  goalPicker.value = 'range_0_100k';
 
   // FILTRO 2 — CATEGORIA (Seção 5)
   const categorySelect = el('select');
@@ -217,14 +216,14 @@
     mediaCheckRow.append(chipBtn);
   }
 
-  // Porte (seguidores): Por padrão no modo "Artistas em crescimento" traz todos os portes (descoberta ampla), permitindo filtrar sob demanda em 0-50k, 50-100k, 100-200k ou +200k
-  const selectedRangePresets = new Set();
+  // Porte (seguidores): Padrão inicial focado em 0 a 100 mil em todas as plataformas, com degraus 100k–200k, 200k–400k e 500k–10M
+  const selectedRangePresets = new Set(['0_100k']);
   const rangeCheckConfigs = [
-    { id: '0_50k', label: '0 a 50 mil', min: 0, max: 50_000 },
-    { id: '50k_100k', label: '50 a 100 mil', min: 50_000, max: 100_000 },
+    { id: '0_100k', label: '0 a 100 mil', min: 0, max: 100_000 },
     { id: '100k_200k', label: '100 a 200 mil', min: 100_000, max: 200_000 },
-    { id: 'custom', label: 'Personalizado', min: null, max: null },
-    { id: 'consolidated', label: 'Consolidados (+200 mil)', min: 200_000, max: Infinity }
+    { id: '200k_400k', label: '200 a 400 mil', min: 200_000, max: 400_000 },
+    { id: '500k_10m', label: '500 mil a 10M', min: 500_000, max: 10_000_000 },
+    { id: 'custom', label: 'Personalizado', min: null, max: null }
   ];
 
   const rangeQuickCheckboxes = new Map();
@@ -286,17 +285,16 @@
   const followerRange = el('select');
   followerRange.id = 'studio-follower-range';
   for (const [val, txt] of [
-    ['multi_growth', 'Foco Descoberta: 0 a 200 mil (Em Crescimento)'],
-    ['0_50k', '0 a 50 mil'],
-    ['50k_100k', '50 a 100 mil'],
+    ['0_100k', '0 a 100 mil'],
     ['100k_200k', '100 a 200 mil'],
+    ['200k_400k', '200 a 400 mil'],
+    ['500k_10m', '500 mil a 10 milhões'],
     ['custom', 'Personalizado'],
-    ['consolidated', 'Consolidados (+200 mil)'],
     ['all', 'Todos os portes']
   ]) {
     followerRange.append(new Option(txt, val));
   }
-  followerRange.value = 'all';
+  followerRange.value = '0_100k';
 
   const syncCustomFromInline = () => {
     selectedRangePresets.add('custom');
@@ -1131,32 +1129,12 @@
     }
     customRangeInlineRow.classList.toggle('is-open', selectedRangePresets.has('custom'));
 
-    if (
-      selectedRangePresets.size === 3 &&
-      selectedRangePresets.has('0_50k') &&
-      selectedRangePresets.has('50k_100k') &&
-      selectedRangePresets.has('100k_200k')
-    ) {
-      followerRange.value = 'multi_growth';
-      goalPicker.value = 'prospection_0_200k';
-      minFollowersInp.value = '0';
-      maxFollowersInp.value = '200000';
-      return;
-    }
-
     if (selectedRangePresets.size === 1) {
       const only = [...selectedRangePresets][0];
-      if (only === '0_50k') {
-        followerRange.value = '0_50k';
-        goalPicker.value = 'new_talents';
+      if (only === '0_100k') {
+        followerRange.value = '0_100k';
+        goalPicker.value = 'range_0_100k';
         minFollowersInp.value = '0';
-        maxFollowersInp.value = '50000';
-        return;
-      }
-      if (only === '50k_100k') {
-        followerRange.value = '50k_100k';
-        goalPicker.value = 'rising_50k_100k';
-        minFollowersInp.value = '50000';
         maxFollowersInp.value = '100000';
         return;
       }
@@ -1167,11 +1145,18 @@
         maxFollowersInp.value = '200000';
         return;
       }
-      if (only === 'consolidated') {
-        followerRange.value = 'consolidated';
-        goalPicker.value = 'consolidated';
-        minFollowersInp.value = '200001';
-        maxFollowersInp.value = '';
+      if (only === '200k_400k') {
+        followerRange.value = '200k_400k';
+        goalPicker.value = 'range_200k_400k';
+        minFollowersInp.value = '200000';
+        maxFollowersInp.value = '400000';
+        return;
+      }
+      if (only === '500k_10m') {
+        followerRange.value = '500k_10m';
+        goalPicker.value = 'range_500k_10m';
+        minFollowersInp.value = '500000';
+        maxFollowersInp.value = '10000000';
         return;
       }
       if (only === 'custom') {
@@ -1183,7 +1168,7 @@
       }
     }
 
-    if (selectedRangePresets.size === 0 || selectedRangePresets.size >= 4) {
+    if (selectedRangePresets.size === 0) {
       followerRange.value = 'all';
       if (!['growth', 'high_acceleration', 'multi_media_growth', 'top_abs_gain', 'all'].includes(goalPicker.value)) {
         goalPicker.value = 'growth';
@@ -1193,23 +1178,23 @@
       return;
     }
 
-    // Combinação múltipla de checkboxes (ex.: 0-50k + 50k-100k ou com Editável)
+    // Combinação múltipla de faixas de porte (ou com Editável)
     let minUnion = Infinity;
     let maxUnion = 0;
     let hasUnboundedMax = false;
     for (const id of selectedRangePresets) {
-      if (id === '0_50k') {
+      if (id === '0_100k') {
         minUnion = Math.min(minUnion, 0);
-        maxUnion = Math.max(maxUnion, 50_000);
-      } else if (id === '50k_100k') {
-        minUnion = Math.min(minUnion, 50_000);
         maxUnion = Math.max(maxUnion, 100_000);
       } else if (id === '100k_200k') {
         minUnion = Math.min(minUnion, 100_000);
         maxUnion = Math.max(maxUnion, 200_000);
-      } else if (id === 'consolidated') {
-        minUnion = Math.min(minUnion, 200_001);
-        hasUnboundedMax = true;
+      } else if (id === '200k_400k') {
+        minUnion = Math.min(minUnion, 200_000);
+        maxUnion = Math.max(maxUnion, 400_000);
+      } else if (id === '500k_10m') {
+        minUnion = Math.min(minUnion, 500_000);
+        maxUnion = Math.max(maxUnion, 10_000_000);
       } else if (id === 'custom') {
         const cMin = quickCustomMinInp.value !== '' ? Number(quickCustomMinInp.value) : 0;
         const cMax = quickCustomMaxInp.value !== '' ? Number(quickCustomMaxInp.value) : null;
@@ -1226,7 +1211,23 @@
   goalPicker.addEventListener('change', () => {
     const g = goalPicker.value;
     selectedRangePresets.clear();
-    if (g === 'growth') {
+    if (g === 'range_0_100k') {
+      selectedRangePresets.add('0_100k');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = 'all_tiers';
+    } else if (g === 'expanding_100k_200k') {
+      selectedRangePresets.add('100k_200k');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '100k_200k';
+    } else if (g === 'range_200k_400k') {
+      selectedRangePresets.add('200k_400k');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '200k_plus';
+    } else if (g === 'range_500k_10m') {
+      selectedRangePresets.add('500k_10m');
+      sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '200k_plus';
+    } else if (g === 'growth') {
       sortSelect.value = 'growth_pct';
       activeMonitoredBand = 'all_tiers';
     } else if (g === 'high_acceleration') {
@@ -1235,28 +1236,6 @@
     } else if (g === 'multi_media_growth') {
       sortSelect.value = 'growth_pct';
       activeMonitoredBand = 'all_tiers';
-    } else if (g === 'prospection_0_200k') {
-      selectedRangePresets.add('0_50k');
-      selectedRangePresets.add('50k_100k');
-      selectedRangePresets.add('100k_200k');
-      sortSelect.value = 'growth_pct';
-      activeMonitoredBand = 'all_tiers';
-    } else if (g === 'new_talents') {
-      selectedRangePresets.add('0_50k');
-      sortSelect.value = 'growth_pct';
-      activeMonitoredBand = '0_50k';
-    } else if (g === 'rising_50k_100k') {
-      selectedRangePresets.add('50k_100k');
-      sortSelect.value = 'growth_pct';
-      activeMonitoredBand = '50k_100k';
-    } else if (g === 'expanding_100k_200k') {
-      selectedRangePresets.add('100k_200k');
-      sortSelect.value = 'growth_pct';
-      activeMonitoredBand = '100k_200k';
-    } else if (g === 'consolidated') {
-      selectedRangePresets.add('consolidated');
-      sortSelect.value = 'total_reach';
-      activeMonitoredBand = '200k_plus';
     } else if (g === 'top_abs_gain') {
       sortSelect.value = 'growth_abs';
       activeMonitoredBand = 'all_tiers';
@@ -1271,11 +1250,7 @@
 
   function applyRangePresetToInputs(preset) {
     selectedRangePresets.clear();
-    if (preset === 'multi_growth') {
-      selectedRangePresets.add('0_50k');
-      selectedRangePresets.add('50k_100k');
-      selectedRangePresets.add('100k_200k');
-    } else if (preset === '0_50k' || preset === '50k_100k' || preset === '100k_200k' || preset === 'consolidated') {
+    if (preset === '0_100k' || preset === '100k_200k' || preset === '200k_400k' || preset === '500k_10m') {
       selectedRangePresets.add(preset);
     } else if (preset === 'custom') {
       selectedRangePresets.add('custom');
@@ -1288,10 +1263,10 @@
     if (selectedRangePresets.size === 0) return true;
 
     for (const id of selectedRangePresets) {
-      if (id === '0_50k' && reachValue >= 0 && reachValue <= 50_000) return true;
-      if (id === '50k_100k' && reachValue >= 50_000 && reachValue <= 100_000) return true;
+      if (id === '0_100k' && reachValue >= 0 && reachValue <= 100_000) return true;
       if (id === '100k_200k' && reachValue >= 100_000 && reachValue <= 200_000) return true;
-      if (id === 'consolidated' && reachValue > 200_000) return true;
+      if (id === '200k_400k' && reachValue >= 200_000 && reachValue <= 400_000) return true;
+      if (id === '500k_10m' && reachValue >= 500_000 && reachValue <= 10_000_000) return true;
       if (id === 'custom') {
         const rawMin = quickCustomMinInp.value !== '' ? quickCustomMinInp.value : minFollowersInp.value;
         const rawMax = quickCustomMaxInp.value !== '' ? quickCustomMaxInp.value : maxFollowersInp.value;
@@ -1302,6 +1277,7 @@
     }
     return false;
   }
+  syncRangeControlsFromCheckboxes();
 
   function computeArtistSummaryMetrics(artist) {
     const activeNets = getActiveNetworksList();
@@ -4181,15 +4157,19 @@
   }
 
   function updateMoreFiltersSummary() {
+    const porteLabels = {
+      '0_100k': 'Porte 0–100 mil',
+      '100k_200k': 'Porte 100–200 mil',
+      '200k_400k': 'Porte 200–400 mil',
+      '500k_10m': 'Porte 500 mil–10M',
+      custom: 'Porte personalizado'
+    };
     const porteTxt =
-      selectedRangePresets.size === 3 &&
-      selectedRangePresets.has('0_50k') &&
-      selectedRangePresets.has('50k_100k') &&
-      selectedRangePresets.has('100k_200k')
-        ? 'Porte 0–200 mil'
-        : selectedRangePresets.size === 0
-          ? 'Todos os portes'
-          : `${selectedRangePresets.size} faixa(s) de porte`;
+      selectedRangePresets.size === 0
+        ? 'Todos os portes'
+        : selectedRangePresets.size === 1
+          ? porteLabels[[...selectedRangePresets][0]] || '1 faixa de porte'
+          : `${selectedRangePresets.size} faixas de porte`;
     const ordTxt = sortSelect.selectedOptions?.[0]?.textContent || 'Maior crescimento %';
     const limTxt = limitSelect.selectedOptions?.[0]?.textContent || 'Top 5';
     const locTxt = geoUfSelect.value || geoRegionSelect.value || 'Brasil';
@@ -4674,7 +4654,7 @@
     selectedFilterArtistId = '';
     activeSearchQuery = '';
     artistPicker.value = '';
-    goalPicker.value = 'growth';
+    goalPicker.value = 'range_0_100k';
     periodSelect.value = '30';
     geoRegionSelect.value = '';
     geoUfSelect.value = '';
@@ -4685,6 +4665,7 @@
     periodEndDate = '';
     updateDateTriggerLabel();
     selectedRangePresets.clear();
+    selectedRangePresets.add('0_100k');
     quickCustomMinInp.value = '';
     quickCustomMaxInp.value = '';
     syncRangeControlsFromCheckboxes();

@@ -973,7 +973,7 @@
 
   const chartCard = el('article', 'studio-panel studio-chart');
   const chartTitle = el('div', 'studio-panel-title');
-  const chartH3 = el('h3', null, 'Ranking Visual por Alcance & Crescimento');
+  const chartH3 = el('h3', null, 'PANORAMA VISUAL GERAL');
 
   const chartNetTabs = el('div');
   chartNetTabs.style.display = 'flex';
@@ -4443,7 +4443,7 @@
 
     ttTitle.textContent = `Ranking Geral & Multi-Plataforma — ${topLabelTxt} · Período: ${effPeriodLabel}`;
     ttSub.textContent = `Fotografia real verificada na Data Início (${formatBrDate(effStartIso)}) vs. Data Final (${formatBrDate(effEndIso)}) + Variação no período · Clique no artista para abrir Ficha 360°`;
-    chartH3.textContent = `Ranking Visual — ${topLabelTxt} (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`;
+    chartH3.textContent = `PANORAMA VISUAL GERAL — ${topLabelTxt} (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`;
 
     // 1. Renderiza o Ranking Visual (Barras) respeitando o Top selecionado (Top 5, Top 10, Top 20, Top 50)
     const barCandidates = rowsToRender.filter(({ meta }) => meta.relevantReach > 0).slice(0, limitN);

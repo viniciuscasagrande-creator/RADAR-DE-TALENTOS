@@ -1355,6 +1355,7 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
            OR NOT EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.network = 'YouTube' AND mc.value >= 1000)
          )
        ORDER BY
+         CASE WHEN EXISTS (SELECT 1 FROM monitored_watchlist mw WHERE mw.talent_id = t.id AND mw.pinned = 1) THEN 0 ELSE 1 END ASC,
          CASE WHEN EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.value IS NOT NULL) THEN 1 ELSE 0 END ASC,
          CASE WHEN EXISTS (SELECT 1 FROM metric_current mc WHERE mc.talent_id = t.id AND mc.network = 'Deezer' AND mc.value IS NOT NULL) THEN 1 ELSE 0 END ASC,
          t.name ASC
@@ -1527,7 +1528,9 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
            AND mc.value IS NOT NULL
            AND mc.collected_at < ?
          GROUP BY t.id
-         ORDER BY oldest_collected ASC
+         ORDER BY
+           CASE WHEN EXISTS (SELECT 1 FROM monitored_watchlist mw WHERE mw.talent_id = t.id AND mw.pinned = 1) THEN 0 ELSE 1 END ASC,
+           oldest_collected ASC
          LIMIT ?`
       )
       .all(twoHoursAgoIso, Math.min(4, Math.max(2, Math.floor((Number(limit) || 6) / 2))));

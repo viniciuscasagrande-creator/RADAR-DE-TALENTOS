@@ -4,7 +4,14 @@ import { accelerationDiscoveries } from './acceleration-discoveries.mjs';
 import { distributeArtistStats } from './indicator-distribution.mjs';
 import { currentDashboard } from './discovery/current-dashboard.mjs';
 import { acquisitionStatus, getEngineAutoSyncConfig, updateEngineAutoSyncConfig } from './acquisition.mjs';
-import { getCrossMenuSummary, getDemographicsSummary, getArtistMediaStats, answerRadarAiQuery } from './menu-integration.mjs';
+import {
+  getCrossMenuSummary,
+  getDemographicsSummary,
+  getArtistMediaStats,
+  answerRadarAiQuery,
+  getMonitoredWatchlist,
+  mutateMonitoredWatchlist
+} from './menu-integration.mjs';
 import {
   buildTerritorialIntelligenceMap,
   getTerritoryIntelligenceDetail,
@@ -140,6 +147,7 @@ export function createRadarServer({
       !(req.method === 'POST' && req.url === '/api/realtime/publish') &&
       !(req.method === 'POST' && req.url === '/api/reports/extract-now') &&
       !(req.method === 'POST' && req.url === '/api/acquisition/auto-sync-config') &&
+      !(req.method === 'POST' && req.url?.startsWith('/api/radar/watchlist')) &&
       !(req.method === 'POST' && (req.url?.startsWith('/api/radar/territorial-opportunities') || req.url?.startsWith('/api/radar/alerts/')))
     ) {
       res.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
@@ -687,6 +695,43 @@ export function createRadarServer({
           return;
         }
         const result = getCrossMenuSummary(database, new URL(req.url, 'http://localhost').searchParams);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        );
+        return;
+      }
+
+      if (path === '/api/radar/watchlist') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        if (req.method === 'POST') {
+          const chunks = [];
+          let totalBytes = 0;
+          for await (const chunk of req) {
+            totalBytes += chunk.length;
+            if (totalBytes > 32768) {
+              res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Payload muito grande' }));
+              return;
+            }
+            chunks.push(chunk);
+          }
+          let body = {};
+          try {
+            body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+          } catch {
+            res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
+            return;
+          }
+          const result = mutateMonitoredWatchlist(database, body);
+          socketHub?.broadcastEvent('watchlist.updated', result, { sourceEdge: 'monitored-watchlist' });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify(result)
+          );
+          return;
+        }
+        const result = getMonitoredWatchlist(database, new URL(req.url, 'http://localhost').searchParams);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
           req.method === 'HEAD' ? undefined : JSON.stringify(result)
         );

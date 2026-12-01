@@ -3544,6 +3544,13 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     regByTalent.get(r.talent_id).push(r);
   }
 
+  ensureWatchlistSeeded(db);
+  const watchlistMap = new Map();
+  try {
+    const wlRows = db.prepare('SELECT * FROM monitored_watchlist WHERE pinned = 1').all();
+    for (const w of wlRows) watchlistMap.set(w.talent_id, w);
+  } catch {}
+
   const items = [];
   for (const t of filteredTalents) {
     const tNorm = norm(t.name);
@@ -3638,10 +3645,21 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     let parsedGenres = [];
     try { parsedGenres = JSON.parse(t.genres || '[]'); } catch {}
 
+    const wlRow = watchlistMap.get(t.id) || null;
     items.push({
       id: t.id,
       name: t.name,
       entity_type: t.entity_type,
+      isMonitored: Boolean(wlRow),
+      watchlistMeta: wlRow
+        ? {
+            tracking_status: wlRow.tracking_status,
+            notes: wlRow.notes,
+            pinned: Boolean(wlRow.pinned),
+            added_at: wlRow.added_at,
+            updated_at: wlRow.updated_at
+          }
+        : null,
       categories: catMap.get(t.id) || [],
       modalities: modMap.get(t.id) || [],
       catalog: {
@@ -3714,6 +3732,7 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
 
   const counts = {
     talents: totalTalentsCount,
+    monitoredWatchlist: watchlistMap.size,
     withOfficialProfiles: db.prepare('SELECT count(DISTINCT talent_id) n FROM commercial_accounts').get().n,
     confirmedProfiles: totalConfirmedProfiles,
     withCollectedMetrics: withCollectedCount,
@@ -4040,3 +4059,189 @@ export function answerRadarAiQuery(db, params = new URLSearchParams()) {
     counts: cross.counts
   };
 }
+
+const VALID_TRACKING_STATUSES = new Set([
+  'monitorando',
+  'alta_prioridade',
+  'em_negociacao',
+  'contratado',
+  'observacao'
+]);
+
+export function ensureWatchlistSeeded(db) {
+  if (!db) return;
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS monitored_watchlist (
+        talent_id TEXT PRIMARY KEY REFERENCES talents(id) ON DELETE CASCADE,
+        tracking_status TEXT NOT NULL DEFAULT 'monitorando' CHECK(tracking_status IN ('monitorando','alta_prioridade','em_negociacao','contratado','observacao')),
+        notes TEXT NOT NULL DEFAULT '',
+        pinned INTEGER NOT NULL DEFAULT 1 CHECK(pinned IN (0,1)),
+        added_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      ) STRICT;
+    `);
+    const totalCount = db.prepare('SELECT count(*) n FROM monitored_watchlist').get().n;
+    if (totalCount > 0) return;
+
+    const nowIso = new Date().toISOString();
+    // Seleciona talentos iniciais variados (emergentes e em crescimento) para popular a carteira de monitoramento no 1º acesso
+    const candidates = db
+      .prepare(
+        `SELECT t.id, MAX(mc.value) AS max_val
+         FROM talents t
+         JOIN metric_current mc ON mc.talent_id = t.id
+         WHERE t.blocked = 0 AND mc.value IS NOT NULL AND mc.value > 0
+         GROUP BY t.id
+         ORDER BY
+           CASE WHEN MAX(mc.value) <= 250000 THEN 0 WHEN MAX(mc.value) <= 1500000 THEN 1 ELSE 2 END ASC,
+           MAX(mc.value) DESC
+         LIMIT 8`
+      )
+      .all();
+
+    const ins = db.prepare(
+      `INSERT OR IGNORE INTO monitored_watchlist(talent_id, tracking_status, notes, pinned, added_at, updated_at)
+       VALUES (?, ?, ?, 1, ?, ?)`
+    );
+    const statuses = ['alta_prioridade', 'monitorando', 'em_negociacao', 'monitorando', 'alta_prioridade', 'observacao', 'monitorando', 'observacao'];
+    const notesList = [
+      'Acompanhamento diário de crescimento multi-plataforma e prospecção regional',
+      'Monitorando evolução semanal de seguidores e ouvintes nas 5 mídias',
+      'Avaliando janela comercial e evolução de engajamento',
+      'Monitoramento aprofundado de tração orgânica',
+      'Prioridade comercial para circuito regional',
+      'Em observação de consistência diária de coletas',
+      'Monitoramento ativo de ganho percentual',
+      'Acompanhamento de catálogo e evolução de faixa'
+    ];
+    candidates.forEach((c, idx) => {
+      ins.run(
+        c.id,
+        statuses[idx % statuses.length],
+        notesList[idx % notesList.length],
+        nowIso,
+        nowIso
+      );
+    });
+  } catch {}
+}
+
+export function getMonitoredWatchlist(db, params = new URLSearchParams()) {
+  ensureWatchlistSeeded(db);
+  const cross = getCrossMenuSummary(db, new URLSearchParams({ limit: '500' }));
+  const rows = db
+    .prepare(
+      `SELECT talent_id, tracking_status, notes, pinned, added_at, updated_at
+       FROM monitored_watchlist
+       WHERE pinned = 1
+       ORDER BY
+         CASE tracking_status
+           WHEN 'alta_prioridade' THEN 0
+           WHEN 'em_negociacao' THEN 1
+           WHEN 'monitorando' THEN 2
+           WHEN 'observacao' THEN 3
+           WHEN 'contratado' THEN 4
+           ELSE 5
+         END ASC,
+         updated_at DESC`
+    )
+    .all();
+
+  const byId = new Map((cross.items || []).map(item => [item.id, item]));
+  const items = [];
+  for (const r of rows) {
+    const artist = byId.get(r.talent_id);
+    if (!artist) continue;
+    items.push({
+      ...artist,
+      isMonitored: true,
+      watchlistMeta: {
+        tracking_status: r.tracking_status,
+        notes: r.notes,
+        pinned: Boolean(r.pinned),
+        added_at: r.added_at,
+        updated_at: r.updated_at
+      }
+    });
+  }
+  return {
+    ok: true,
+    total: items.length,
+    period: cross.period,
+    items
+  };
+}
+
+export function mutateMonitoredWatchlist(db, payload = {}) {
+  ensureWatchlistSeeded(db);
+  const talentId = String(payload.talent_id || payload.talentId || '').trim();
+  if (!talentId) {
+    throw new FilterError('Informe o talent_id do artista para monitorar');
+  }
+  const talentRow = db.prepare('SELECT id, name FROM talents WHERE id = ?').get(talentId);
+  if (!talentRow) {
+    throw new FilterError('Artista não encontrado no catálogo do Radar');
+  }
+
+  const action = String(payload.action || 'toggle').toLowerCase().trim();
+  const rawStatus = String(payload.tracking_status || payload.trackingStatus || 'monitorando').toLowerCase().trim();
+  const trackingStatus = VALID_TRACKING_STATUSES.has(rawStatus) ? rawStatus : 'monitorando';
+  const notes = payload.notes !== undefined ? String(payload.notes || '').slice(0, 500) : undefined;
+  const nowIso = new Date().toISOString();
+
+  const existing = db.prepare('SELECT * FROM monitored_watchlist WHERE talent_id = ?').get(talentId);
+
+  let isMonitored = false;
+  if (action === 'remove' || (action === 'toggle' && existing && existing.pinned === 1)) {
+    db.prepare(
+      `INSERT INTO monitored_watchlist(talent_id, tracking_status, notes, pinned, added_at, updated_at)
+       VALUES (?, ?, ?, 0, ?, ?)
+       ON CONFLICT(talent_id) DO UPDATE SET pinned = 0, updated_at = excluded.updated_at`
+    ).run(talentId, existing?.tracking_status || trackingStatus, existing?.notes || '', existing?.added_at || nowIso, nowIso);
+    isMonitored = false;
+  } else if (action === 'update' && existing) {
+    const nextStatus = payload.tracking_status || payload.trackingStatus ? trackingStatus : existing.tracking_status;
+    const nextNotes = notes !== undefined ? notes : existing.notes;
+    db.prepare(
+      `UPDATE monitored_watchlist
+       SET tracking_status = ?, notes = ?, pinned = 1, updated_at = ?
+       WHERE talent_id = ?`
+    ).run(nextStatus, nextNotes, nowIso, talentId);
+    isMonitored = true;
+  } else {
+    // add, toggle (when not pinned), or update (when not existing yet)
+    const nextStatus = payload.tracking_status || payload.trackingStatus ? trackingStatus : existing?.tracking_status || 'monitorando';
+    const nextNotes = notes !== undefined ? notes : existing?.notes || 'Acompanhamento próximo salvo pelo usuário';
+    db.prepare(
+      `INSERT INTO monitored_watchlist(talent_id, tracking_status, notes, pinned, added_at, updated_at)
+       VALUES (?, ?, ?, 1, ?, ?)
+       ON CONFLICT(talent_id) DO UPDATE SET
+         tracking_status = excluded.tracking_status,
+         notes = excluded.notes,
+         pinned = 1,
+         updated_at = excluded.updated_at`
+    ).run(talentId, nextStatus, nextNotes, existing?.added_at || nowIso, nowIso);
+    isMonitored = true;
+  }
+
+  const row = db.prepare('SELECT * FROM monitored_watchlist WHERE talent_id = ?').get(talentId);
+  const totalMonitored = db.prepare('SELECT count(*) n FROM monitored_watchlist WHERE pinned = 1').get().n;
+  return {
+    ok: true,
+    talent_id: talentId,
+    name: talentRow.name,
+    isMonitored,
+    totalMonitored,
+    watchlistMeta: row
+      ? {
+          tracking_status: row.tracking_status,
+          notes: row.notes,
+          pinned: Boolean(row.pinned),
+          added_at: row.added_at,
+          updated_at: row.updated_at
+        }
+      : null
+  };
+}
+

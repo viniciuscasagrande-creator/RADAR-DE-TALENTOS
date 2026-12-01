@@ -848,7 +848,7 @@
   discoveryListPanel.append(discListHead, discoveryListBody);
 
   // =========================================================================
-  // BLOCO 2.2: ARTISTAS MONITORADOS — EVOLUÇÃO POR FAIXAS DE CRESCIMENTO (SEÇÃO 4.2)
+  // BLOCO 2.2: ARTISTAS MONITORADOS — CARTEIRA SALVA & EVOLUÇÃO APROFUNDADA (SEÇÃO 4.2)
   // =========================================================================
   const monitoredPanel = el('article', 'studio-panel studio-monitored-panel');
   monitoredPanel.id = 'studio-monitored-view';
@@ -856,17 +856,27 @@
   const monHead = el('div', 'studio-panel-title');
   const monHeadLeft = el('div');
   monHeadLeft.append(
-    el('span', 'studio-eyebrow', 'MONITORAMENTO DE CRESCIMENTO POR FAIXAS DE PORTE · 0 A 50 MIL · 50 A 100 MIL · 100 A 200 MIL · +200 MIL'),
-    el('h3', null, 'Artistas Monitorados — Acompanhamento de Quem Está Crescendo por Faixa de Seguidores')
+    el('span', 'studio-eyebrow', 'CARTEIRA DE MONITORAMENTO APROFUNDADO · RELATÓRIO DE EVOLUÇÃO DIÁRIA · 5 PLATAFORMAS INTEGRADAS'),
+    el('h3', null, '★ Artistas Monitorados — Acompanhamento Próximo, Inicial vs. Atual e Evolução Diária')
   );
   const monAddForm = el('form', 'studio-monitored-add-form');
+  const monQuickSelect = el('select', 'studio-mon-quick-select');
+  monQuickSelect.title = 'Selecionar um artista existente do catálogo para salvar na carteira de Monitoramento Aprofundado';
+  monQuickSelect.append(new Option('+ Salvar artista do catálogo na carteira...', ''));
+  monQuickSelect.addEventListener('change', async () => {
+    const tId = monQuickSelect.value;
+    if (!tId) return;
+    monQuickSelect.value = '';
+    await toggleArtistWatchlist(tId, 'add');
+  });
+
   const monAddInp = el('input');
   monAddInp.type = 'search';
-  monAddInp.placeholder = 'Incluir novo artista para monitorar (ex: nome artístico)...';
+  monAddInp.placeholder = 'Ou prospectar novo artista nas 5 APIs...';
   monAddInp.autocomplete = 'off';
-  const monAddBtn = el('button', 'studio-button', '+ Prospectar & Monitorar');
+  const monAddBtn = el('button', 'studio-button', '+ Prospectar & Salvar ★');
   monAddBtn.type = 'submit';
-  monAddForm.append(monAddInp, monAddBtn);
+  monAddForm.append(monQuickSelect, monAddInp, monAddBtn);
   monAddForm.addEventListener('submit', async e => {
     e.preventDefault();
     const newName = monAddInp.value.trim();
@@ -876,25 +886,27 @@
     try {
       await triggerDataEngineExternalFetch({ query: newName });
       monAddInp.value = '';
+      if (selectedFilterArtistId) {
+        await toggleArtistWatchlist(selectedFilterArtistId, 'add', false);
+      }
       await load(false);
-      fichaExplicitlyOpen = true;
-      fichaPanel.hidden = false;
     } finally {
       monAddBtn.disabled = false;
-      monAddBtn.textContent = '+ Prospectar & Monitorar';
+      monAddBtn.textContent = '+ Prospectar & Salvar ★';
     }
   });
   monHead.append(monHeadLeft, monAddForm);
 
-  let activeMonitoredBand = 'all_tiers';
+  let activeMonitoredBand = 'saved_watchlist';
   const monTierCardsBar = el('div', 'studio-monitored-tiers-bar');
   const monTierBtns = new Map();
   const monTierConfigs = [
+    { id: 'saved_watchlist', title: '★ Minha Carteira Salva', sub: 'Artistas salvos para monitoramento próximo e evolução diária', color: '#fbbf24' },
     { id: '0_50k', title: '1. Novos Talentos (0 a 50 mil)', sub: 'Descobertas iniciais acelerando rumo a 50 mil', color: '#4ade80' },
     { id: '50k_100k', title: '2. Em Ascensão (50 mil a 100 mil)', sub: 'Artistas rompendo a barreira de 50 mil a 100 mil', color: '#38bdf8' },
     { id: '100k_200k', title: '3. Em Expansão (100 mil a 200 mil)', sub: 'Tração forte rumo à consolidação nacional', color: '#e879f9' },
     { id: '200k_plus', title: '4. Consolidados (+200 mil)', sub: 'Artistas acima de 200 mil com crescimento monitorado', color: '#a78bfa' },
-    { id: 'all_tiers', title: 'Todas as Faixas em Crescimento', sub: 'Visão completa de todos os degraus de evolução', color: '#f3f1f8' }
+    { id: 'all_tiers', title: 'Todos por Faixa de Porte', sub: 'Visão geral de todas as faixas de evolução', color: '#f3f1f8' }
   ];
 
   for (const tc of monTierConfigs) {
@@ -1652,12 +1664,39 @@
       growthPill.style.borderColor = sumMeta.growthClassBadge.color;
     }
 
+    const isSavedInWatchlist = Boolean(crossArt?.isMonitored);
+    const fichaWatchBtn = el(
+      'button',
+      `secondary-button studio-watch-toggle-btn${isSavedInWatchlist ? ' is-monitored' : ''}`,
+      isSavedInWatchlist ? '★ Salvo em Monitorados' : '☆ Salvar em Monitorados'
+    );
+    fichaWatchBtn.type = 'button';
+    fichaWatchBtn.style.height = '26px';
+    fichaWatchBtn.style.padding = '0 10px';
+    fichaWatchBtn.style.fontSize = '11px';
+    fichaWatchBtn.addEventListener('click', async () => {
+      fichaWatchBtn.disabled = true;
+      await toggleArtistWatchlist(stats.talent_id, 'toggle', true);
+      loadFicha360();
+    });
+
+    const fichaEvoBtn = el('button', 'studio-button studio-btn-sm studio-evo-report-btn', '📊 Relatório de Evolução Diária');
+    fichaEvoBtn.type = 'button';
+    fichaEvoBtn.style.height = '26px';
+    fichaEvoBtn.style.padding = '0 10px';
+    fichaEvoBtn.style.fontSize = '11px';
+    fichaEvoBtn.addEventListener('click', () => {
+      openArtistEvolutionReportModal(crossArt || { id: stats.talent_id, name: stats.name });
+    });
+
     banner.append(
       el('strong', null, stats.name),
       el('span', 'studio-badge-pill', `Categoria: ${(crossArt?.categories || []).join(' · ') || 'Artista'}`),
       growthPill,
       el('span', 'studio-badge-pill', `Período: ${effPeriodStr}`),
       el('span', 'studio-badge-pill', `${verifiedNets.length}/5 plataformas ativas`),
+      fichaWatchBtn,
+      fichaEvoBtn,
       el('small', null, `Localização: ${knownLocation} · Porte: ${sumMeta?.stageBadge?.label || 'Verificado'}`)
     );
     fichaBody.append(secOverviewTitle, banner);
@@ -2010,13 +2049,90 @@
     return listToUse;
   }
 
+  async function toggleArtistWatchlist(talentId, action = 'toggle', rerender = true, extraPayload = {}) {
+    if (!talentId) return null;
+    try {
+      const res = await fetch('/api/radar/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ talent_id: talentId, action, ...extraPayload })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const target = crossArtists.find(a => a.id === talentId);
+      if (target) {
+        target.isMonitored = Boolean(data.isMonitored);
+        target.watchlistMeta = data.watchlistMeta || null;
+      }
+      if (rerender) {
+        populateWatchlistQuickSelect();
+        render();
+      }
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  function populateWatchlistQuickSelect() {
+    if (!monQuickSelect) return;
+    monQuickSelect.replaceChildren(new Option('+ Salvar artista do catálogo na carteira...', ''));
+    const sorted = [...crossArtists].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    for (const a of sorted) {
+      const prefix = a.isMonitored ? '★ [Já Salvo] ' : '+ ';
+      const cat = (a.categories || [])[0] ? ` (${a.categories[0]})` : '';
+      monQuickSelect.append(new Option(`${prefix}${a.name}${cat}`, a.id));
+    }
+  }
+
   // Componentes Reutilizáveis Vinculados ao Mesmo ID do Artista (Fonte Única de Verdade em Toda a Tela):
-  // Garante que Identidade, Crescimento, Pílulas de Mídia e Botões (◉ 360° e ⌖ Mapa) sejam idênticos em todas as seções.
-  function createArtistActionButtons(artist, compact = true) {
+  // Garante que Identidade, Crescimento, Pílulas de Mídia e Botões (★ Monitorar, 📊 Evolução, ◉ 360° e ⌖ Mapa) sejam idênticos em todas as seções.
+  function createArtistActionButtons(artist, compact = true, includeEvolution = false) {
     const actWrap = el('div', 'studio-shared-actions');
     actWrap.style.display = 'flex';
     actWrap.style.gap = compact ? '4px' : '6px';
     actWrap.style.alignItems = 'center';
+    actWrap.style.flexWrap = 'wrap';
+
+    const isSaved = Boolean(artist.isMonitored);
+    const wBtn = el(
+      'button',
+      `secondary-button studio-watch-toggle-btn${isSaved ? ' is-monitored' : ''}`,
+      compact ? (isSaved ? '★ Salvo' : '☆ Salvar') : (isSaved ? '★ Monitorado' : '☆ Monitorar')
+    );
+    wBtn.type = 'button';
+    if (compact) {
+      wBtn.style.height = '24px';
+      wBtn.style.padding = '0 7px';
+      wBtn.style.fontSize = '10.5px';
+    }
+    wBtn.dataset.artistId = artist.id;
+    wBtn.title = isSaved
+      ? `${artist.name} está salvo em Artistas Monitorados (clique para remover da carteira)`
+      : `Salvar ${artist.name} em Artistas Monitorados para acompanhamento aprofundado`;
+    wBtn.addEventListener('click', async e => {
+      e.stopPropagation();
+      wBtn.disabled = true;
+      await toggleArtistWatchlist(artist.id, 'toggle', true);
+    });
+    actWrap.append(wBtn);
+
+    if (includeEvolution) {
+      const evoBtn = el('button', 'studio-button studio-btn-sm studio-evo-report-btn', '📊 Evolução');
+      evoBtn.type = 'button';
+      if (compact) {
+        evoBtn.style.height = '24px';
+        evoBtn.style.padding = '0 8px';
+        evoBtn.style.fontSize = '10.5px';
+      }
+      evoBtn.dataset.artistId = artist.id;
+      evoBtn.title = `Abrir Relatório de Evolução Diária & Acompanhamento Aprofundado de ${artist.name}`;
+      evoBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        openArtistEvolutionReportModal(artist);
+      });
+      actWrap.append(evoBtn);
+    }
 
     const fBtn = el('button', compact ? 'secondary-button' : 'studio-button studio-btn-sm', compact ? '◉ 360°' : '◉ Ficha 360°');
     fBtn.type = 'button';
@@ -2785,19 +2901,642 @@
     };
   }
 
+  function getInitials(name = '') {
+    const parts = String(name || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!parts.length) return 'RT';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+
+  async function openArtistEvolutionReportModal(artistObj) {
+    if (!artistObj?.id) return;
+    const tId = artistObj.id;
+    let existingOverlay = document.getElementById('studio-evolution-modal-overlay');
+    if (existingOverlay) existingOverlay.remove();
+
+    const overlay = el('div', 'studio-evo-modal-overlay');
+    overlay.id = 'studio-evolution-modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', `Relatório de evolução de ${artistObj.name || tId}`);
+
+    const dialog = el('div', 'studio-evo-modal-dialog');
+    overlay.append(dialog);
+
+    const closeDialog = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onEscKey);
+    };
+    const onEscKey = ev => {
+      if (ev.key === 'Escape') closeDialog();
+    };
+    document.addEventListener('keydown', onEscKey);
+    overlay.addEventListener('click', ev => {
+      if (ev.target === overlay) closeDialog();
+    });
+
+    const head = el('div', 'studio-evo-modal-head');
+    const headLeft = el('div', 'studio-evo-head-left');
+    const avatarEl = el('span', 'studio-mon-avatar', getInitials(artistObj.name));
+    const headTitles = el('div');
+    const hTitle = el('h3', null, `${artistObj.name} — Relatório de Evolução`);
+    const hSub = el(
+      'span',
+      'studio-source',
+      `Comparativo Inicial vs. Atual · Séries Verificadas nas 5 Plataformas · Histórico de Execução Diária`
+    );
+    headTitles.append(hTitle, hSub);
+    headLeft.append(avatarEl, headTitles);
+
+    const headRight = el('div', 'studio-evo-head-actions');
+    const syncNowBtn = el('button', 'secondary-button studio-btn-sm', '⚙ Coletar Agora (5 APIs)');
+    syncNowBtn.type = 'button';
+    const open360Btn = el('button', 'secondary-button studio-btn-sm', '◉ Abrir Ficha 360°');
+    open360Btn.type = 'button';
+    open360Btn.addEventListener('click', () => {
+      closeDialog();
+      focusArtistFichaAndMap(tId, fichaPanel);
+    });
+    const closeBtn = el('button', 'studio-button studio-btn-sm', '✕ Fechar');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeDialog);
+    headRight.append(syncNowBtn, open360Btn, closeBtn);
+    head.append(headLeft, headRight);
+
+    const bodyHost = el('div', 'studio-evo-modal-body');
+    bodyHost.append(el('p', 'studio-note', 'Carregando séries históricas verificadas e histórico de execução diária...'));
+    dialog.append(head, bodyHost);
+    document.body.append(overlay);
+
+    let activeChartMode = 'volume'; // 'volume' | 'percent' | 'daily'
+    let activeDaysWindow = 7;
+
+    const loadAndRenderReport = async () => {
+      try {
+        const periodParams = [];
+        if (periodStartDate) periodParams.push(`start=${encodeURIComponent(periodStartDate)}`);
+        if (periodEndDate) periodParams.push(`end=${encodeURIComponent(periodEndDate)}`);
+        const qs = periodParams.length ? `&${periodParams.join('&')}` : '';
+        const res = await fetch(`/api/radar/media-stats?talent=${encodeURIComponent(tId)}${qs}`, { cache: 'no-store' });
+        if (!res.ok) throw Error(`Status ${res.status}`);
+        const stats = await res.json();
+        renderReportContent(stats);
+      } catch (err) {
+        bodyHost.replaceChildren(
+          el('p', 'studio-empty', `Não foi possível carregar o relatório de evolução: ${err.message}`)
+        );
+      }
+    };
+
+    syncNowBtn.addEventListener('click', async () => {
+      syncNowBtn.disabled = true;
+      syncNowBtn.textContent = '⚙ Coletando 5 APIs...';
+      try {
+        await triggerDataEngineExternalFetch({ talentId: tId });
+        await load(false);
+        await loadAndRenderReport();
+      } finally {
+        syncNowBtn.disabled = false;
+        syncNowBtn.textContent = '⚙ Coletar Agora (5 APIs)';
+      }
+    });
+
+    const renderReportContent = stats => {
+      bodyHost.replaceChildren();
+      const crossArt = crossArtists.find(a => a.id === tId) || artistObj;
+      const netSpecs = [
+        { net: 'Instagram', key: 'followers', unit: 'seguidores', linkLabel: 'Abrir perfil ↗' },
+        { net: 'YouTube', key: 'subscribers', unit: 'inscritos', linkLabel: 'Abrir canal ↗' },
+        { net: 'Spotify', key: 'monthly_listeners', unit: 'ouvintes/seguidores', linkLabel: 'Abrir perfil ↗' },
+        { net: 'TikTok', key: 'followers', unit: 'seguidores', linkLabel: 'Abrir perfil ↗' },
+        { net: 'Deezer', key: 'followers', unit: 'fãs', linkLabel: 'Abrir perfil ↗' }
+      ];
+
+      let totalInitial = 0;
+      let totalCurrent = 0;
+      let networksWithData = 0;
+      const platformModels = [];
+
+      for (const sp of netSpecs) {
+        const ns = stats[sp.net] || {};
+        const crossM = crossArt?.media?.[sp.net] || {};
+        const history = Array.isArray(ns.history) ? [...ns.history].sort((a, b) => String(a.date).localeCompare(String(b.date))) : [];
+        const primaryObj = ns[sp.key] || {};
+        const fallbackSp = sp.net === 'Spotify' && primaryObj.value == null ? ns.followers : null;
+        const currentVal = primaryObj.value ?? fallbackSp?.value ?? crossM.value ?? (history.length ? history[history.length - 1].value : null);
+        const currentDate =
+          primaryObj.observed_on ??
+          fallbackSp?.observed_on ??
+          crossM.observed_on ??
+          (history.length ? history[history.length - 1].date : null);
+
+        const pComp = ns.period_comparison || null;
+        const initialVal =
+          pComp?.baseline_value ??
+          crossM.baseline_value ??
+          (history.length >= 2 ? history[0].value : currentVal);
+        const initialDate =
+          pComp?.baseline_on ??
+          crossM.baseline_on ??
+          (history.length >= 2 ? history[0].date : currentDate);
+
+        const deltaAbs =
+          currentVal != null && initialVal != null ? Number(currentVal) - Number(initialVal) : null;
+        const deltaPct =
+          deltaAbs != null && Number(initialVal) > 0
+            ? Number(((deltaAbs / Number(initialVal)) * 100).toFixed(1))
+            : crossM.growth_pct ?? null;
+
+        if (currentVal != null) {
+          networksWithData++;
+          totalCurrent += Number(currentVal) || 0;
+          totalInitial += Number(initialVal ?? currentVal) || 0;
+        }
+
+        platformModels.push({
+          ...sp,
+          hasData: currentVal != null,
+          currentVal,
+          currentDate,
+          initialVal,
+          initialDate,
+          deltaAbs,
+          deltaPct,
+          profileUrl: ns.profile_url || crossM.url || null,
+          source: primaryObj.source || crossM.source || 'Radar Verificado',
+          history
+        });
+      }
+
+      const totalDeltaAbs = totalCurrent - totalInitial;
+      const totalDeltaPct = totalInitial > 0 ? Number(((totalDeltaAbs / totalInitial) * 100).toFixed(1)) : 0;
+
+      // 1. TOP CARDS: RESUMO TOTAL + 5 PLATAFORMAS (inspirado em contato_3.jpg)
+      const topCardsGrid = el('div', 'studio-evo-top-cards');
+
+      const summaryCard = el('div', 'studio-evo-plat-card is-summary');
+      const sumHead = el('div', 'studio-evo-plat-head');
+      sumHead.append(el('span', 'studio-evo-plat-tag', 'RESUMO TOTAL'), el('small', null, `${networksWithData}/5 redes com dados`));
+      const sumBig = el('strong', 'studio-evo-plat-big', totalCurrent > 0 ? format(totalCurrent) : 'Sem coleta');
+      const sumSub = el('span', 'studio-evo-plat-sub', 'Público atual somado');
+      const sumRows = el('div', 'studio-evo-plat-rows');
+      const rInit = el('div', 'studio-evo-plat-row');
+      rInit.append(el('span', null, 'Público inicial'), el('strong', null, totalInitial > 0 ? format(totalInitial) : '—'));
+      const rVar = el('div', 'studio-evo-plat-row');
+      const rVarVal = el(
+        'strong',
+        null,
+        totalCurrent > 0 ? `${signed(totalDeltaAbs)} (${totalDeltaPct >= 0 ? '+' : ''}${totalDeltaPct.toFixed(1).replace('.', ',')}%)` : '—'
+      );
+      rVarVal.style.color = totalDeltaAbs >= 0 ? '#4ade80' : '#f87171';
+      rVar.append(el('span', null, 'Variação no período'), rVarVal);
+      sumRows.append(rInit, rVar);
+      summaryCard.append(sumHead, sumBig, sumSub, sumRows);
+      topCardsGrid.append(summaryCard);
+
+      for (const pm of platformModels) {
+        const pCard = el('div', `studio-evo-plat-card${pm.hasData ? '' : ' is-empty'}`);
+        pCard.style.borderTop = `2.5px solid ${palette[pm.net] || '#a78bfa'}`;
+        const pHead = el('div', 'studio-evo-plat-head');
+        const pTitleWrap = el('span', 'studio-th-media-wrap');
+        pTitleWrap.append(createMediaIconElement(pm.net, 14), el('strong', null, pm.net.toUpperCase()));
+        pTitleWrap.style.color = palette[pm.net];
+
+        const pDeltaBadge = el(
+          'span',
+          'studio-evo-delta-pill',
+          pm.hasData && pm.deltaPct != null
+            ? `${pm.deltaPct >= 0 ? '+' : ''}${pm.deltaPct.toFixed(1).replace('.', ',')}%`
+            : pm.hasData
+              ? 'Ativo'
+              : 'Pendente'
+        );
+        if (pm.hasData) {
+          pDeltaBadge.style.color = (pm.deltaAbs ?? 0) >= 0 ? '#4ade80' : '#f87171';
+          pDeltaBadge.style.borderColor = (pm.deltaAbs ?? 0) >= 0 ? 'rgba(74,222,128,0.4)' : 'rgba(248,113,113,0.4)';
+        }
+        pHead.append(pTitleWrap, pDeltaBadge);
+        pCard.append(pHead);
+
+        if (pm.hasData) {
+          const pRows = el('div', 'studio-evo-plat-rows');
+          const row1 = el('div', 'studio-evo-plat-row');
+          row1.append(
+            el('span', null, `Público inicial (${pm.initialDate ? formatBrDate(pm.initialDate) : 'base'})`),
+            el('strong', null, pm.initialVal != null ? format(pm.initialVal) : '—')
+          );
+          const row2 = el('div', 'studio-evo-plat-row');
+          row2.append(
+            el('span', null, `Público atual (${pm.currentDate ? formatBrDate(pm.currentDate) : 'atual'})`),
+            el('strong', 'is-current-val', format(pm.currentVal))
+          );
+          const row3 = el('div', 'studio-evo-plat-row');
+          const dVal = el(
+            'strong',
+            null,
+            pm.deltaAbs != null
+              ? `${signed(pm.deltaAbs)} ${pm.unit} (${pm.deltaPct != null ? `${pm.deltaPct >= 0 ? '+' : ''}${pm.deltaPct.toFixed(1).replace('.', ',')}%` : '0%'})`
+              : `0 ${pm.unit} (0%)`
+          );
+          dVal.style.color = (pm.deltaAbs ?? 0) >= 0 ? '#4ade80' : '#f87171';
+          row3.append(el('span', null, 'Crescimento'), dVal);
+          pRows.append(row1, row2, row3);
+          pCard.append(pRows);
+        } else {
+          pCard.append(
+            el('p', 'studio-evo-waiting', 'Aguardando primeira coleta verificada para esta plataforma.')
+          );
+        }
+
+        const pFoot = el('div', 'studio-evo-plat-foot');
+        if (pm.profileUrl) {
+          const aLink = el('a', 'studio-evo-profile-link', pm.linkLabel);
+          aLink.href = pm.profileUrl;
+          aLink.target = '_blank';
+          aLink.rel = 'noopener noreferrer';
+          pFoot.append(aLink);
+        } else {
+          pFoot.append(el('small', null, 'Perfil em mapeamento'));
+        }
+        pCard.append(pFoot);
+        topCardsGrid.append(pCard);
+      }
+      bodyHost.append(topCardsGrid);
+
+      // 2. SEÇÃO VISUAL CENTRAL: BARRAS INICIAL VS. ATUAL + CURVA DE EVOLUÇÃO DAS REDES (como em contato_3.jpg)
+      const visualSplit = el('div', 'studio-evo-visual-split');
+
+      // Lado Esquerdo: Comparativo Inicial vs. Atual por Plataforma
+      const compareBox = el('div', 'studio-evo-subpanel');
+      const cmpHead = el('div', 'studio-evo-subhead');
+      cmpHead.append(
+        el('strong', null, 'Comparativo Inicial vs. Atual por Plataforma'),
+        el('small', null, 'Proporção visual da base inicial e evolução até a coleta mais recente')
+      );
+      compareBox.append(cmpHead);
+
+      const barsList = el('div', 'studio-evo-init-curr-list');
+      const maxValAcross = Math.max(1, ...platformModels.map(p => Math.max(Number(p.currentVal) || 0, Number(p.initialVal) || 0)));
+
+      for (const pm of platformModels) {
+        const itemRow = el('div', 'studio-evo-ic-item');
+        const itemTop = el('div', 'studio-evo-ic-top');
+        const netLbl = el('span', 'studio-th-media-wrap');
+        netLbl.append(createMediaIconElement(pm.net, 13), el('strong', null, pm.net));
+        netLbl.style.color = palette[pm.net];
+        const rightDiff = el(
+          'small',
+          null,
+          pm.hasData
+            ? `${formatCompact(pm.initialVal ?? pm.currentVal)} → ${formatCompact(pm.currentVal)} (${pm.deltaPct != null ? `${pm.deltaPct >= 0 ? '+' : ''}${pm.deltaPct.toFixed(1).replace('.', ',')}%` : '0%'})`
+            : 'Aguardando primeira coleta'
+        );
+        if (pm.hasData) rightDiff.style.color = (pm.deltaAbs ?? 0) >= 0 ? '#4ade80' : '#f87171';
+        itemTop.append(netLbl, rightDiff);
+        itemRow.append(itemTop);
+
+        if (pm.hasData) {
+          const initPct = Math.min(100, Math.max(6, Math.round(((Number(pm.initialVal ?? pm.currentVal) || 0) / maxValAcross) * 100)));
+          const currPct = Math.min(100, Math.max(6, Math.round(((Number(pm.currentVal) || 0) / maxValAcross) * 100)));
+
+          for (const [bLabel, bVal, bPct, isCurr] of [
+            ['Inicial', pm.initialVal ?? pm.currentVal, initPct, false],
+            ['Atual', pm.currentVal, currPct, true]
+          ]) {
+            const bLine = el('div', 'studio-evo-ic-barline');
+            const bTag = el('span', 'studio-evo-ic-tag', bLabel);
+            const bTrack = el('div', 'studio-evo-ic-track');
+            const bFill = el('span', 'studio-evo-ic-fill');
+            bFill.style.width = `${bPct}%`;
+            bFill.style.background = isCurr ? palette[pm.net] : 'rgba(148, 163, 184, 0.45)';
+            bTrack.append(bFill);
+            const bNum = el('strong', 'studio-evo-ic-num', format(bVal));
+            bLine.append(bTag, bTrack, bNum);
+            itemRow.append(bLine);
+          }
+        }
+        barsList.append(itemRow);
+      }
+      compareBox.append(barsList);
+
+      // Lado Direito: Gráfico Multi-Série com Abas (Evolução das redes | Evolução em % | Evolução diária)
+      const chartBox = el('div', 'studio-evo-subpanel');
+      const chartHead = el('div', 'studio-evo-subhead');
+      const chartTitleLeft = el('div');
+      chartTitleLeft.append(
+        el('strong', null, 'Curva de Evolução Multi-Plataforma'),
+        el('small', null, 'Trajetória auditada das redes ao longo das datas coletadas')
+      );
+      const modeTabs = el('div', 'studio-evo-mode-tabs');
+      for (const [mId, mLabel] of [
+        ['volume', 'Evolução das redes'],
+        ['percent', 'Evolução em %'],
+        ['daily', 'Ganho no período']
+      ]) {
+        const mBtn = el('button', 'secondary-button studio-btn-sm', mLabel);
+        mBtn.type = 'button';
+        mBtn.setAttribute('aria-pressed', String(activeChartMode === mId));
+        mBtn.addEventListener('click', () => {
+          activeChartMode = mId;
+          renderReportContent(stats);
+        });
+        modeTabs.append(mBtn);
+      }
+      chartHead.append(chartTitleLeft, modeTabs);
+      chartBox.append(chartHead);
+
+      const svgWrap = el('div', 'studio-evo-svg-wrap');
+      const allDatesSet = new Set();
+      for (const pm of platformModels) {
+        for (const h of pm.history) if (h.date) allDatesSet.add(h.date);
+        if (pm.initialDate) allDatesSet.add(pm.initialDate);
+        if (pm.currentDate) allDatesSet.add(pm.currentDate);
+      }
+      const sortedDates = [...allDatesSet].sort((a, b) => a.localeCompare(b));
+
+      const W = 540;
+      const H = 210;
+      const padL = 56;
+      const padR = 20;
+      const padT = 18;
+      const padB = 34;
+      const nsSvg = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(nsSvg, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('class', 'studio-evo-main-svg');
+
+      const activePlats = platformModels.filter(p => p.hasData);
+      const seriesByPlat = activePlats.map(pm => {
+        const pts =
+          pm.history.length >= 2
+            ? pm.history.map(h => ({ date: h.date, value: Number(h.value) || 0 }))
+            : [
+                { date: pm.initialDate || sortedDates[0] || '2026-10-19', value: Number(pm.initialVal ?? pm.currentVal) || 0 },
+                { date: pm.currentDate || sortedDates.at(-1) || '2026-11-18', value: Number(pm.currentVal) || 0 }
+              ];
+        const base0 = pts[0]?.value || 1;
+        return {
+          net: pm.net,
+          color: palette[pm.net] || '#38bdf8',
+          points: pts.map((p, idx) => ({
+            date: p.date,
+            rawVal: p.value,
+            plotVal:
+              activeChartMode === 'percent'
+                ? Number((((p.value - base0) / Math.max(1, base0)) * 100).toFixed(2))
+                : activeChartMode === 'daily'
+                  ? idx === 0
+                    ? 0
+                    : p.value - pts[idx - 1].value
+                  : p.value
+          }))
+        };
+      });
+
+      const allPlotVals = seriesByPlat.flatMap(s => s.points.map(p => p.plotVal));
+      const minPlot = allPlotVals.length ? Math.min(0, ...allPlotVals) : 0;
+      const maxPlot = allPlotVals.length ? Math.max(minPlot + 1, ...allPlotVals) : 100;
+
+      // Linhas horizontais de grade
+      for (let g = 0; g <= 3; g++) {
+        const gy = padT + ((H - padT - padB) * g) / 3;
+        const gVal = maxPlot - ((maxPlot - minPlot) * g) / 3;
+        const line = document.createElementNS(nsSvg, 'line');
+        line.setAttribute('x1', String(padL));
+        line.setAttribute('y1', gy.toFixed(1));
+        line.setAttribute('x2', String(W - padR));
+        line.setAttribute('y2', gy.toFixed(1));
+        line.setAttribute('stroke', 'rgba(148, 163, 184, 0.16)');
+        line.setAttribute('stroke-dasharray', '3 3');
+        svg.append(line);
+
+        const lbl = document.createElementNS(nsSvg, 'text');
+        lbl.setAttribute('x', String(padL - 6));
+        lbl.setAttribute('y', (gy + 3).toFixed(1));
+        lbl.setAttribute('text-anchor', 'end');
+        lbl.setAttribute('fill', '#94a3b8');
+        lbl.setAttribute('font-size', '9.5');
+        lbl.textContent =
+          activeChartMode === 'percent'
+            ? `${gVal >= 0 ? '+' : ''}${gVal.toFixed(1)}%`
+            : formatCompact(Math.round(gVal));
+        svg.append(lbl);
+      }
+
+      for (const s of seriesByPlat) {
+        const coords = s.points.map((pt, idx) => {
+          const dIdx = sortedDates.indexOf(pt.date);
+          const xRatio =
+            sortedDates.length > 1 && dIdx >= 0
+              ? dIdx / (sortedDates.length - 1)
+              : idx / Math.max(1, s.points.length - 1);
+          const cx = padL + (W - padL - padR) * xRatio;
+          const cy = padT + (H - padT - padB) * (1 - (pt.plotVal - minPlot) / Math.max(1, maxPlot - minPlot));
+          return { cx, cy, pt };
+        });
+
+        if (coords.length >= 2) {
+          const path = document.createElementNS(nsSvg, 'path');
+          path.setAttribute(
+            'd',
+            coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.cx.toFixed(1)},${c.cy.toFixed(1)}`).join(' ')
+          );
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', s.color);
+          path.setAttribute('stroke-width', '2.5');
+          path.setAttribute('stroke-linecap', 'round');
+          svg.append(path);
+        }
+
+        for (const c of coords) {
+          const dot = document.createElementNS(nsSvg, 'circle');
+          dot.setAttribute('cx', c.cx.toFixed(1));
+          dot.setAttribute('cy', c.cy.toFixed(1));
+          dot.setAttribute('r', '3.6');
+          dot.setAttribute('fill', '#0f0b1a');
+          dot.setAttribute('stroke', s.color);
+          dot.setAttribute('stroke-width', '2');
+          const tEl = document.createElementNS(nsSvg, 'title');
+          tEl.textContent = `${s.net} (${formatBrDate(c.pt.date)}): ${format(c.pt.rawVal)}${
+            activeChartMode === 'percent' ? ` (${c.pt.plotVal >= 0 ? '+' : ''}${c.pt.plotVal}%)` : ''
+          }`;
+          dot.append(tEl);
+          svg.append(dot);
+        }
+      }
+
+      // Rótulos de datas no eixo X
+      if (sortedDates.length) {
+        const step = Math.max(1, Math.ceil(sortedDates.length / 6));
+        sortedDates.forEach((dStr, idx) => {
+          if (idx !== 0 && idx !== sortedDates.length - 1 && idx % step !== 0) return;
+          const xRatio = sortedDates.length > 1 ? idx / (sortedDates.length - 1) : 0.5;
+          const tx = padL + (W - padL - padR) * xRatio;
+          const tNode = document.createElementNS(nsSvg, 'text');
+          tNode.setAttribute('x', tx.toFixed(1));
+          tNode.setAttribute('y', String(H - 10));
+          tNode.setAttribute('text-anchor', 'middle');
+          tNode.setAttribute('fill', '#cbd5e1');
+          tNode.setAttribute('font-size', '9.5');
+          tNode.textContent = shortDate(dStr);
+          svg.append(tNode);
+        });
+      }
+
+      svgWrap.append(svg);
+
+      const legendRow = el('div', 'studio-evo-legend');
+      for (const pm of platformModels) {
+        const lItem = el('span', 'studio-evo-legend-item');
+        const lDot = el('i');
+        lDot.style.background = palette[pm.net];
+        lItem.append(
+          lDot,
+          el('span', null, `${pm.net}: ${pm.hasData ? formatCompact(pm.currentVal) : 'Sem coleta'}`)
+        );
+        legendRow.append(lItem);
+      }
+      chartBox.append(svgWrap, legendRow);
+
+      visualSplit.append(compareBox, chartBox);
+      bodyHost.append(visualSplit);
+
+      // 3. SEÇÃO INFERIOR: HISTÓRICO DE EXECUÇÃO DIÁRIA & COBERTURA POR PLATAFORMA (como em contato_3.jpg)
+      const dailyPanel = el('div', 'studio-evo-daily-panel');
+      const dailyHead = el('div', 'studio-evo-subhead');
+      const dailyTitleBox = el('div');
+      dailyTitleBox.append(
+        el('strong', null, 'Histórico de execução diária'),
+        el('small', null, 'Acompanhamento de coletas diárias verificadas e cobertura por plataforma no período selecionado')
+      );
+
+      const windowControl = el('div', 'studio-evo-window-ctrl');
+      windowControl.append(el('small', null, 'Período'));
+      const winSel = el('select', 'studio-evo-win-select');
+      for (const [wDays, wLbl] of [
+        [7, 'Últimos 7 dias'],
+        [15, 'Últimos 15 dias'],
+        [30, 'Últimos 30 dias'],
+        [90, 'Últimos 90 dias']
+      ]) {
+        const opt = new Option(wLbl, String(wDays));
+        if (wDays === activeDaysWindow) opt.selected = true;
+        winSel.append(opt);
+      }
+      winSel.addEventListener('change', () => {
+        activeDaysWindow = Number(winSel.value) || 7;
+        renderReportContent(stats);
+      });
+      windowControl.append(winSel);
+      dailyHead.append(dailyTitleBox, windowControl);
+      dailyPanel.append(dailyHead);
+
+      // Cards de cobertura de coletas diárias por rede (ex: "X de Y datas com coletas reais no período")
+      const coverageGrid = el('div', 'studio-evo-coverage-grid');
+      for (const pm of platformModels) {
+        const covCard = el('div', 'studio-evo-cov-card');
+        const covHead = el('div', 'studio-evo-cov-head');
+        const covNet = el('span', 'studio-th-media-wrap');
+        covNet.append(createMediaIconElement(pm.net, 13), el('strong', null, pm.net.toUpperCase()));
+        covNet.style.color = palette[pm.net];
+        covHead.append(covNet);
+
+        const uniqueObsDates = new Set(pm.history.map(h => h.date).filter(Boolean));
+        if (pm.currentDate) uniqueObsDates.add(pm.currentDate);
+        if (pm.initialDate) uniqueObsDates.add(pm.initialDate);
+        const countDates = uniqueObsDates.size;
+
+        const covBody = el(
+          'p',
+          null,
+          countDates > 0
+            ? `${countDates} data(s) com coleta verificada registrada (janela de ${activeDaysWindow} dias). Última: ${formatBrDate(pm.currentDate)}`
+            : `0 de ${activeDaysWindow} datas com coletas reais — aguardando primeira coleta.`
+        );
+        covCard.append(covHead, covBody);
+        coverageGrid.append(covCard);
+      }
+      dailyPanel.append(coverageGrid);
+
+      // Tabela cronológica de registros auditados por data
+      if (sortedDates.length > 0) {
+        const dailyTblWrap = el('div', 'studio-table-scroll');
+        const dTbl = el('table', 'studio-table studio-evo-daily-table');
+        const dThead = el('thead');
+        const dTrH = el('tr');
+        dTrH.append(el('th', null, 'Data da Coleta'));
+        for (const pm of platformModels) {
+          const th = el('th');
+          const thW = el('span', 'studio-th-media-wrap');
+          thW.append(createMediaIconElement(pm.net, 12), el('span', null, pm.net));
+          th.append(thW);
+          dTrH.append(th);
+        }
+        dTrH.append(el('th', null, 'Total Consolidado na Data'));
+        dThead.append(dTrH);
+        dTbl.append(dThead);
+
+        const dTbody = el('tbody');
+        const descDates = [...sortedDates].reverse();
+        for (const dStr of descDates) {
+          const tr = el('tr');
+          tr.append(el('td', null, formatBrDate(dStr)));
+          let rowSum = 0;
+          for (const pm of platformModels) {
+            const td = el('td');
+            const matchPt =
+              pm.history.find(h => h.date === dStr) ||
+              (pm.currentDate === dStr && pm.currentVal != null ? { value: pm.currentVal } : null) ||
+              (pm.initialDate === dStr && pm.initialVal != null ? { value: pm.initialVal } : null);
+            if (matchPt && matchPt.value != null) {
+              rowSum += Number(matchPt.value) || 0;
+              const st = el('strong', null, format(matchPt.value));
+              st.style.color = palette[pm.net];
+              td.append(st);
+            } else {
+              td.textContent = '—';
+              td.style.color = '#64748b';
+            }
+            tr.append(td);
+          }
+          const tdSum = el('td');
+          tdSum.append(el('strong', null, rowSum > 0 ? format(rowSum) : '—'));
+          tr.append(tdSum);
+          dTbody.append(tr);
+        }
+        dTbl.append(dTbody);
+        dailyTblWrap.append(dTbl);
+        dailyPanel.append(dailyTblWrap);
+      }
+
+      bodyHost.append(dailyPanel);
+    };
+
+    await loadAndRenderReport();
+  }
+
+  window.openRadarArtistEvolutionModal = function (talentId) {
+    const found = crossArtists.find(a => a.id === talentId);
+    if (found) openArtistEvolutionReportModal(found);
+    else if (talentId) openArtistEvolutionReportModal({ id: talentId, name: talentId });
+  };
+
   function renderMonitoredView(effStartIso, effEndIso) {
     monitoredBody.replaceChildren();
     const activeNets = getActiveNetworksList();
     const qNorm = normQ(activeSearchQuery);
     const periodStr = `${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)}`;
 
-    const baseMonitored = crossArtists
+    const allWithMeta = crossArtists
       .filter(a => {
         if (selectedFilterArtistId && a.id !== selectedFilterArtistId) return false;
         if (qNorm && !artistMatchesSearchQuery(a, qNorm)) return false;
         if (activeCategoryName && !(a.categories || []).some(c => c.toLowerCase() === activeCategoryName.toLowerCase())) return false;
         const hasAnySelectedMedia = activeNets.some(n => a.media?.[n]?.value != null);
-        return a.hasCollectedMetric || hasAnySelectedMedia;
+        return a.isMonitored || a.hasCollectedMetric || hasAnySelectedMedia;
       })
       .map(artist => {
         const meta = computeArtistSummaryMetrics(artist);
@@ -2805,9 +3544,18 @@
         return { artist, meta, tier };
       });
 
-    // Contabiliza quantos artistas estão crescendo em cada degrau (0-50k, 50-100k, 100-200k, +200k)
-    const tierCounts = { '0_50k': 0, '50k_100k': 0, '100k_200k': 0, '200k_plus': 0, all_tiers: baseMonitored.length };
-    for (const item of baseMonitored) {
+    const savedWatchlistItems = allWithMeta.filter(x => x.artist.isMonitored);
+
+    // Contabiliza quantos artistas estão na Carteira Salva e em cada degrau (0-50k, 50-100k, 100-200k, +200k)
+    const tierCounts = {
+      saved_watchlist: savedWatchlistItems.length,
+      '0_50k': 0,
+      '50k_100k': 0,
+      '100k_200k': 0,
+      '200k_plus': 0,
+      all_tiers: allWithMeta.length
+    };
+    for (const item of allWithMeta) {
       tierCounts[item.tier.tierId] = (tierCounts[item.tier.tierId] || 0) + 1;
     }
     for (const [id, entry] of monTierBtns.entries()) {
@@ -2815,33 +3563,90 @@
       entry.btn.setAttribute('aria-pressed', String(id === activeMonitoredBand));
     }
 
-    const filteredByBand = baseMonitored
-      .filter(item => activeMonitoredBand === 'all_tiers' || item.tier.tierId === activeMonitoredBand)
+    const statusOrder = {
+      alta_prioridade: 0,
+      em_negociacao: 1,
+      monitorando: 2,
+      observacao: 3,
+      contratado: 4
+    };
+
+    const filteredByBand = allWithMeta
+      .filter(item => {
+        if (activeMonitoredBand === 'saved_watchlist') return Boolean(item.artist.isMonitored);
+        if (activeMonitoredBand === 'all_tiers') return true;
+        return item.tier.tierId === activeMonitoredBand;
+      })
       .sort((a, b) => {
+        if (activeMonitoredBand === 'saved_watchlist') {
+          const sA = statusOrder[a.artist.watchlistMeta?.tracking_status || 'monitorando'] ?? 5;
+          const sB = statusOrder[b.artist.watchlistMeta?.tracking_status || 'monitorando'] ?? 5;
+          if (sA !== sB) return sA - sB;
+        }
         if (activeMonitoredBand === 'all_tiers' && a.tier.order !== b.tier.order) {
           return a.tier.order - b.tier.order;
         }
         return (b.meta.relevantGrowthPct - a.meta.relevantGrowthPct) || (b.meta.filterReach - a.meta.filterReach);
       });
 
+    // Barra de KPIs Executivos da Carteira de Monitoramento (estilo Panorama dos Talentos / contato_3.jpg)
+    const growingInFilter = filteredByBand.filter(x => (x.meta.totalGrowthPct ?? 0) > 0).length;
+    const highPriorityCount = savedWatchlistItems.filter(
+      x => (x.artist.watchlistMeta?.tracking_status || '') === 'alta_prioridade' || (x.artist.watchlistMeta?.tracking_status || '') === 'em_negociacao'
+    ).length;
+    const multiPlatformCount = filteredByBand.filter(x => x.meta.growingNetworksCount >= 2).length;
+
+    const panoramaKpiBar = el('div', 'studio-mon-panorama-kpis');
+    for (const [kLbl, kVal, kSub, kCol] of [
+      [
+        '★ Carteira Salva pelo Usuário',
+        `${savedWatchlistItems.length} talento(s) monitorado(s)`,
+        `${highPriorityCount} em Alta Prioridade / Negociação · Sincronizados a cada 60s`,
+        '#fbbf24'
+      ],
+      [
+        'Evolução Positiva no Período',
+        `${growingInFilter} de ${filteredByBand.length} em ascensão`,
+        `Janela comparativa: ${periodStr}`,
+        '#4ade80'
+      ],
+      [
+        'Tração Multi-Plataforma',
+        `${multiPlatformCount} crescendo em 2+ redes`,
+        'Clique em "📊 Evolução" para abrir o relatório diário completo',
+        '#38bdf8'
+      ]
+    ]) {
+      const kBox = el('div', 'studio-smart-alert-kpi');
+      const sm = el('small', null, kLbl);
+      const st = el('strong', null, kVal);
+      st.style.color = kCol;
+      const sp = el('span', null, kSub);
+      kBox.append(sm, st, sp);
+      panoramaKpiBar.append(kBox);
+    }
+    monitoredBody.append(panoramaKpiBar);
+
     if (!filteredByBand.length) {
-      monitoredBody.append(
-        el('p', 'studio-empty', 'Nenhum artista em crescimento encontrado nesta faixa de porte com os filtros atuais. Selecione outra faixa acima ou inclua um novo artista.')
-      );
+      const emptyMsg =
+        activeMonitoredBand === 'saved_watchlist'
+          ? 'Sua carteira salva não possui artistas para este filtro. Use o seletor "+ Salvar artista do catálogo na carteira..." acima ou clique em "☆ Monitorar" em qualquer artista do Radar.'
+          : 'Nenhum artista encontrado nesta faixa de porte com os filtros atuais. Selecione outra faixa acima ou inclua um novo artista.';
+      monitoredBody.append(el('p', 'studio-empty', emptyMsg));
       return;
     }
 
     const buildMonitoredTableForList = rows => {
-      const tbl = el('table', 'studio-table');
+      const tbl = el('table', 'studio-table studio-mon-watchlist-table');
       const thead = el('thead');
       const trH = el('tr');
       for (const h of [
-        'Artista & Categoria',
-        'Faixa Atual de Porte',
-        `Crescimento no Período (${periodStr})`,
-        'Progressão para a Próxima Faixa',
-        'Plataformas em Crescimento',
-        'Ação'
+        '#',
+        'Talento & Status Comercial',
+        'Plataformas Conectadas (5 Mídias)',
+        `Inicial → Atual & Variação (${periodStr})`,
+        'Faixa de Porte & Progressão',
+        'Coleta & Relatório de Evolução'
       ]) {
         trH.append(el('th', null, h));
       }
@@ -2849,32 +3654,135 @@
       tbl.append(thead);
 
       const tbody = el('tbody');
-      for (const { artist: a, meta, tier } of rows) {
+      rows.forEach(({ artist: a, meta, tier }, idx) => {
         const tr = el('tr');
+        if (a.isMonitored) tr.classList.add('is-saved-watchlist-row');
+
+        // Coluna 1: #
+        const tdRank = el('td', 'studio-mon-rank-cell', String(idx + 1));
+        tr.append(tdRank);
+
+        // Coluna 2: Avatar + Nome + Categoria + Seletor de Status Comercial & Nota Rápida
         const tdName = el('td');
+        const idWrap = el('div', 'studio-mon-identity-wrap');
+        const avatar = el('span', 'studio-mon-avatar', getInitials(a.name));
+        const infoCol = el('div', 'studio-mon-identity-info');
+        const nameRow = el('div', 'studio-mon-name-row');
         const btn = el('button', 'studio-artist-btn', a.name);
         btn.type = 'button';
-        btn.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
-        const catSm = el('small', null, (a.categories || []).join(' · ') || 'Artista');
+        btn.addEventListener('click', () => openArtistEvolutionReportModal(a));
+        nameRow.append(btn);
+        if (a.isMonitored) {
+          const pinBadge = el('span', 'studio-mon-pin-badge', '★ Monitorado');
+          nameRow.append(pinBadge);
+        }
+        const catSm = el('small', null, `${(a.categories || []).join(' · ') || 'Artista'} · ${tier.badge}`);
         catSm.style.display = 'block';
         catSm.style.fontSize = '10px';
         catSm.style.color = '#c4b5fd';
-        tdName.append(btn, catSm);
+
+        // Seletor de Status de Acompanhamento persistido no banco
+        const trackRow = el('div', 'studio-mon-track-controls');
+        const statusSel = el('select', 'studio-mon-status-select');
+        const curStatus = a.watchlistMeta?.tracking_status || 'monitorando';
+        for (const [stVal, stLbl] of [
+          ['alta_prioridade', '🎯 Alta Prioridade'],
+          ['monitorando', '👁 Monitorando de Perto'],
+          ['em_negociacao', '💬 Em Negociação'],
+          ['observacao', '🔎 Em Observação'],
+          ['contratado', '✓ Contratado / Realizado']
+        ]) {
+          const opt = new Option(stLbl, stVal);
+          if (stVal === curStatus) opt.selected = true;
+          statusSel.append(opt);
+        }
+        statusSel.addEventListener('change', async () => {
+          await toggleArtistWatchlist(a.id, 'update', true, {
+            tracking_status: statusSel.value,
+            notes: a.watchlistMeta?.notes
+          });
+        });
+
+        const noteInp = el('input', 'studio-mon-note-input');
+        noteInp.type = 'text';
+        noteInp.placeholder = 'Adicionar anotação comercial...';
+        noteInp.value = a.watchlistMeta?.notes || '';
+        noteInp.title = 'Digite uma observação e pressione Enter ou saia do campo para salvar automaticamente';
+        const saveNote = async () => {
+          const nextNote = noteInp.value.trim();
+          if (nextNote === (a.watchlistMeta?.notes || '')) return;
+          await toggleArtistWatchlist(a.id, 'update', false, {
+            tracking_status: statusSel.value,
+            notes: nextNote
+          });
+        };
+        noteInp.addEventListener('change', saveNote);
+        noteInp.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            noteInp.blur();
+          }
+        });
+        trackRow.append(statusSel, noteInp);
+
+        infoCol.append(nameRow, catSm, trackRow);
+        idWrap.append(avatar, infoCol);
+        tdName.append(idWrap);
         tr.append(tdName);
 
-        const tdTier = el('td');
-        const tierBadge = el('span', 'studio-growth-pill', tier.badge);
-        tierBadge.style.color = tier.color;
-        tierBadge.style.background = tier.bg;
-        tierBadge.style.borderColor = tier.color;
-        const reachLine = el('small', null, `Maior base ativa: ${formatCompact(meta.filterReach)} (${meta.bestGrowthNet || 'Multi-mídia'})`);
-        reachLine.style.display = 'block';
-        reachLine.style.marginTop = '4px';
-        reachLine.style.color = '#cbd5e1';
-        tdTier.append(tierBadge, reachLine);
-        tr.append(tdTier);
+        // Coluna 3: Plataformas Conectadas (com ícones SVG oficiais, valores e links diretos como em contato_3.jpg)
+        const tdPlats = el('td');
+        const monPlatsWrap = el('div', 'studio-disc-plat-pills');
+        for (const n of ALL_NETWORKS) {
+          const m = a.media?.[n];
+          const hasVal = m?.value != null;
+          if (!hasVal && !m?.url) continue;
+          const mp = el(
+            m?.url ? 'a' : 'span',
+            `studio-disc-plat-chip${hasVal ? ' is-collected' : ' is-pending'}`
+          );
+          if (m?.url) {
+            mp.href = m.url;
+            mp.target = '_blank';
+            mp.rel = 'noopener noreferrer';
+          }
+          const gTxt =
+            hasVal && m.growth_pct != null
+              ? ` (${m.growth_pct > 0 ? '+' : ''}${m.growth_pct.toFixed(1).replace('.', ',')}%)`
+              : '';
+          mp.append(
+            createMediaIconElement(n, 12),
+            el('span', null, hasVal ? `${formatCompact(m.value)}${gTxt} ✓` : `${n} (pendente)`)
+          );
+          monPlatsWrap.append(mp);
+        }
+        if (!monPlatsWrap.children.length) {
+          monPlatsWrap.append(el('small', null, 'Aguardando 1ª coleta'));
+        }
+        tdPlats.append(monPlatsWrap);
+        tr.append(tdPlats);
 
+        // Coluna 4: Inicial → Atual & Variação Consolidada (estilo contato_3.jpg)
         const tdHist = el('td');
+        let sumInit = 0;
+        let sumCurr = 0;
+        let countCompared = 0;
+        for (const n of activeNets) {
+          const m = a.media?.[n];
+          if (m?.value != null) {
+            sumCurr += Number(m.value) || 0;
+            sumInit += Number(m.baseline_value ?? m.value) || 0;
+            countCompared++;
+          }
+        }
+        if (countCompared > 0) {
+          const initCurrLine = el(
+            'small',
+            'studio-mon-init-curr-line',
+            `Inicial: ${formatCompact(sumInit)} → Atual: ${formatCompact(sumCurr)}`
+          );
+          tdHist.append(initCurrLine);
+        }
         if (meta.totalGrowthPct != null) {
           const sp = el(
             'strong',
@@ -2888,11 +3796,11 @@
           clsSm.style.fontSize = '10px';
           tdHist.append(sp, clsSm);
         } else {
-          tdHist.textContent = 'Em coleta de 2ª janela';
-          tdHist.style.color = '#94a3b8';
+          tdHist.append(el('small', null, 'Em coleta de 2ª janela'));
         }
         tr.append(tdHist);
 
+        // Coluna 5: Faixa de Porte & Barra de Progressão
         const tdProg = el('td');
         const progWrap = el('div', 'studio-mon-progress-wrap');
         const progTrack = el('div', 'studio-mon-progress-track');
@@ -2905,29 +3813,15 @@
         tdProg.append(progWrap);
         tr.append(tdProg);
 
-        const tdPlats = el('td');
-        const linkedNets = ALL_NETWORKS.filter(n => a.media?.[n]?.value != null && activeNets.includes(n));
-        if (linkedNets.length) {
-          const monPlatsWrap = el('div', 'studio-disc-plat-pills');
-          for (const n of linkedNets) {
-            const m = a.media[n];
-            const mp = el('span', 'studio-disc-plat-chip');
-            const gTxt = m.growth_pct != null ? ` (${m.growth_pct > 0 ? '+' : ''}${m.growth_pct.toFixed(1).replace('.', ',')}%)` : '';
-            mp.append(createMediaIconElement(n, 12), el('span', null, `${formatCompact(m.value)}${gTxt}`));
-            monPlatsWrap.append(mp);
-          }
-          tdPlats.append(monPlatsWrap);
-        } else {
-          tdPlats.textContent = 'Catálogo inicial';
-        }
-        tr.append(tdPlats);
-
+        // Coluna 6: Última Coleta + Botão 📊 Evolução + ◉ 360° + ⌖ Mapa + ★ Salvo
         const tdAct = el('td');
-        tdAct.append(createArtistActionButtons(a, false));
+        const lastObs = meta.latestObservedDate ? formatBrDate(meta.latestObservedDate) : 'Atual';
+        const colBadge = el('small', 'studio-mon-last-sync', `✓ Coleta: ${lastObs} · Ciclo 60s`);
+        tdAct.append(colBadge, createArtistActionButtons(a, true, true));
         tr.append(tdAct);
 
         tbody.append(tr);
-      }
+      });
       tbl.append(tbody);
       return tbl;
     };
@@ -3581,6 +4475,7 @@
       items = mergeCrossAndCurrent(crossArtists, rawCurrent);
 
       populateArtistPickers(q, forceFirstOfCategory);
+      populateWatchlistQuickSelect();
       render();
       loadFicha360();
     } catch (e) {
@@ -3771,7 +4666,14 @@
 
   window.addEventListener('radar:socket-event', ev => {
     const t = ev?.detail?.topic || '';
-    if (t === 'discovery.updated' || t === 'operations.sync_completed' || t === 'engine.auto_sync_config_updated') load(false);
+    if (
+      t === 'discovery.updated' ||
+      t === 'operations.sync_completed' ||
+      t === 'engine.auto_sync_config_updated' ||
+      t === 'watchlist.updated'
+    ) {
+      load(false);
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') load(false);

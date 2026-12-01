@@ -306,6 +306,14 @@ export function openDatabase(filename = databasePath()) {
       last_cycle_summary TEXT NOT NULL DEFAULT '',
       total_cycles INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS monitored_watchlist (
+      talent_id TEXT PRIMARY KEY REFERENCES talents(id) ON DELETE CASCADE,
+      tracking_status TEXT NOT NULL DEFAULT 'monitorando' CHECK(tracking_status IN ('monitorando','alta_prioridade','em_negociacao','contratado','observacao')),
+      notes TEXT NOT NULL DEFAULT '',
+      pinned INTEGER NOT NULL DEFAULT 1 CHECK(pinned IN (0,1)),
+      added_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     ) STRICT;`);
     db.prepare(
       `INSERT OR IGNORE INTO engine_auto_sync_config(id, enabled, interval_seconds, batch_limit, auto_distribute_menus, updated_at)

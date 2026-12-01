@@ -189,6 +189,42 @@ test('Inteligência Territorial e Comercial (docs/RADAR_INTELIGENCIA_TERRITORIAL
       assert.equal(rPostOpp.status, 201);
       const bPostOpp = await rPostOpp.json();
       assert.equal(bPostOpp.created, true);
+
+      // 12. Valida Carteira de Artistas Monitorados (/api/radar/watchlist GET e POST)
+      const rWlGet = await fetch(base + '/api/radar/watchlist');
+      assert.equal(rWlGet.status, 200);
+      const bWlGet = await rWlGet.json();
+      assert.equal(bWlGet.ok, true);
+      assert.ok(bWlGet.items.length >= 1, 'Deve retornar carteira inicial de artistas monitorados');
+
+      const rWlAdd = await fetch(base + '/api/radar/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          talent_id: 't-anitta',
+          action: 'add',
+          tracking_status: 'alta_prioridade',
+          notes: 'Monitoramento próximo de crescimento diário'
+        })
+      });
+      assert.equal(rWlAdd.status, 200);
+      const bWlAdd = await rWlAdd.json();
+      assert.equal(bWlAdd.ok, true);
+      assert.equal(bWlAdd.isMonitored, true);
+      assert.equal(bWlAdd.watchlistMeta.tracking_status, 'alta_prioridade');
+      assert.equal(bWlAdd.watchlistMeta.notes, 'Monitoramento próximo de crescimento diário');
+
+      const rWlRem = await fetch(base + '/api/radar/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          talent_id: 't-anitta',
+          action: 'remove'
+        })
+      });
+      assert.equal(rWlRem.status, 200);
+      const bWlRem = await rWlRem.json();
+      assert.equal(bWlRem.isMonitored, false);
     } finally {
       await new Promise(r => server.close(r));
     }

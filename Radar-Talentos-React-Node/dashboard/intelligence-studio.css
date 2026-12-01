@@ -1632,3 +1632,542 @@
     font-size: 18px;
   }
 }
+
+/* =========================================================================
+   CARTEIRA SALVA (ARTISTAS MONITORADOS) & RELATÓRIO DE EVOLUÇÃO DIÁRIA
+   ========================================================================= */
+.talent-home .studio-monitored-tiers-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.talent-home .studio-mon-quick-select {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: #140f22;
+  color: #f4f0ff;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  font-size: 11.5px;
+  max-width: 245px;
+}
+
+.talent-home .studio-watch-toggle-btn.is-monitored {
+  border-color: #fbbf24 !important;
+  color: #fbbf24 !important;
+  background: rgba(251, 191, 36, 0.14) !important;
+  font-weight: 700;
+}
+
+.talent-home .studio-evo-report-btn {
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) !important;
+  border-color: rgba(96, 165, 250, 0.55) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.talent-home .studio-mon-panorama-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.talent-home .studio-mon-rank-cell {
+  width: 34px;
+  text-align: center;
+  font-weight: 800;
+  color: #94a3b8;
+  font-size: 11.5px;
+}
+
+.talent-home .studio-mon-identity-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.talent-home .studio-mon-avatar {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(56, 189, 248, 0.25));
+  border: 1.5px solid rgba(167, 139, 250, 0.55);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.03em;
+}
+
+.talent-home .studio-mon-identity-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 190px;
+}
+
+.talent-home .studio-mon-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.talent-home .studio-mon-pin-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.talent-home .studio-mon-track-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+
+.talent-home .studio-mon-status-select {
+  height: 23px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #141022;
+  color: #e2e8f0;
+  border: 1px solid #3b2d54;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.talent-home .studio-mon-note-input {
+  height: 23px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: rgba(15, 11, 26, 0.75);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 10.5px;
+  min-width: 155px;
+  flex: 1;
+}
+
+.talent-home .studio-mon-note-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.talent-home .studio-mon-init-curr-line {
+  display: block;
+  font-size: 10px;
+  color: #cbd5e1;
+  margin-bottom: 2px;
+}
+
+.talent-home .studio-mon-last-sync {
+  display: block;
+  font-size: 9.5px;
+  color: #4ade80;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+.talent-home .studio-disc-plat-chip.is-collected {
+  border-color: rgba(74, 222, 128, 0.35);
+  text-decoration: none;
+}
+
+.talent-home .studio-disc-plat-chip.is-pending {
+  opacity: 0.7;
+  border-style: dashed;
+  text-decoration: none;
+}
+
+/* Modal Relatório de Evolução Diária (inspirado em contato_3.jpg) */
+.studio-evo-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(5, 3, 12, 0.84);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.studio-evo-modal-dialog {
+  width: min(1320px, 98vw);
+  max-height: 92vh;
+  background: #0d0b14;
+  border: 1.5px solid #3b2d54;
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f4f0ff;
+}
+
+.studio-evo-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #141020;
+  border-bottom: 1px solid #2e2444;
+  flex-wrap: wrap;
+}
+
+.studio-evo-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.studio-evo-head-left h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.studio-evo-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-evo-modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.studio-evo-top-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.studio-evo-plat-card {
+  background: #14121d;
+  border: 1px solid #2b243d;
+  border-radius: 10px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-evo-plat-card.is-summary {
+  background: linear-gradient(155deg, #191528 0%, #12101b 100%);
+  border: 1.5px solid #6d28d9;
+}
+
+.studio-evo-plat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.studio-evo-plat-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #c4b5fd;
+}
+
+.studio-evo-plat-big {
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.studio-evo-plat-sub {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: -4px;
+}
+
+.studio-evo-delta-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.studio-evo-plat-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.studio-evo-plat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.studio-evo-plat-row span {
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.studio-evo-plat-row strong {
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.studio-evo-plat-row strong.is-current-val {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.studio-evo-waiting {
+  font-size: 11px;
+  color: #94a3b8;
+  margin: 10px 0;
+  line-height: 1.4;
+}
+
+.studio-evo-plat-foot {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.studio-evo-profile-link {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #38bdf8;
+  text-decoration: none;
+}
+
+.studio-evo-profile-link:hover {
+  text-decoration: underline;
+}
+
+.studio-evo-visual-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.25fr);
+  gap: 12px;
+}
+
+.studio-evo-subpanel,
+.studio-evo-daily-panel {
+  background: #14121d;
+  border: 1px solid #2b243d;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-evo-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-evo-subhead strong {
+  display: block;
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.studio-evo-subhead small {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.studio-evo-init-curr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-evo-ic-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  background: #0f0d17;
+  border-radius: 8px;
+  border: 1px solid #231d33;
+}
+
+.studio-evo-ic-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-evo-ic-barline {
+  display: grid;
+  grid-template-columns: 44px 1fr 82px;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-evo-ic-tag {
+  font-size: 9.5px;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.studio-evo-ic-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #1a1626;
+  overflow: hidden;
+}
+
+.studio-evo-ic-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.studio-evo-ic-num {
+  font-size: 10.5px;
+  text-align: right;
+  color: #e2e8f0;
+}
+
+.studio-evo-mode-tabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.studio-evo-mode-tabs button[aria-pressed="true"] {
+  background: rgba(139, 92, 246, 0.25) !important;
+  border-color: #a78bfa !important;
+  color: #ffffff !important;
+}
+
+.studio-evo-svg-wrap {
+  width: 100%;
+  background: #0e0c16;
+  border: 1px solid #231d33;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.studio-evo-main-svg {
+  width: 100%;
+  height: 210px;
+  display: block;
+}
+
+.studio-evo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.studio-evo-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.studio-evo-legend-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.studio-evo-window-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-evo-win-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #181326;
+  color: #f4f0ff;
+  border: 1px solid #3b2d54;
+  font-size: 11px;
+}
+
+.studio-evo-coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.studio-evo-cov-card {
+  background: #0f0d17;
+  border: 1px solid #251e36;
+  border-radius: 8px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.studio-evo-cov-card p {
+  margin: 0;
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+@media (max-width: 1200px) {
+  .studio-evo-top-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio-evo-visual-split {
+    grid-template-columns: 1fr;
+  }
+  .studio-evo-coverage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .talent-home .studio-monitored-tiers-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .studio-evo-top-cards,
+  .studio-evo-coverage-grid,
+  .talent-home .studio-mon-panorama-kpis,
+  .talent-home .studio-monitored-tiers-bar {
+    grid-template-columns: 1fr;
+  }
+}

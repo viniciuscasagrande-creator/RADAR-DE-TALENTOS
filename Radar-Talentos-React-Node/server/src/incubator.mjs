@@ -3,19 +3,35 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { ensurePersistentPath } from './persistence.mjs';
+import { requirePersistentPair } from './persistence.mjs';
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const DEFAULT_INCUBATOR_THRESHOLD = 100_000;
 
 export function incubatorDatabasePath() {
-  const configured = process.env.RADAR_INCUBATOR_PATH || 'data/incubator.sqlite';
-  return configured === ':memory:' ? configured : resolve(projectRoot, configured);
+  if (process.env.RADAR_INCUBATOR_PATH) {
+    return process.env.RADAR_INCUBATOR_PATH === ':memory:'
+      ? ':memory:'
+      : resolve(projectRoot, process.env.RADAR_INCUBATOR_PATH);
+  }
+  if (process.env.RADAR_DATA_DIR) {
+    return resolve(process.env.RADAR_DATA_DIR, 'incubator.sqlite');
+  }
+  if (process.env.RADAR_DATABASE_PATH && process.env.RADAR_DATABASE_PATH !== ':memory:') {
+    return resolve(dirname(resolve(projectRoot, process.env.RADAR_DATABASE_PATH)), 'incubator.sqlite');
+  }
+  return resolve(projectRoot, 'data/incubator.sqlite');
 }
 
 export function openIncubatorDatabase(filename = incubatorDatabasePath()) {
   if (filename !== ':memory:') {
-    ensurePersistentPath(filename, 'RADAR_INCUBATOR_PATH');
+    requirePersistentPair(process.env);
+    if (process.env.RADAR_PERSISTENT_REQUIRED === '1') {
+      const root = resolve(process.env.RADAR_DATA_DIR || '/app/data');
+      if (dirname(resolve(filename)) !== root) {
+        throw new Error('Caminho da Incubadora fora do volume persistente configurado');
+      }
+    }
     mkdirSync(dirname(resolve(filename)), { recursive: true });
   }
   const db = new DatabaseSync(filename);

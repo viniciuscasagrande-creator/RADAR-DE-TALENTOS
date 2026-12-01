@@ -1789,7 +1789,9 @@ export async function handleDiscovery(req, res, { radar, security } = {}) {
                 extraProfiles: mergedExtras
               });
             }
-          } catch {}
+          } catch (err) {
+            result.autoPublishedError = err?.message || 'Falha ao aprovar e publicar candidato no Radar';
+          }
           if (autoPublished) {
             result.autoPublished = autoPublished;
           }

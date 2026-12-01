@@ -863,11 +863,33 @@
   const monQuickSelect = el('select', 'studio-mon-quick-select');
   monQuickSelect.title = 'Selecionar um artista existente do catálogo para salvar na carteira de Monitoramento Aprofundado';
   monQuickSelect.append(new Option('+ Salvar artista do catálogo na carteira...', ''));
+  const monFeedbackBar = el('div', 'studio-mon-feedback-bar');
+  monFeedbackBar.hidden = true;
+  let monFeedbackTimer = null;
+  function showMonitoredFeedback(msg, tone = 'success') {
+    if (!monFeedbackBar) return;
+    monFeedbackBar.textContent = msg;
+    monFeedbackBar.dataset.tone = tone;
+    monFeedbackBar.hidden = false;
+    if (monFeedbackTimer) clearTimeout(monFeedbackTimer);
+    monFeedbackTimer = setTimeout(() => {
+      monFeedbackBar.hidden = true;
+    }, 6000);
+  }
+
   monQuickSelect.addEventListener('change', async () => {
     const tId = monQuickSelect.value;
     if (!tId) return;
+    const found = crossArtists.find(a => a.id === tId);
     monQuickSelect.value = '';
-    await toggleArtistWatchlist(tId, 'add');
+    const res = await toggleArtistWatchlist(tId, 'add');
+    if (res?.ok) {
+      activeMonitoredBand = 'saved_watchlist';
+      showMonitoredFeedback(`★ ${found?.name || 'Artista'} salvo em Minha Carteira Salva!`, 'success');
+      render();
+    } else {
+      showMonitoredFeedback('Não foi possível salvar o artista na carteira. Tente novamente.', 'error');
+    }
   });
 
   const monAddInp = el('input');
@@ -877,23 +899,11 @@
   const monAddBtn = el('button', 'studio-button', '+ Prospectar & Salvar ★');
   monAddBtn.type = 'submit';
   monAddForm.append(monQuickSelect, monAddInp, monAddBtn);
-  monAddForm.addEventListener('submit', async e => {
+  monAddForm.addEventListener('submit', e => {
     e.preventDefault();
-    const newName = monAddInp.value.trim();
-    if (newName.length < 2) return;
-    monAddBtn.disabled = true;
-    monAddBtn.textContent = '⚙ Consultando 5 APIs...';
-    try {
-      await triggerDataEngineExternalFetch({ query: newName });
-      monAddInp.value = '';
-      if (selectedFilterArtistId) {
-        await toggleArtistWatchlist(selectedFilterArtistId, 'add', false);
-      }
-      await load(false);
-    } finally {
-      monAddBtn.disabled = false;
-      monAddBtn.textContent = '+ Prospectar & Salvar ★';
-    }
+    const typed = monAddInp.value.trim();
+    monAddInp.value = '';
+    openProspectAndSaveModal(typed, typed.length >= 2);
   });
   monHead.append(monHeadLeft, monAddForm);
 
@@ -936,7 +946,7 @@
   }
 
   const monitoredBody = el('div', 'studio-table-scroll');
-  monitoredPanel.append(monHead, monTierCardsBar, monitoredBody);
+  monitoredPanel.append(monHead, monFeedbackBar, monTierCardsBar, monitoredBody);
 
   // =========================================================================
   // BLOCO 2.5: COMPARATIVO DIRETO ENTRE AS MÍDIAS SELECIONADAS (2 A 4 MÍDIAS)
@@ -2072,6 +2082,323 @@
       return data;
     } catch {
       return null;
+    }
+  }
+
+  function openProspectAndSaveModal(initialQuery = '', autoRun = false) {
+    const existing = document.getElementById('studio-prospect-modal-overlay');
+    if (existing) existing.remove();
+
+    const overlay = el('div', 'studio-evo-modal-overlay');
+    overlay.id = 'studio-prospect-modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Prospectar Novo Artista e Salvar na Carteira');
+
+    const dialog = el('div', 'studio-evo-modal-dialog studio-prospect-modal-dialog');
+    overlay.append(dialog);
+
+    const closeModal = () => {
+      overlay.remove();
+      document.removeEventListener('keydown', onEscKey);
+    };
+    const onEscKey = ev => {
+      if (ev.key === 'Escape') closeModal();
+    };
+    document.addEventListener('keydown', onEscKey);
+    overlay.addEventListener('click', ev => {
+      if (ev.target === overlay) closeModal();
+    });
+
+    const head = el('div', 'studio-evo-modal-head');
+    const headLeft = el('div', 'studio-evo-head-left');
+    headLeft.append(el('span', 'studio-mon-avatar', '★'));
+    const headTitles = el('div');
+    headTitles.append(
+      el('h3', null, 'Prospectar nas 5 APIs & Salvar na Carteira'),
+      el('span', 'studio-source', 'Busque um artista no catálogo nacional ou prospecte um novo talento em tempo real (YouTube, Spotify, Deezer, Instagram e TikTok).')
+    );
+    headLeft.append(headTitles);
+    const closeBtn = el('button', 'secondary-button', '✕ Fechar');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeModal);
+    head.append(headLeft, closeBtn);
+
+    const body = el('div', 'studio-evo-modal-body');
+
+    const form = el('form', 'studio-prospect-form');
+    const searchRow = el('div', 'studio-prospect-search-row');
+    const queryInp = el('input', 'studio-prospect-input');
+    queryInp.type = 'search';
+    queryInp.placeholder = 'Digite o nome do artista, banda, cantor(a) ou palestrante...';
+    queryInp.autocomplete = 'off';
+    queryInp.value = initialQuery;
+
+    const statusSel = el('select', 'studio-prospect-select');
+    for (const [val, lbl] of [
+      ['monitorando', 'Status: Monitorando'],
+      ['alta_prioridade', 'Status: Alta Prioridade'],
+      ['em_negociacao', 'Status: Em Negociação']
+    ]) {
+      statusSel.append(new Option(lbl, val));
+    }
+
+    const submitBtn = el('button', 'studio-button', '⚡ Prospectar nas 5 APIs & Salvar ★');
+    submitBtn.type = 'submit';
+    searchRow.append(queryInp, statusSel, submitBtn);
+
+    const noteInp = el('input', 'studio-prospect-note-input');
+    noteInp.type = 'text';
+    noteInp.placeholder = 'Observação inicial opcional (ex.: potencial para festival em Curitiba, acompanhar crescimento 30d...)';
+    noteInp.autocomplete = 'off';
+
+    form.append(searchRow, noteInp);
+
+    const statusBox = el('div', 'studio-prospect-status');
+    statusBox.hidden = true;
+
+    const resultHost = el('div', 'studio-prospect-result-host');
+    resultHost.hidden = true;
+
+    const catalogSection = el('div', 'studio-prospect-catalog-section');
+    const catalogHead = el('div', 'studio-prospect-catalog-head');
+    const catalogTitle = el('strong', null, 'Artistas já presentes no Catálogo Nacional');
+    const catalogHint = el('small', null, 'Salve com 1 clique ou clique em "Prospectar nas 5 APIs & Salvar ★" para cadastrar um novo artista');
+    catalogHead.append(catalogTitle, catalogHint);
+    const catalogList = el('div', 'studio-prospect-catalog-list');
+    catalogSection.append(catalogHead, catalogList);
+
+    const normSearch = s =>
+      String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+
+    const renderCatalogMatches = () => {
+      const q = normSearch(queryInp.value);
+      const matches = (q
+        ? crossArtists.filter(a => normSearch(a.name).includes(q) || (a.categories || []).some(c => normSearch(c).includes(q)))
+        : [...crossArtists].sort((a, b) => Number(Boolean(a.isMonitored)) - Number(Boolean(b.isMonitored)) || a.name.localeCompare(b.name, 'pt-BR'))
+      ).slice(0, 12);
+
+      catalogTitle.textContent = q
+        ? `Correspondências no Catálogo Nacional (${matches.length})`
+        : `Sugestões rápidas do Catálogo Nacional (${crossArtists.filter(a => !a.isMonitored).length} disponíveis para salvar)`;
+
+      catalogList.replaceChildren();
+      if (!matches.length) {
+        catalogList.append(
+          el(
+            'p',
+            'studio-note',
+            `Nenhum artista encontrado com "${queryInp.value.trim()}" no catálogo local. Clique no botão roxo "⚡ Prospectar nas 5 APIs & Salvar ★" acima para buscar nas APIs externas e cadastrar agora mesmo.`
+          )
+        );
+        return;
+      }
+
+      for (const artist of matches) {
+        const row = el('div', 'studio-prospect-row');
+        const left = el('div', 'studio-prospect-row-left');
+        left.append(el('span', 'studio-mon-avatar', getInitials(artist.name)));
+        const info = el('div', 'studio-prospect-row-info');
+        const cat = (artist.categories || [])[0] || 'Artista';
+        const verifiedCount = (artist.platforms || []).filter(p => p.currentValue != null).length;
+        info.append(
+          el('strong', null, artist.name),
+          el('small', null, `${cat} · ${verifiedCount}/5 mídias com métricas validadas`)
+        );
+        left.append(info);
+
+        const actions = el('div', 'studio-prospect-row-actions');
+        if (artist.isMonitored) {
+          const savedTag = el('span', 'studio-mon-pin-badge', '★ Já está na Carteira');
+          const evoBtn = el('button', 'secondary-button studio-evo-report-btn', '📊 Evolução');
+          evoBtn.type = 'button';
+          evoBtn.addEventListener('click', () => {
+            closeModal();
+            openArtistEvolutionReportModal(artist);
+          });
+          actions.append(savedTag, evoBtn);
+        } else {
+          const saveBtn = el('button', 'secondary-button studio-watch-toggle-btn', '★ Salvar na Carteira');
+          saveBtn.type = 'button';
+          saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Salvando...';
+            const saved = await toggleArtistWatchlist(artist.id, 'add', true, {
+              status: statusSel.value,
+              note: noteInp.value.trim()
+            });
+            if (saved?.ok) {
+              activeMonitoredBand = 'saved_watchlist';
+              showMonitoredFeedback(`★ ${artist.name} salvo em Minha Carteira Salva!`, 'success');
+              render();
+              renderCatalogMatches();
+            } else {
+              saveBtn.disabled = false;
+              saveBtn.textContent = '★ Salvar na Carteira';
+              statusBox.hidden = false;
+              statusBox.dataset.tone = 'error';
+              statusBox.textContent = `Não foi possível salvar ${artist.name}. Tente novamente.`;
+            }
+          });
+          actions.append(saveBtn);
+        }
+        row.append(left, actions);
+        catalogList.append(row);
+      }
+    };
+
+    const runProspection = async () => {
+      const q = queryInp.value.trim();
+      if (q.length < 2) {
+        statusBox.hidden = false;
+        statusBox.dataset.tone = 'warn';
+        statusBox.textContent = 'Digite pelo menos 2 letras com o nome do artista para prospectar nas 5 APIs (ou selecione um artista do catálogo abaixo).';
+        queryInp.focus();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⚙ Consultando 5 APIs...';
+      statusBox.hidden = false;
+      statusBox.dataset.tone = 'loading';
+      statusBox.textContent = `⚙ Consultando YouTube, Spotify, Deezer, Instagram e TikTok para "${q}"... Aguarde alguns segundos.`;
+      resultHost.hidden = true;
+      resultHost.replaceChildren();
+
+      try {
+        const doFetch = () =>
+          fetch('/api/discovery/global-search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Radar-Action': 'discovery' },
+            body: JSON.stringify({ query: q, includeMusicBrainzLive: false, autoApprove: true })
+          });
+
+        let res = await doFetch();
+        if (res.status === 409) {
+          statusBox.textContent = '⏳ O Motor de Dados está concluindo uma coleta automática. Tentando novamente em 2 segundos...';
+          await new Promise(r => setTimeout(r, 2000));
+          res = await doFetch();
+        }
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          statusBox.dataset.tone = 'error';
+          statusBox.textContent = data?.error
+            ? `Erro na prospecção (${res.status}): ${data.error}`
+            : `Não foi possível concluir a prospecção nas APIs (HTTP ${res.status}).`;
+          return;
+        }
+
+        const resolvedId =
+          data?.autoPublished?.radarId ||
+          data?.local?.[0]?.id ||
+          crossArtists.find(a => normSearch(a.name) === normSearch(q))?.id ||
+          null;
+
+        if (!resolvedId) {
+          statusBox.dataset.tone = 'warn';
+          statusBox.textContent = data?.autoPublishedError
+            ? `Busca concluída, mas houve um impedimento ao publicar no Radar: ${data.autoPublishedError}`
+            : `A busca para "${q}" não retornou um identificador publicável. Tente informar o nome completo do artista.`;
+          return;
+        }
+
+        const watchRes = await toggleArtistWatchlist(resolvedId, 'add', false, {
+          status: statusSel.value,
+          note: noteInp.value.trim()
+        });
+
+        activeMonitoredBand = 'saved_watchlist';
+        await load(false);
+
+        const refreshedArtist = crossArtists.find(a => a.id === resolvedId) || {
+          id: resolvedId,
+          name: data?.autoPublished?.name || q
+        };
+
+        const ap = data?.autoPublished || {};
+        const collectedParts = [];
+        if (ap.youtubeCollected) collectedParts.push('YouTube ✓');
+        if (ap.spotifyCollected) collectedParts.push('Spotify ✓');
+        if (ap.deezerCollected) collectedParts.push('Deezer ✓');
+        if (ap.instagramCollected) collectedParts.push('Instagram ✓');
+        if (ap.tiktokCollected) collectedParts.push('TikTok ✓');
+
+        statusBox.dataset.tone = 'success';
+        statusBox.textContent = watchRes?.ok
+          ? `✓ "${refreshedArtist.name}" prospectado e salvo em ★ Minha Carteira Salva!`
+          : `✓ "${refreshedArtist.name}" localizado no Radar!`;
+
+        showMonitoredFeedback(`★ ${refreshedArtist.name} adicionado à Minha Carteira Salva!`, 'success');
+
+        const card = el('div', 'studio-prospect-success-card');
+        card.append(
+          el('strong', null, `★ ${refreshedArtist.name} — Pronto para Monitoramento Próximo`),
+          el(
+            'p',
+            null,
+            collectedParts.length
+              ? `Coleta imediata realizada: ${collectedParts.join(' · ')} (${ap.profilesLinked || 0} perfil(is) oficial(is) vinculado(s)). O ciclo automático de 60s continuará atualizando as 5 plataformas com prioridade máxima.`
+              : `Artista integrado ao catálogo nacional (${ap.profilesLinked || (refreshedArtist.platforms || []).length} perfil(is) identificado(s)). O ciclo automático de 60s atualizará suas métricas com prioridade máxima.`
+          )
+        );
+        const btnRow = el('div', 'studio-prospect-row-actions');
+        const openEvoBtn = el('button', 'secondary-button studio-evo-report-btn', '📊 Abrir Relatório de Evolução');
+        openEvoBtn.type = 'button';
+        openEvoBtn.addEventListener('click', () => {
+          closeModal();
+          openArtistEvolutionReportModal(refreshedArtist);
+        });
+        const openFichaBtn = el('button', 'secondary-button', '◉ Abrir Ficha 360°');
+        openFichaBtn.type = 'button';
+        openFichaBtn.addEventListener('click', () => {
+          closeModal();
+          focusArtistFichaAndMap(refreshedArtist.id, fichaPanel);
+        });
+        const doneBtn = el('button', 'studio-button', '✓ Ver na Minha Carteira');
+        doneBtn.type = 'button';
+        doneBtn.addEventListener('click', () => {
+          closeModal();
+          activeMonitoredBand = 'saved_watchlist';
+          render();
+        });
+        btnRow.append(openEvoBtn, openFichaBtn, doneBtn);
+        card.append(btnRow);
+        resultHost.append(card);
+        resultHost.hidden = false;
+
+        renderCatalogMatches();
+      } catch (err) {
+        statusBox.dataset.tone = 'error';
+        statusBox.textContent = `Falha de conexão ao consultar o Motor de Dados: ${err?.message || 'erro inesperado'}.`;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '⚡ Prospectar nas 5 APIs & Salvar ★';
+      }
+    };
+
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      runProspection();
+    });
+    queryInp.addEventListener('input', renderCatalogMatches);
+
+    body.append(form, statusBox, resultHost, catalogSection);
+    dialog.append(head, body);
+    document.body.append(overlay);
+
+    renderCatalogMatches();
+    setTimeout(() => {
+      queryInp.focus();
+      queryInp.select();
+    }, 30);
+
+    if (autoRun && initialQuery.trim().length >= 2) {
+      runProspection();
     }
   }
 

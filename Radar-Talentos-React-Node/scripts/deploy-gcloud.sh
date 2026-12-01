@@ -85,12 +85,14 @@ echo "$BACKUP_DIR" > "$BACKUP_ROOT/LATEST"
 echo "[2/5] Criando snapshot consistente dos bancos SQLite persistentes no volume ..."
 sudo docker exec radar-talentos-radar-1 node --experimental-sqlite -e "
 import {DatabaseSync} from 'node:sqlite';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync, existsSync} from 'node:fs';
 import {backupDatabase} from '/app/server/src/backup.mjs';
 const dir = '/app/backups/pre-deploy-$STAMP';
 mkdirSync(dir, {recursive: true});
-for (const name of ['radar.sqlite', 'discovery.sqlite']) {
-  const db = new DatabaseSync('/app/data/' + name, {readOnly: true});
+for (const name of ['radar.sqlite', 'discovery.sqlite', 'incubator.sqlite']) {
+  const full = '/app/data/' + name;
+  if (!existsSync(full)) continue;
+  const db = new DatabaseSync(full, {readOnly: true});
   try { backupDatabase(db, dir + '/' + name); } finally { db.close(); }
 }
 console.log('Backups SQLite gravados em ' + dir);

@@ -81,15 +81,16 @@
   topActions.append(clearFiltersBtn, refresh);
   headerTop.append(heading, topActions);
 
-  // FILTRO 1 — O QUE VOCÊ PROCURA? (Padrão inicial: 0 a 100 mil em todas as plataformas; faixas principais no topo e opções secundárias de crescimento por último)
+  // FILTRO 1 — O QUE VOCÊ PROCURA? (Produção acima de 100 mil como padrão inicial — registros 0 a 100 mil ficam na Incubadora Silenciosa com promoção automática ao cruzar 100 mil)
   const goalPicker = el('select');
   goalPicker.id = 'studio-goal-picker';
   goalPicker.setAttribute('aria-label', 'O que você procura?');
   for (const [val, txt] of [
-    ['range_0_100k', '🎯 0 a 100 mil seguidores (Todas as plataformas)'],
+    ['range_100k_plus', '🎯 Produção (+100 mil seguidores · Todas as plataformas)'],
     ['expanding_100k_200k', '🟣 100 mil a 200 mil seguidores'],
     ['range_200k_400k', '🔵 200 mil a 400 mil seguidores'],
     ['range_500k_10m', '⭐ 500 mil até 10 milhões de seguidores'],
+    ['range_10m_plus', '👑 Acima de 10 milhões de seguidores'],
     ['growth', '🔥 Artistas em crescimento (Todos os portes)'],
     ['high_acceleration', '🚀 Alta aceleração (+7,5% no período)'],
     ['multi_media_growth', '⚡ Crescimento simultâneo em 2+ mídias'],
@@ -98,7 +99,7 @@
   ]) {
     goalPicker.append(new Option(txt, val));
   }
-  goalPicker.value = 'range_0_100k';
+  goalPicker.value = 'range_100k_plus';
 
   // FILTRO 2 — CATEGORIA (Seção 5)
   const categorySelect = el('select');
@@ -216,13 +217,14 @@
     mediaCheckRow.append(chipBtn);
   }
 
-  // Porte (seguidores): Padrão inicial focado em 0 a 100 mil em todas as plataformas, com degraus 100k–200k, 200k–400k e 500k–10M
-  const selectedRangePresets = new Set(['0_100k']);
+  // Porte (seguidores): Padrão inicial de produção acima de 100 mil (0 a 100 mil arquivados na Incubadora Silenciosa com promoção automática > 100 mil)
+  const selectedRangePresets = new Set(['100k_plus']);
   const rangeCheckConfigs = [
-    { id: '0_100k', label: '0 a 100 mil', min: 0, max: 100_000 },
+    { id: '100k_plus', label: '+100 mil (Produção)', min: 100_001, max: Infinity },
     { id: '100k_200k', label: '100 a 200 mil', min: 100_000, max: 200_000 },
     { id: '200k_400k', label: '200 a 400 mil', min: 200_000, max: 400_000 },
     { id: '500k_10m', label: '500 mil a 10M', min: 500_000, max: 10_000_000 },
+    { id: '10m_plus', label: '+10 milhões', min: 10_000_001, max: Infinity },
     { id: 'custom', label: 'Personalizado', min: null, max: null }
   ];
 
@@ -285,16 +287,17 @@
   const followerRange = el('select');
   followerRange.id = 'studio-follower-range';
   for (const [val, txt] of [
-    ['0_100k', '0 a 100 mil'],
+    ['100k_plus', '+100 mil (Produção)'],
     ['100k_200k', '100 a 200 mil'],
     ['200k_400k', '200 a 400 mil'],
     ['500k_10m', '500 mil a 10 milhões'],
+    ['10m_plus', 'Acima de 10 milhões'],
     ['custom', 'Personalizado'],
     ['all', 'Todos os portes']
   ]) {
     followerRange.append(new Option(txt, val));
   }
-  followerRange.value = '0_100k';
+  followerRange.value = '100k_plus';
 
   const syncCustomFromInline = () => {
     selectedRangePresets.add('custom');
@@ -1131,11 +1134,11 @@
 
     if (selectedRangePresets.size === 1) {
       const only = [...selectedRangePresets][0];
-      if (only === '0_100k') {
-        followerRange.value = '0_100k';
-        goalPicker.value = 'range_0_100k';
-        minFollowersInp.value = '0';
-        maxFollowersInp.value = '100000';
+      if (only === '100k_plus') {
+        followerRange.value = '100k_plus';
+        goalPicker.value = 'range_100k_plus';
+        minFollowersInp.value = '100001';
+        maxFollowersInp.value = '';
         return;
       }
       if (only === '100k_200k') {
@@ -1157,6 +1160,13 @@
         goalPicker.value = 'range_500k_10m';
         minFollowersInp.value = '500000';
         maxFollowersInp.value = '10000000';
+        return;
+      }
+      if (only === '10m_plus') {
+        followerRange.value = '10m_plus';
+        goalPicker.value = 'range_10m_plus';
+        minFollowersInp.value = '10000001';
+        maxFollowersInp.value = '';
         return;
       }
       if (only === 'custom') {
@@ -1183,9 +1193,9 @@
     let maxUnion = 0;
     let hasUnboundedMax = false;
     for (const id of selectedRangePresets) {
-      if (id === '0_100k') {
-        minUnion = Math.min(minUnion, 0);
-        maxUnion = Math.max(maxUnion, 100_000);
+      if (id === '100k_plus') {
+        minUnion = Math.min(minUnion, 100_001);
+        hasUnboundedMax = true;
       } else if (id === '100k_200k') {
         minUnion = Math.min(minUnion, 100_000);
         maxUnion = Math.max(maxUnion, 200_000);
@@ -1195,6 +1205,9 @@
       } else if (id === '500k_10m') {
         minUnion = Math.min(minUnion, 500_000);
         maxUnion = Math.max(maxUnion, 10_000_000);
+      } else if (id === '10m_plus') {
+        minUnion = Math.min(minUnion, 10_000_001);
+        hasUnboundedMax = true;
       } else if (id === 'custom') {
         const cMin = quickCustomMinInp.value !== '' ? Number(quickCustomMinInp.value) : 0;
         const cMax = quickCustomMaxInp.value !== '' ? Number(quickCustomMaxInp.value) : null;
@@ -1211,8 +1224,8 @@
   goalPicker.addEventListener('change', () => {
     const g = goalPicker.value;
     selectedRangePresets.clear();
-    if (g === 'range_0_100k') {
-      selectedRangePresets.add('0_100k');
+    if (g === 'range_100k_plus') {
+      selectedRangePresets.add('100k_plus');
       sortSelect.value = 'growth_pct';
       activeMonitoredBand = 'all_tiers';
     } else if (g === 'expanding_100k_200k') {
@@ -1226,6 +1239,10 @@
     } else if (g === 'range_500k_10m') {
       selectedRangePresets.add('500k_10m');
       sortSelect.value = 'growth_pct';
+      activeMonitoredBand = '200k_plus';
+    } else if (g === 'range_10m_plus') {
+      selectedRangePresets.add('10m_plus');
+      sortSelect.value = 'total_reach';
       activeMonitoredBand = '200k_plus';
     } else if (g === 'growth') {
       sortSelect.value = 'growth_pct';
@@ -1250,7 +1267,7 @@
 
   function applyRangePresetToInputs(preset) {
     selectedRangePresets.clear();
-    if (preset === '0_100k' || preset === '100k_200k' || preset === '200k_400k' || preset === '500k_10m') {
+    if (['100k_plus', '100k_200k', '200k_400k', '500k_10m', '10m_plus'].includes(preset)) {
       selectedRangePresets.add(preset);
     } else if (preset === 'custom') {
       selectedRangePresets.add('custom');
@@ -1263,10 +1280,11 @@
     if (selectedRangePresets.size === 0) return true;
 
     for (const id of selectedRangePresets) {
-      if (id === '0_100k' && reachValue >= 0 && reachValue <= 100_000) return true;
+      if (id === '100k_plus' && reachValue > 100_000) return true;
       if (id === '100k_200k' && reachValue >= 100_000 && reachValue <= 200_000) return true;
       if (id === '200k_400k' && reachValue >= 200_000 && reachValue <= 400_000) return true;
       if (id === '500k_10m' && reachValue >= 500_000 && reachValue <= 10_000_000) return true;
+      if (id === '10m_plus' && reachValue > 10_000_000) return true;
       if (id === 'custom') {
         const rawMin = quickCustomMinInp.value !== '' ? quickCustomMinInp.value : minFollowersInp.value;
         const rawMax = quickCustomMaxInp.value !== '' ? quickCustomMaxInp.value : maxFollowersInp.value;
@@ -4158,10 +4176,11 @@
 
   function updateMoreFiltersSummary() {
     const porteLabels = {
-      '0_100k': 'Porte 0–100 mil',
+      '100k_plus': 'Produção +100 mil',
       '100k_200k': 'Porte 100–200 mil',
       '200k_400k': 'Porte 200–400 mil',
       '500k_10m': 'Porte 500 mil–10M',
+      '10m_plus': 'Porte +10M',
       custom: 'Porte personalizado'
     };
     const porteTxt =
@@ -4654,7 +4673,7 @@
     selectedFilterArtistId = '';
     activeSearchQuery = '';
     artistPicker.value = '';
-    goalPicker.value = 'range_0_100k';
+    goalPicker.value = 'range_100k_plus';
     periodSelect.value = '30';
     geoRegionSelect.value = '';
     geoUfSelect.value = '';
@@ -4665,7 +4684,7 @@
     periodEndDate = '';
     updateDateTriggerLabel();
     selectedRangePresets.clear();
-    selectedRangePresets.add('0_100k');
+    selectedRangePresets.add('100k_plus');
     quickCustomMinInp.value = '';
     quickCustomMaxInp.value = '';
     syncRangeControlsFromCheckboxes();

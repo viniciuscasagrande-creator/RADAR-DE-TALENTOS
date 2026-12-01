@@ -7,6 +7,16 @@ import { createRadarServer } from './app.mjs';
 import { openDatabase } from './database/index.mjs';
 import { seedPilotDatabaseIfEmpty } from './seed-pilot.mjs';
 import { syncAllMenusData } from './menu-integration.mjs';
+import {
+  openIncubatorDatabase,
+  sweepSubThresholdFromProduction,
+  runSilentIncubatorCheckCycle,
+  exportIncubatorJsonBackup
+} from './incubator.mjs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const projectRootDir = fileURLToPath(new URL('../../', import.meta.url));
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
@@ -25,6 +35,23 @@ try {
   syncAllMenusData(database, discoveryDb, { seedOperationalMetrics: true });
 } finally {
   discoveryDb?.close();
+}
+
+// Incubadora Silenciosa (Modo B): arquiva fora da produção registros <= 100 mil preservando histórico e backup JSON/CSV
+let bootIncubatorDb = null;
+try {
+  bootIncubatorDb = openIncubatorDatabase();
+  const bootSweep = sweepSubThresholdFromProduction(database, bootIncubatorDb);
+  if (bootSweep.archivedCount > 0) {
+    try {
+      exportIncubatorJsonBackup(bootIncubatorDb, resolve(projectRootDir, 'backups'));
+    } catch {}
+    console.log(`[Incubadora Silenciosa] ${bootSweep.summary}`);
+  }
+} catch (err) {
+  console.warn('[Incubadora Silenciosa] Aviso na inicialização:', err?.message || err);
+} finally {
+  bootIncubatorDb?.close();
 }
 const server = createRadarServer({ database,security,eventsOnly:true,combinedDashboard:true,syncConfig:readDashboardConfig });
 
@@ -47,7 +74,20 @@ async function runBackgroundDataEngineCycle() {
     if (cfg.autoDistributeMenus) {
       syncAllMenusData(database, ddb);
     }
-    const summary = `Ciclo 60s concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}`;
+    let incSummary = '';
+    let incDb = null;
+    try {
+      incDb = openIncubatorDatabase();
+      const sw = sweepSubThresholdFromProduction(database, incDb);
+      const chk = await runSilentIncubatorCheckCycle(database, incDb, { limit: 8, force: false });
+      if (sw.archivedCount > 0 || chk.promotedCount > 0) {
+        incSummary = ` · Incubadora: +${sw.archivedCount} arquiv. / ↑${chk.promotedCount} promov.`;
+      }
+    } catch {
+    } finally {
+      incDb?.close();
+    }
+    const summary = `Ciclo 60s concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}${incSummary}`;
     recordEngineAutoSyncCycle(database, summary);
     server.socketHub?.broadcastEvent(
       'discovery.updated',

@@ -213,6 +213,208 @@ function renderAutoSync60sConfigPanel(cfg){
   panel.append(foot);
 }
 
+function renderSilentIncubatorPanel(incData){
+  const pipeSec=$('pipeline');
+  if(!pipeSec)return;
+  let panel=$('ac-incubator-panel');
+  if(!panel){
+    panel=document.createElement('section');
+    panel.id='ac-incubator-panel';
+    panel.className='ac-pipeline-section';
+    panel.style.border='1.5px solid rgba(167, 139, 250, 0.5)';
+    panel.style.background='linear-gradient(160deg, rgba(24, 15, 44, 0.94) 0%, rgba(13, 11, 24, 0.96) 100%)';
+    pipeSec.before(panel);
+  }
+  const cfg=incData?.config||{enabled:true,mode:'silent_auto_promote',thresholdFollowers:100000,autoSweepProduction:true,autoPromote:true,checkIntervalHours:24,lastSweepAt:null,lastCheckAt:null,lastSummary:'',totalPromoted:0};
+  const counts=incData?.counts||{incubating:0,promoted:0,total:0,historyPoints:0};
+  const items=incData?.items||[];
+  panel.replaceChildren();
+
+  const head=document.createElement('div');
+  head.className='ac-sec-head';
+  const headLeft=document.createElement('div');
+  const h2=document.createElement('h2');
+  h2.textContent='📦 Incubadora Silenciosa (0 a 100 mil seguidores) — Banco Isolado incubator.sqlite';
+  const p=document.createElement('p');
+  p.textContent='Modo B ativo: coletas de 0 até 100 mil ficam fora da produção (sem poluir rankings/KPIs) preservando 100% da série histórica. Ao cruzar 100 mil seguidores, o artista é promovido automaticamente para a produção com todo o histórico.';
+  headLeft.append(h2,p);
+
+  const badge=document.createElement('span');
+  badge.className='ac-badge';
+  badge.style.color=cfg.enabled?'#c4b5fd':'#facc15';
+  badge.style.borderColor=cfg.enabled?'#8b5cf6':'#eab308';
+  badge.textContent=cfg.enabled
+    ?`🟢 Modo B Ativo · ${fmt(counts.incubating)} incubado(s) · ↑ ${fmt(counts.promoted)} promovido(s)`
+    :'⏸ Incubadora pausada';
+  head.append(headLeft,badge);
+  panel.append(head);
+
+  const kpiRow=document.createElement('div');
+  kpiRow.style.display='grid';
+  kpiRow.style.gridTemplateColumns='repeat(auto-fit, minmax(175px, 1fr))';
+  kpiRow.style.gap='10px';
+  kpiRow.style.marginTop='10px';
+  for(const [lbl,val,col] of [
+    ['Na Incubadora (0–100 mil)',fmt(counts.incubating),'#c4b5fd'],
+    ['Promovidos (>100 mil)',fmt(counts.promoted),'#4ade80'],
+    ['Pontos Históricos Guardados',fmt(counts.historyPoints),'#38bdf8'],
+    ['Corte de Produção',`> ${fmt(cfg.thresholdFollowers)} seg.`,'#fbbf24']
+  ]){
+    const tile=document.createElement('div');
+    tile.className='ac-kpi';
+    tile.style.borderColor='rgba(167,139,250,0.28)';
+    const sm=document.createElement('small');
+    sm.textContent=lbl;
+    const st=document.createElement('strong');
+    st.style.color=col;
+    st.textContent=val;
+    tile.append(sm,st);
+    kpiRow.append(tile);
+  }
+  panel.append(kpiRow);
+
+  const ctrlRow=document.createElement('div');
+  ctrlRow.style.display='flex';
+  ctrlRow.style.flexWrap='wrap';
+  ctrlRow.style.gap='8px';
+  ctrlRow.style.marginTop='12px';
+  ctrlRow.style.alignItems='center';
+
+  const modeSel=document.createElement('select');
+  modeSel.style.height='34px';
+  modeSel.append(
+    new Option('Modo B: Incubadora Silenciosa + Promoção Automática (>100 mil)','silent_auto_promote'),
+    new Option('Modo A: Cofre Congelado (sem checagem automática)','frozen_vault')
+  );
+  modeSel.value=cfg.mode||'silent_auto_promote';
+
+  const saveCfgBtn=document.createElement('button');
+  saveCfgBtn.type='button';
+  saveCfgBtn.textContent='💾 Salvar Modo';
+  saveCfgBtn.addEventListener('click',async()=>{
+    saveCfgBtn.disabled=true;
+    try{
+      const r=await fetch('/api/incubator/config',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({mode:modeSel.value,enabled:true,autoSweepProduction:true,autoPromote:modeSel.value==='silent_auto_promote'})
+      });
+      if(!r.ok)throw Error('HTTP '+r.status);
+      $('ac-status').textContent=`✓ Configuração da Incubadora salva (${modeSel.selectedOptions[0].textContent}).`;
+      await refresh();
+    }catch(e){
+      $('ac-status').textContent='Erro ao configurar Incubadora: '+e.message;
+    }finally{saveCfgBtn.disabled=false;}
+  });
+
+  const sweepBtn=document.createElement('button');
+  sweepBtn.type='button';
+  sweepBtn.textContent='🧹 Arquivar ≤100 mil da Produção';
+  sweepBtn.addEventListener('click',async()=>{
+    sweepBtn.disabled=true;
+    try{
+      const r=await fetch('/api/incubator/sweep',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      $('ac-status').textContent=`✓ ${res.summary||'Varredura concluída.'}`;
+      await refresh();
+    }catch(e){
+      $('ac-status').textContent='Erro na varredura da Incubadora: '+e.message;
+    }finally{sweepBtn.disabled=false;}
+  });
+
+  const checkBtn=document.createElement('button');
+  checkBtn.type='button';
+  checkBtn.textContent='🔍 Checar & Promover >100 mil Agora';
+  checkBtn.addEventListener('click',async()=>{
+    checkBtn.disabled=true;
+    try{
+      const r=await fetch('/api/incubator/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({limit:25})});
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      $('ac-status').textContent=`✓ ${res.summary||'Checagem silenciosa concluída.'}`;
+      await refresh();
+    }catch(e){
+      $('ac-status').textContent='Erro na checagem da Incubadora: '+e.message;
+    }finally{checkBtn.disabled=false;}
+  });
+
+  const csvLink=document.createElement('a');
+  csvLink.className='ac-link-button';
+  csvLink.href='/api/incubator/export.csv';
+  csvLink.textContent='⬇ Exportar CSV';
+
+  const jsonLink=document.createElement('a');
+  jsonLink.className='ac-link-button';
+  jsonLink.href='/api/incubator/export.json';
+  jsonLink.textContent='⬇ Backup Completo JSON';
+
+  ctrlRow.append(modeSel,saveCfgBtn,sweepBtn,checkBtn,csvLink,jsonLink);
+  panel.append(ctrlRow);
+
+  const listWrap=document.createElement('div');
+  listWrap.className='ac-scroll';
+  listWrap.style.marginTop='12px';
+  listWrap.style.maxHeight='320px';
+  if(!items.length){
+    const empty=document.createElement('p');
+    empty.style.fontSize='12px';
+    empty.style.color='#94a3b8';
+    empty.textContent='Nenhum artista arquivado na Incubadora ainda. Clique em "🧹 Arquivar ≤100 mil da Produção" para mover os registros abaixo de 100 mil.';
+    listWrap.append(empty);
+  }else{
+    const tbl=document.createElement('table');
+    const thRow=tbl.createTHead().insertRow();
+    for(const h of ['Artista','Status','Alcance Máx.','Rede Líder','Histórico','Arquivado em','Ação']){
+      const th=document.createElement('th');th.textContent=h;thRow.append(th);
+    }
+    const tb=tbl.createTBody();
+    for(const item of items){
+      const tr=tb.insertRow();
+      tr.insertCell().textContent=item.name;
+      tr.insertCell().textContent=item.status==='promoted'?'✓ Promovido':'📦 Incubado';
+      tr.insertCell().textContent=fmt(item.maxReach);
+      tr.insertCell().textContent=item.primaryNetwork||'—';
+      tr.insertCell().textContent=`${fmt(item.historyPoints)} pts`;
+      tr.insertCell().textContent=item.archivedAt?new Date(item.archivedAt).toLocaleDateString('pt-BR'):'—';
+      const tdAct=tr.insertCell();
+      if(item.status==='incubating'){
+        const pBtn=document.createElement('button');
+        pBtn.type='button';
+        pBtn.style.fontSize='11px';
+        pBtn.style.padding='4px 8px';
+        pBtn.textContent='⬆ Promover p/ Produção';
+        pBtn.addEventListener('click',async()=>{
+          pBtn.disabled=true;
+          try{
+            const r=await fetch('/api/incubator/promote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({talentId:item.talentId})});
+            const res=await r.json().catch(()=>({}));
+            if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+            $('ac-status').textContent=`✓ "${item.name}" promovido de volta à produção com todo o histórico preservado!`;
+            await refresh();
+          }catch(e){
+            $('ac-status').textContent='Erro ao promover artista: '+e.message;
+            pBtn.disabled=false;
+          }
+        });
+        tdAct.append(pBtn);
+      }else{
+        tdAct.textContent=item.promotedAt?`Em ${new Date(item.promotedAt).toLocaleDateString('pt-BR')}`:'Na produção';
+      }
+    }
+    listWrap.append(tbl);
+  }
+  panel.append(listWrap);
+
+  const infoFoot=document.createElement('p');
+  infoFoot.style.marginTop='8px';
+  infoFoot.style.marginBottom='0';
+  infoFoot.style.fontSize='11px';
+  infoFoot.style.color='#cbd5e1';
+  infoFoot.textContent=cfg.lastSummary||'Banco isolado data/incubator.sqlite ativo e integrado aos snapshots de backup.';
+  panel.append(infoFoot);
+}
+
 async function postDiscovery(action,payload={}){
   const r=await fetch('/api/discovery/'+action,{
     method:'POST',
@@ -224,7 +426,7 @@ async function postDiscovery(action,payload={}){
   return d;
 }
 
-async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;$('sync').disabled=true;try{const [r,dr]=await Promise.all([fetch('/api/acquisition/status',{cache:'no-store'}),fetch('/api/discovery/status',{cache:'no-store'}).catch(()=>null)]);if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();const disc=dr&&dr.ok?await dr.json().catch(()=>null):null;latest=d;renderVisualPipeline(d,disc);const labels={talents:'Talentos cadastrados',talentsWithCollectedMetrics:'Talentos com métrica coletada',confirmedYoutubeChannels:'Canais YouTube confirmados (revisão individual)',youtube_observations:'Registros YouTube API v3',commercialRecords:'Registros em commercial_snapshots',catalogedTalents:'Catálogo Wikidata / MusicBrainz',socialAccounts:'Contas pré-cadastradas (3 redes)',commercialAccounts:'Contas pré-cadastradas (4 redes)',regionalRecords:'Registros regionais',demographicsMunicipalities:'Polos com Demografia IBGE'};$('ac-counts').replaceChildren();for(const [key,label] of Object.entries(labels)){const tile=document.createElement('div');tile.className='ac-kpi';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=fmt(d.counts[key]);tile.append(small,strong);$('ac-counts').append(tile)}table('source-list',['Fonte','Tipo','Adaptador','Configuração','Último estado','Última coleta','Registros'],d.jobs.map(j=>[j.provider,j.kind,j.adapter,j.enabled?'Habilitada':'Desabilitada',j.lastState,j.lastRun,j.records]));if($('operational-proof-list'))table('operational-proof-list',['Requisito Auditado','Situação','Comprovação em Tempo Real no Banco'],(d.operationalProof||[]).map(p=>[p.requirement,`✓ ${p.status}`,p.evidence]));if($('operational-excellence-list'))table('operational-excellence-list',['Indicador de Excelência','Meta de Engenharia','Medição Real Auditada'],(d.operationalExcellenceKpis||[]).map(k=>[k.indicator,k.target,`✓ ${k.measured}`]));if($('homologation-checklist-list'))table('homologation-checklist-list',['#','Teste de Aceitação Ponta a Ponta','Situação','Evidência Técnica'],(d.homologationChecklist||[]).map(c=>[c.id,c.title,c.passed?'✓ Homologado':'Pendente',c.detail]));if($('priority-features-list'))table('priority-features-list',['Funcionalidade','Prioridade','Estado Operacional','Implementação no Motor 4.0'],(d.priorityFeatures||[]).map(f=>[f.feature,f.priority,f.status,f.detail]));if($('update-frequencies-list'))table('update-frequencies-list',['Categoria Artística / Base','Frequência Pretendida','Regra Operacional & Controle de Cota'],(d.updateFrequencies||[]).map(u=>[u.category,u.frequency,u.rule]));candidates();const histRows=[...(d.history||[]).map(r=>[r.job_id,r.day,r.state,r.records,r.finished_at]),...(d.discoveryLogs||disc?.logs||[]).map(l=>['Motor de Descoberta',String(l.at||'').slice(0,10),l.status,l.count,`${l.at} · ${l.message||''}`])];table('run-list',['Tarefa / Origem','Dia','Estado','Registros','Conclusão / Detalhe'],histRows);const ytWorkerActive=Boolean(d.providers?.youtube?.configured||(d.counts?.collection_runs_discovery_24h??0)>0);$('ac-status').textContent=d.syncing?'Coleta em execução; acompanhe o histórico.':!d.configAvailable?'Banco acessível, mas configuração operacional indisponível.':ytWorkerActive?`🟢 Serviço Permanentemente Automatizado Ativo (${fmt(d.counts?.collection_runs_discovery_24h)} ciclos em 24h · ${fmt(d.counts?.talentsWithCollectedMetrics)}/${fmt(d.counts?.talents)} talentos com coleta distribuída). Controles manuais operam sob demanda.`:'Serviço automatizado pronto. Consulte os indicadores de comprovação e histórico abaixo.';$('sync').disabled=Boolean(d.syncing);}catch{$('ac-status').textContent='Não foi possível consultar o backend do Motor de Dados.';}finally{busy=false;$('refresh').disabled=false}}
+async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;$('sync').disabled=true;try{const [r,dr,ir]=await Promise.all([fetch('/api/acquisition/status',{cache:'no-store'}),fetch('/api/discovery/status',{cache:'no-store'}).catch(()=>null),fetch('/api/incubator/status',{cache:'no-store'}).catch(()=>null)]);if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();const disc=dr&&dr.ok?await dr.json().catch(()=>null):null;const incData=ir&&ir.ok?await ir.json().catch(()=>null):null;latest=d;renderVisualPipeline(d,disc);renderSilentIncubatorPanel(incData);const labels={talents:'Talentos cadastrados',talentsWithCollectedMetrics:'Talentos com métrica coletada',confirmedYoutubeChannels:'Canais YouTube confirmados (revisão individual)',youtube_observations:'Registros YouTube API v3',commercialRecords:'Registros em commercial_snapshots',catalogedTalents:'Catálogo Wikidata / MusicBrainz',socialAccounts:'Contas pré-cadastradas (3 redes)',commercialAccounts:'Contas pré-cadastradas (4 redes)',regionalRecords:'Registros regionais',demographicsMunicipalities:'Polos com Demografia IBGE'};$('ac-counts').replaceChildren();for(const [key,label] of Object.entries(labels)){const tile=document.createElement('div');tile.className='ac-kpi';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=fmt(d.counts[key]);tile.append(small,strong);$('ac-counts').append(tile)}table('source-list',['Fonte','Tipo','Adaptador','Configuração','Último estado','Última coleta','Registros'],d.jobs.map(j=>[j.provider,j.kind,j.adapter,j.enabled?'Habilitada':'Desabilitada',j.lastState,j.lastRun,j.records]));if($('operational-proof-list'))table('operational-proof-list',['Requisito Auditado','Situação','Comprovação em Tempo Real no Banco'],(d.operationalProof||[]).map(p=>[p.requirement,`✓ ${p.status}`,p.evidence]));if($('operational-excellence-list'))table('operational-excellence-list',['Indicador de Excelência','Meta de Engenharia','Medição Real Auditada'],(d.operationalExcellenceKpis||[]).map(k=>[k.indicator,k.target,`✓ ${k.measured}`]));if($('homologation-checklist-list'))table('homologation-checklist-list',['#','Teste de Aceitação Ponta a Ponta','Situação','Evidência Técnica'],(d.homologationChecklist||[]).map(c=>[c.id,c.title,c.passed?'✓ Homologado':'Pendente',c.detail]));if($('priority-features-list'))table('priority-features-list',['Funcionalidade','Prioridade','Estado Operacional','Implementação no Motor 4.0'],(d.priorityFeatures||[]).map(f=>[f.feature,f.priority,f.status,f.detail]));if($('update-frequencies-list'))table('update-frequencies-list',['Categoria Artística / Base','Frequência Pretendida','Regra Operacional & Controle de Cota'],(d.updateFrequencies||[]).map(u=>[u.category,u.frequency,u.rule]));candidates();const histRows=[...(d.history||[]).map(r=>[r.job_id,r.day,r.state,r.records,r.finished_at]),...(d.discoveryLogs||disc?.logs||[]).map(l=>['Motor de Descoberta',String(l.at||'').slice(0,10),l.status,l.count,`${l.at} · ${l.message||''}`])];table('run-list',['Tarefa / Origem','Dia','Estado','Registros','Conclusão / Detalhe'],histRows);const ytWorkerActive=Boolean(d.providers?.youtube?.configured||(d.counts?.collection_runs_discovery_24h??0)>0);$('ac-status').textContent=d.syncing?'Coleta em execução; acompanhe o histórico.':!d.configAvailable?'Banco acessível, mas configuração operacional indisponível.':ytWorkerActive?`🟢 Serviço Permanentemente Automatizado Ativo (${fmt(d.counts?.collection_runs_discovery_24h)} ciclos em 24h · ${fmt(d.counts?.talentsWithCollectedMetrics)}/${fmt(d.counts?.talents)} talentos com coleta distribuída). Controles manuais operam sob demanda.`:'Serviço automatizado pronto. Consulte os indicadores de comprovação e histórico abaixo.';$('sync').disabled=Boolean(d.syncing);}catch{$('ac-status').textContent='Não foi possível consultar o backend do Motor de Dados.';}finally{busy=false;$('refresh').disabled=false}}
 
 $('run-homologation-btn')?.addEventListener('click',async()=>{
   const btn=$('run-homologation-btn');

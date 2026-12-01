@@ -3,6 +3,16 @@ import { attachEdgeToEdgeSocketHub } from './realtime-socket.mjs';
 import { accelerationDiscoveries } from './acceleration-discoveries.mjs';
 import { distributeArtistStats } from './indicator-distribution.mjs';
 import { currentDashboard } from './discovery/current-dashboard.mjs';
+import {
+  openIncubatorDatabase,
+  getIncubatorStatus,
+  updateIncubatorConfig,
+  sweepSubThresholdFromProduction,
+  runSilentIncubatorCheckCycle,
+  promoteTalentToProduction,
+  exportIncubatorCsv,
+  exportIncubatorJsonBackup
+} from './incubator.mjs';
 import { acquisitionStatus, getEngineAutoSyncConfig, updateEngineAutoSyncConfig } from './acquisition.mjs';
 import {
   getCrossMenuSummary,
@@ -82,12 +92,31 @@ export function resolveClientIp(req) {
 
 export function createRadarServer({
   database,
+  incubatorDatabase = null,
   security = null,
   eventsOnly = false,
   combinedDashboard = false,
   syncConfig = readEventConfig,
   syncOptions = {}
 } = {}) {
+  const withIncubatorDb = fn => {
+    if (incubatorDatabase) return fn(incubatorDatabase);
+    const inc = openIncubatorDatabase();
+    try {
+      return fn(inc);
+    } finally {
+      inc.close();
+    }
+  };
+  const withIncubatorDbAsync = async fn => {
+    if (incubatorDatabase) return await fn(incubatorDatabase);
+    const inc = openIncubatorDatabase();
+    try {
+      return await fn(inc);
+    } finally {
+      inc.close();
+    }
+  };
   const requests = new Map();
   let syncing = false;
   let lastSync = null;
@@ -148,6 +177,7 @@ export function createRadarServer({
       !(req.method === 'POST' && req.url === '/api/reports/extract-now') &&
       !(req.method === 'POST' && req.url === '/api/acquisition/auto-sync-config') &&
       !(req.method === 'POST' && req.url?.startsWith('/api/radar/watchlist')) &&
+      !(req.method === 'POST' && req.url?.startsWith('/api/incubator/')) &&
       !(req.method === 'POST' && (req.url?.startsWith('/api/radar/territorial-opportunities') || req.url?.startsWith('/api/radar/alerts/')))
     ) {
       res.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
@@ -454,6 +484,123 @@ export function createRadarServer({
           req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, config: cfg })
         );
         return;
+      }
+
+      if (path === '/api/incubator/status') {
+        const status = withIncubatorDb(inc => getIncubatorStatus(inc));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(status)
+        );
+        return;
+      }
+
+      if (path === '/api/incubator/export.csv') {
+        const csv = withIncubatorDb(inc => exportIncubatorCsv(inc));
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="radar-incubadora-0-100k.csv"',
+          'Cache-Control': 'no-store'
+        }).end(req.method === 'HEAD' ? undefined : csv);
+        return;
+      }
+
+      if (path === '/api/incubator/export.json') {
+        const { payload } = withIncubatorDb(inc => exportIncubatorJsonBackup(inc));
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="radar-incubadora-0-100k.json"',
+          'Cache-Control': 'no-store'
+        }).end(req.method === 'HEAD' ? undefined : JSON.stringify(payload, null, 2));
+        return;
+      }
+
+      if (
+        req.method === 'POST' &&
+        ['/api/incubator/config', '/api/incubator/sweep', '/api/incubator/check', '/api/incubator/promote'].includes(path)
+      ) {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 32768) {
+            res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Payload muito grande' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
+          return;
+        }
+
+        if (path === '/api/incubator/config') {
+          const config = withIncubatorDb(inc => updateIncubatorConfig(inc, body));
+          socketHub?.broadcastEvent('incubator.updated', { action: 'config', config }, { sourceEdge: 'incubator' });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify({ ok: true, config })
+          );
+          return;
+        }
+
+        if (path === '/api/incubator/sweep') {
+          const result = withIncubatorDb(inc =>
+            sweepSubThresholdFromProduction(database, inc, {
+              threshold: body.threshold != null ? Number(body.threshold) : null,
+              force: true
+            })
+          );
+          socketHub?.broadcastEvent('incubator.updated', { action: 'sweep', archivedCount: result.archivedCount }, { sourceEdge: 'incubator' });
+          if (result.archivedCount > 0) {
+            socketHub?.broadcastEvent('discovery.updated', { source: 'incubator-sweep', archivedCount: result.archivedCount }, { sourceEdge: 'incubator' });
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify(result)
+          );
+          return;
+        }
+
+        if (path === '/api/incubator/check') {
+          const result = await withIncubatorDbAsync(inc =>
+            runSilentIncubatorCheckCycle(database, inc, {
+              limit: body.limit ? Number(body.limit) : 15,
+              force: true
+            })
+          );
+          socketHub?.broadcastEvent('incubator.updated', { action: 'check', promotedCount: result.promotedCount }, { sourceEdge: 'incubator' });
+          if (result.promotedCount > 0) {
+            socketHub?.broadcastEvent('discovery.updated', { source: 'incubator-auto-promote', promotedCount: result.promotedCount }, { sourceEdge: 'incubator' });
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify(result)
+          );
+          return;
+        }
+
+        if (path === '/api/incubator/promote') {
+          const talentId = String(body.talentId || body.talent_id || '').trim();
+          if (!talentId) {
+            res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'talentId obrigatório' }));
+            return;
+          }
+          const result = withIncubatorDb(inc => promoteTalentToProduction(database, inc, talentId, { automatic: false }));
+          if (!result.ok) {
+            res.writeHead(404, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
+            return;
+          }
+          socketHub?.broadcastEvent('incubator.updated', { action: 'promote', talentId }, { sourceEdge: 'incubator' });
+          socketHub?.broadcastEvent('discovery.updated', { source: 'incubator-manual-promote', talentId }, { sourceEdge: 'incubator' });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify(result)
+          );
+          return;
+        }
       }
 
       if (path === '/api/operations/status') {

@@ -491,11 +491,15 @@ function renderInstagramOAuthGeneratorPanel(igData){
   const validLabel=st.hasToken
     ?(st.isExpired?'Expirado':`${st.daysRemaining??60} dias (até ${expText})`)
     :'Não gerado';
+  const q=st.quota||{callsLastHour:0,hourlyLimit:120,perMinuteLimit:2,metaAppUsagePct:null,cooldownActive:false};
+  const quotaLabel=q.cooldownActive
+    ?`⏸ Pausa preventiva (${q.cooldownRemainingSec}s) · Meta ${q.metaAppUsagePct??'—'}%`
+    :`${q.callsLastHour}/${q.hourlyLimit} req/h · máx. ${q.perMinuteLimit}/min · 6h/artista${q.metaAppUsagePct!=null?` (Meta ${q.metaAppUsagePct}%)`:''}`;
   for(const [lbl,val,col] of [
     ['Token de Longa Duração (60d)',st.hasToken?(st.tokenMasked||'Ativo'):'Pendente',st.hasToken?'#4ade80':'#f472b6'],
     ['Contador de Validade',validLabel,st.isExpired?'#f87171':st.needsRenewal?'#fbbf24':'#38bdf8'],
     ['Conta Profissional Vinculada',st.igUsername?`@${st.igUsername} (${st.igBusinessAccountId})`:(st.igBusinessAccountId||'Descoberta automática no OAuth'),st.igBusinessAccountId?'#c4b5fd':'#94a3b8'],
-    ['Segurança & Renovação',`Anti-CSRF state · Auto-renova ≤${st.autoRenewThresholdDays||10}d`,'#86efac']
+    ['Proteção de Cota Meta API',quotaLabel,q.cooldownActive?'#fbbf24':'#86efac']
   ]){
     const tile=document.createElement('div');
     tile.className='ac-kpi';

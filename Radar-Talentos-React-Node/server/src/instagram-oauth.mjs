@@ -8,9 +8,76 @@ const GRAPH_VERSION = 'v21.0';
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const AUTO_RENEW_THRESHOLD_DAYS = 10;
 const DEFAULT_LONG_LIVED_SECONDS = 60 * 24 * 3600; // 60 dias
+const MAX_IG_CALLS_PER_HOUR = 120; // 60% do limite padrão de 200 req/h da Meta (folga de segurança)
+const MAX_IG_CALLS_PER_MINUTE = 2; // Máximo 2 consultas automáticas por ciclo de 60s
+const META_USAGE_PAUSE_PCT = 75; // Pausa automática de 15 min se Meta x-app-usage >= 75%
 
 // Mapa em memória para validação criptográfica anti-CSRF (single-use, TTL 10 min)
 const pendingStates = new Map();
+
+// Controle de cota em memória (janela deslizante de 1h + cabeçalho x-app-usage da Meta)
+const igQuotaState = {
+  timestamps: [],
+  metaCallCountPct: null,
+  cooldownUntilMs: 0
+};
+
+function pruneQuotaTimestamps(now = Date.now()) {
+  const oneHourAgo = now - 3600 * 1000;
+  while (igQuotaState.timestamps.length && igQuotaState.timestamps[0] < oneHourAgo) {
+    igQuotaState.timestamps.shift();
+  }
+}
+
+export function getInstagramQuotaStatus() {
+  const now = Date.now();
+  pruneQuotaTimestamps(now);
+  const oneMinAgo = now - 60 * 1000;
+  const callsLastMinute = igQuotaState.timestamps.filter(ts => ts >= oneMinAgo).length;
+  const cooldownRemainingSec = igQuotaState.cooldownUntilMs > now ? Math.ceil((igQuotaState.cooldownUntilMs - now) / 1000) : 0;
+  return {
+    callsLastHour: igQuotaState.timestamps.length,
+    hourlyLimit: MAX_IG_CALLS_PER_HOUR,
+    callsLastMinute,
+    perMinuteLimit: MAX_IG_CALLS_PER_MINUTE,
+    metaAppUsagePct: igQuotaState.metaCallCountPct,
+    cooldownActive: cooldownRemainingSec > 0,
+    cooldownRemainingSec
+  };
+}
+
+export function canConsumeInstagramBackgroundQuota() {
+  const q = getInstagramQuotaStatus();
+  if (q.cooldownActive) return { allowed: false, reason: `cooldown_meta_${q.cooldownRemainingSec}s` };
+  if (q.callsLastHour >= q.hourlyLimit) return { allowed: false, reason: 'hourly_budget_reached' };
+  if (q.callsLastMinute >= q.perMinuteLimit) return { allowed: false, reason: 'per_minute_cap_reached' };
+  return { allowed: true, reason: 'ok' };
+}
+
+export function resetInstagramQuotaForTests() {
+  igQuotaState.timestamps.length = 0;
+  igQuotaState.metaCallCountPct = null;
+  igQuotaState.cooldownUntilMs = 0;
+}
+
+function recordMetaUsageHeaders(resp) {
+  try {
+    const raw = resp?.headers?.get?.('x-app-usage') || resp?.headers?.get?.('x-business-use-case-usage');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    let pct = Number(parsed?.call_count);
+    if (!Number.isFinite(pct) && parsed && typeof parsed === 'object') {
+      const firstArr = Object.values(parsed).find(v => Array.isArray(v) && v[0]?.call_count != null);
+      if (firstArr) pct = Number(firstArr[0].call_count);
+    }
+    if (Number.isFinite(pct) && pct >= 0) {
+      igQuotaState.metaCallCountPct = Math.round(pct);
+      if (pct >= META_USAGE_PAUSE_PCT) {
+        igQuotaState.cooldownUntilMs = Date.now() + 15 * 60 * 1000;
+      }
+    }
+  } catch {}
+}
 
 export function instagramSecretsPath(customPath = null) {
   if (customPath) return customPath;
@@ -134,6 +201,7 @@ export function getInstagramOAuthPublicStatus(customPath = null) {
     facebookPageName: s.facebookPageName,
     accounts: s.accounts,
     readyForCollection,
+    quota: getInstagramQuotaStatus(),
     lastTestAt: s.lastTestAt,
     lastTestResult: s.lastTestResult,
     updatedAt: s.updatedAt
@@ -165,7 +233,7 @@ export function buildInstagramOAuthAuthorizeUrl({ redirectUri = '', customPath =
   url.searchParams.set('redirect_uri', effRedirect);
   url.searchParams.set('state', state);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'instagram_basic,pages_show_list,pages_read_engagement');
+  url.searchParams.set('scope', 'instagram_basic,instagram_manage_insights,pages_show_list,pages_read_engagement');
 
   return { authorizeUrl: url.toString(), state, redirectUri: effRedirect };
 }
@@ -195,8 +263,12 @@ async function metaJsonFetch(url, options = {}, fetcher = fetch) {
     ...options,
     signal: options.signal || AbortSignal.timeout(12000)
   });
+  recordMetaUsageHeaders(resp);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || data?.error) {
+    if (resp.status === 429 || data?.error?.code === 4 || data?.error?.code === 17 || data?.error?.code === 32) {
+      igQuotaState.cooldownUntilMs = Date.now() + 15 * 60 * 1000;
+    }
     const msg = data?.error?.message || `Meta Graph API respondeu HTTP ${resp.status}`;
     const err = new Error(msg);
     err.status = resp.status;
@@ -364,7 +436,7 @@ export async function maybeAutoRenewInstagramToken({ customPath = null, fetcher 
   return { renewed: true, status: updated };
 }
 
-export async function fetchInstagramBusinessDiscovery(username, { customPath = null, fetcher = fetch } = {}) {
+export async function fetchInstagramBusinessDiscovery(username, { customPath = null, fetcher = fetch, trackQuota = true } = {}) {
   const handle = String(username || '').trim().replace(/^@+/, '');
   if (!/^[A-Za-z0-9_.]{1,30}$/.test(handle)) {
     throw new Error('Nome de usuário do Instagram inválido.');
@@ -375,6 +447,11 @@ export async function fetchInstagramBusinessDiscovery(username, { customPath = n
   }
   if (!store.igBusinessAccountId) {
     throw new Error('ID da Conta Profissional do Instagram (IG Business Account ID) não configurado.');
+  }
+  if (trackQuota) {
+    const now = Date.now();
+    pruneQuotaTimestamps(now);
+    igQuotaState.timestamps.push(now);
   }
   const url = new URL(`https://graph.facebook.com/${store.graphVersion || GRAPH_VERSION}/${encodeURIComponent(store.igBusinessAccountId)}`);
   url.searchParams.set('fields', `business_discovery.username(${handle}){id,username,name,followers_count,media_count}`);

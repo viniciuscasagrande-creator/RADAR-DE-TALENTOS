@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '../server/src/database/index.mjs';
 import { createRadarServer } from '../server/src/app.mjs';
-import { maybeAutoRenewInstagramToken, saveInstagramOAuthStore } from '../server/src/instagram-oauth.mjs';
+import {
+  maybeAutoRenewInstagramToken,
+  saveInstagramOAuthStore,
+  canConsumeInstagramBackgroundQuota,
+  resetInstagramQuotaForTests,
+  fetchInstagramBusinessDiscovery
+} from '../server/src/instagram-oauth.mjs';
 
 function createMockMetaFetcher() {
   return async (url, options = {}) => {
@@ -168,6 +174,15 @@ test('Gerador de Token OAuth 2.0 Instagram: anti-CSRF state, zero token na URL, 
     const auto = await maybeAutoRenewInstagramToken({ customPath: secretFile, fetcher });
     assert.equal(auto.renewed, true);
     assert.ok(auto.status.daysRemaining >= 59);
+
+    // 8. Controle inteligente de cota (máx 2/min + pausa preventiva ao atingir >=75% em x-app-usage)
+    resetInstagramQuotaForTests();
+    assert.equal(canConsumeInstagramBackgroundQuota().allowed, true);
+    await fetchInstagramBusinessDiscovery('gusttavolima', { customPath: secretFile, fetcher, trackQuota: true });
+    await fetchInstagramBusinessDiscovery('gusttavolima', { customPath: secretFile, fetcher, trackQuota: true });
+    assert.equal(canConsumeInstagramBackgroundQuota().allowed, false);
+    assert.equal(canConsumeInstagramBackgroundQuota().reason, 'per_minute_cap_reached');
+    resetInstagramQuotaForTests();
   } finally {
     await new Promise(resolve => server.close(resolve));
     db.close();

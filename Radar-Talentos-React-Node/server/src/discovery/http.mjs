@@ -7,7 +7,11 @@ import { openDiscovery, listCandidates, detail, review, discover, publish, publi
 import { importNationalCsv, importRegionalCsv } from './csv-import.mjs';
 import { syncAllMenusData, distributeVerifiedDiscoveryToRadar, importOfficialAgenda, EXECUTION_PLAN_8_STEPS, formatCompactPtBr } from '../menu-integration.mjs';
 import { upsertMetricCurrent, recordAccountCollectionStatus } from '../registry.mjs';
-import { fetchInstagramBusinessDiscovery, getInstagramOAuthPublicStatus } from '../instagram-oauth.mjs';
+import {
+  fetchInstagramBusinessDiscovery,
+  getInstagramOAuthPublicStatus,
+  canConsumeInstagramBackgroundQuota
+} from '../instagram-oauth.mjs';
 import { authenticate } from '../security.mjs';
 import { importCommercial } from '../commercial.mjs';
 
@@ -481,52 +485,69 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
     const mHandle = /instagram\.com\/([A-Za-z0-9_.]{1,30})$/i.exec(igProfile.url.replace(/\/$/, ''));
     if (mHandle?.[1]) {
       let collectedViaOfficialGraph = false;
+      let skippedOfficialByQuotaOrFreshness = false;
       try {
         const igOAuth = getInstagramOAuthPublicStatus();
         if (igOAuth.readyForCollection) {
-          const bd = await fetchInstagramBusinessDiscovery(mHandle[1], { fetcher });
-          if (Number.isSafeInteger(bd?.followersCount) && bd.followersCount > 0) {
-            try {
-              recordOpenMetric(db, candidateId, {
-                profileId: igProfile.id,
+          // Proteção de cota inteligente: evita recoletar o mesmo artista no Instagram em menos de 6 horas
+          const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+          const recentIg = radar
+            .prepare(
+              `SELECT collected_at FROM metric_current
+               WHERE talent_id = ? AND network = 'Instagram' AND metric = 'followers'
+                 AND value IS NOT NULL AND collected_at >= ?
+               LIMIT 1`
+            )
+            .get(targetRadarId, sixHoursAgoIso);
+
+          const quotaCheck = canConsumeInstagramBackgroundQuota();
+          if (recentIg || !quotaCheck.allowed) {
+            skippedOfficialByQuotaOrFreshness = true;
+          } else {
+            const bd = await fetchInstagramBusinessDiscovery(mHandle[1], { fetcher, trackQuota: true });
+            if (Number.isSafeInteger(bd?.followersCount) && bd.followersCount > 0) {
+              try {
+                recordOpenMetric(db, candidateId, {
+                  profileId: igProfile.id,
+                  metric: 'followers',
+                  value: bd.followersCount,
+                  observed_at: nowIso,
+                  evidence: igProfile.url,
+                  attested: true
+                });
+              } catch {}
+              storeVerifiedPublicMetricInRadar(radar, {
+                talentId: targetRadarId,
+                network: 'Instagram',
+                url: igProfile.url,
+                externalId: mHandle[1],
                 metric: 'followers',
                 value: bd.followersCount,
-                observed_at: nowIso,
-                evidence: igProfile.url,
-                attested: true
+                source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+                evidenceUrl: igProfile.url,
+                nowIso
               });
-            } catch {}
-            storeVerifiedPublicMetricInRadar(radar, {
-              talentId: targetRadarId,
-              network: 'Instagram',
-              url: igProfile.url,
-              externalId: mHandle[1],
-              metric: 'followers',
-              value: bd.followersCount,
-              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
-              evidenceUrl: igProfile.url,
-              nowIso
-            });
-            instagramCollected = 1;
-            collectedViaOfficialGraph = true;
-          }
-          if (Number.isSafeInteger(bd?.mediaCount) && bd.mediaCount >= 0) {
-            storeVerifiedPublicMetricInRadar(radar, {
-              talentId: targetRadarId,
-              network: 'Instagram',
-              url: igProfile.url,
-              externalId: mHandle[1],
-              metric: 'posts',
-              value: bd.mediaCount,
-              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
-              evidenceUrl: igProfile.url,
-              nowIso
-            });
+              instagramCollected = 1;
+              collectedViaOfficialGraph = true;
+            }
+            if (Number.isSafeInteger(bd?.mediaCount) && bd.mediaCount >= 0) {
+              storeVerifiedPublicMetricInRadar(radar, {
+                talentId: targetRadarId,
+                network: 'Instagram',
+                url: igProfile.url,
+                externalId: mHandle[1],
+                metric: 'posts',
+                value: bd.mediaCount,
+                source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+                evidenceUrl: igProfile.url,
+                nowIso
+              });
+            }
           }
         }
       } catch {}
 
-      if (!collectedViaOfficialGraph) {
+      if (!collectedViaOfficialGraph && !skippedOfficialByQuotaOrFreshness) {
         try {
           const igHtml = await fetcher(`https://www.instagram.com/${mHandle[1]}/`, {
             headers: {

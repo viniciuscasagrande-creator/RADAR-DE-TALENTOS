@@ -208,9 +208,11 @@ export function computeTalentMaxReach(radarDb, talentId) {
     }
   };
 
+  const AUDIENCE_METRICS_SQL = "('followers','subscribers','monthly_listeners','fans')";
+
   for (const r of safeAll(
     radarDb,
-    `SELECT network, MAX(value) AS v FROM metric_current WHERE talent_id = ? AND value IS NOT NULL GROUP BY network`,
+    `SELECT network, MAX(value) AS v FROM metric_current WHERE talent_id = ? AND metric IN ${AUDIENCE_METRICS_SQL} AND value IS NOT NULL GROUP BY network`,
     talentId
   )) {
     register(r.network, r.v);
@@ -220,6 +222,7 @@ export function computeTalentMaxReach(radarDb, talentId) {
     radarDb,
     `SELECT network, value FROM media_metric_series s
      WHERE s.talent_id = ?
+       AND s.metric IN ${AUDIENCE_METRICS_SQL}
        AND s.observed_on = (
          SELECT MAX(s2.observed_on) FROM media_metric_series s2
          WHERE s2.talent_id = s.talent_id AND s2.network = s.network AND s2.metric = s.metric
@@ -234,6 +237,7 @@ export function computeTalentMaxReach(radarDb, talentId) {
     `SELECT a.network, s.value FROM commercial_accounts a
      JOIN commercial_snapshots s ON s.account_id = a.id
      WHERE a.talent_id = ?
+       AND s.metric IN ${AUDIENCE_METRICS_SQL}
        AND s.observed_on = (
          SELECT MAX(s2.observed_on) FROM commercial_snapshots s2
          WHERE s2.account_id = s.account_id AND s2.metric = s.metric
@@ -248,6 +252,7 @@ export function computeTalentMaxReach(radarDb, talentId) {
     `SELECT a.network, s.value FROM social_accounts a
      JOIN metric_snapshots s ON s.account_id = a.id
      WHERE a.talent_id = ?
+       AND s.metric IN ${AUDIENCE_METRICS_SQL}
        AND s.observed_on = (
          SELECT MAX(s2.observed_on) FROM metric_snapshots s2
          WHERE s2.account_id = s.account_id AND s2.metric = s.metric

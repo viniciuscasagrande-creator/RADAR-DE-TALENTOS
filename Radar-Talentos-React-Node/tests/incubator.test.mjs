@@ -45,6 +45,13 @@ test('Incubadora Silenciosa (Modo B): arquiva <= 100k fora da produção, preser
   const incDb = openIncubatorDatabase(':memory:');
   try {
     seedArtist(radarDb, { id: 'art-sub100', name: 'Artista Emergente 45k', reach: 45_000, deezerId: '123456' });
+    // Visualizações (views) altas NÃO devem impedir o arquivamento quando seguidores/inscritos são <= 100k
+    radarDb
+      .prepare(
+        `INSERT INTO metric_current(account_id, talent_id, network, metric, value, observed_on, collected_at, source, status)
+         VALUES ('art-sub100-yt', 'art-sub100', 'YouTube', 'views', 5000000, '2026-11-10', '2026-11-10T12:00:00.000Z', 'YouTube Data API v3', 'available')`
+      )
+      .run();
     seedArtist(radarDb, { id: 'art-prod', name: 'Artista Producao 350k', reach: 350_000, deezerId: '654321' });
 
     // 1. Varredura move <= 100k para incubator.sqlite e mantém > 100k na produção
@@ -93,7 +100,7 @@ test('Incubadora Silenciosa (Modo B): arquiva <= 100k fora da produção, preser
     const restored = radarDb.prepare('SELECT * FROM talents WHERE id = ?').get('art-sub100');
     assert.ok(restored);
     const series = radarDb
-      .prepare('SELECT observed_on, value FROM media_metric_series WHERE talent_id = ? ORDER BY observed_on ASC')
+      .prepare("SELECT observed_on, value FROM media_metric_series WHERE talent_id = ? AND metric = 'followers' ORDER BY observed_on ASC")
       .all('art-sub100');
     assert.equal(series.length, 3);
     assert.equal(series[0].value, 45_000);

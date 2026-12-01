@@ -13,6 +13,17 @@ import {
   exportIncubatorCsv,
   exportIncubatorJsonBackup
 } from './incubator.mjs';
+import {
+  getInstagramOAuthPublicStatus,
+  saveInstagramOAuthStore,
+  clearInstagramToken,
+  loadInstagramOAuthStore,
+  buildInstagramOAuthAuthorizeUrl,
+  completeInstagramOAuthCallback,
+  exchangeTokenForLongLived,
+  refreshStoredInstagramToken,
+  fetchInstagramBusinessDiscovery
+} from './instagram-oauth.mjs';
 import { acquisitionStatus, getEngineAutoSyncConfig, updateEngineAutoSyncConfig } from './acquisition.mjs';
 import {
   getCrossMenuSummary,
@@ -93,6 +104,8 @@ export function resolveClientIp(req) {
 export function createRadarServer({
   database,
   incubatorDatabase = null,
+  instagramSecretsPath = null,
+  instagramFetcher = fetch,
   security = null,
   eventsOnly = false,
   combinedDashboard = false,
@@ -178,6 +191,7 @@ export function createRadarServer({
       !(req.method === 'POST' && req.url === '/api/acquisition/auto-sync-config') &&
       !(req.method === 'POST' && req.url?.startsWith('/api/radar/watchlist')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/incubator/')) &&
+      !(req.method === 'POST' && req.url?.startsWith('/api/instagram-oauth/')) &&
       !(req.method === 'POST' && (req.url?.startsWith('/api/radar/territorial-opportunities') || req.url?.startsWith('/api/radar/alerts/')))
     ) {
       res.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
@@ -484,6 +498,157 @@ export function createRadarServer({
           req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, config: cfg })
         );
         return;
+      }
+
+      if (path === '/api/instagram-oauth/status') {
+        const st = getInstagramOAuthPublicStatus(instagramSecretsPath);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(st)
+        );
+        return;
+      }
+
+      if (path === '/api/instagram-oauth/callback') {
+        const qs = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`).searchParams;
+        const errReason = qs.get('error_description') || qs.get('error');
+        if (errReason) {
+          res.writeHead(302, {
+            Location: `/acquisition.html?ig_oauth=error&ig_msg=${encodeURIComponent(errReason)}#instagram-oauth-generator`,
+            'Cache-Control': 'no-store'
+          }).end();
+          return;
+        }
+        try {
+          await completeInstagramOAuthCallback({
+            code: qs.get('code'),
+            state: qs.get('state'),
+            customPath: instagramSecretsPath,
+            fetcher: instagramFetcher
+          });
+          socketHub?.broadcastEvent('instagram.oauth_updated', { connected: true, updatedAt: new Date().toISOString() }, { sourceEdge: 'instagram-oauth' });
+          res.writeHead(302, {
+            Location: '/acquisition.html?ig_oauth=connected#instagram-oauth-generator',
+            'Cache-Control': 'no-store'
+          }).end();
+        } catch (err) {
+          res.writeHead(302, {
+            Location: `/acquisition.html?ig_oauth=error&ig_msg=${encodeURIComponent(err?.message || 'Falha OAuth Instagram')}#instagram-oauth-generator`,
+            'Cache-Control': 'no-store'
+          }).end();
+        }
+        return;
+      }
+
+      if (
+        req.method === 'POST' &&
+        [
+          '/api/instagram-oauth/config',
+          '/api/instagram-oauth/start',
+          '/api/instagram-oauth/exchange',
+          '/api/instagram-oauth/refresh',
+          '/api/instagram-oauth/test',
+          '/api/instagram-oauth/reveal-token',
+          '/api/instagram-oauth/revoke'
+        ].includes(path)
+      ) {
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 32768) {
+            res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Payload muito grande' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
+          return;
+        }
+
+        try {
+          if (path === '/api/instagram-oauth/config') {
+            const patch = {};
+            if (body.appId !== undefined) patch.appId = String(body.appId).trim();
+            if (body.appSecret !== undefined && String(body.appSecret).trim() !== '') patch.appSecret = String(body.appSecret).trim();
+            if (body.redirectUri !== undefined) patch.redirectUri = String(body.redirectUri).trim();
+            if (body.igBusinessAccountId !== undefined) patch.igBusinessAccountId = String(body.igBusinessAccountId).trim();
+            saveInstagramOAuthStore(patch, instagramSecretsPath);
+            const st = getInstagramOAuthPublicStatus(instagramSecretsPath);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify(st)
+            );
+            return;
+          }
+          if (path === '/api/instagram-oauth/start') {
+            const fallbackOrigin = req.headers.origin || `http://${req.headers.host || '127.0.0.1:3000'}`;
+            const redirectUri = String(body.redirectUri || `${fallbackOrigin}/api/instagram-oauth/callback`).trim();
+            const started = buildInstagramOAuthAuthorizeUrl({ redirectUri, customPath: instagramSecretsPath });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify({ ok: true, authorizeUrl: started.authorizeUrl, redirectUri: started.redirectUri })
+            );
+            return;
+          }
+          if (path === '/api/instagram-oauth/exchange') {
+            const st = await exchangeTokenForLongLived({
+              shortLivedToken: body.shortLivedToken || body.token,
+              appId: body.appId || '',
+              appSecret: body.appSecret || '',
+              igBusinessAccountId: body.igBusinessAccountId || '',
+              customPath: instagramSecretsPath,
+              fetcher: instagramFetcher
+            });
+            socketHub?.broadcastEvent('instagram.oauth_updated', { connected: st.hasToken, updatedAt: new Date().toISOString() }, { sourceEdge: 'instagram-oauth' });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify(st)
+            );
+            return;
+          }
+          if (path === '/api/instagram-oauth/refresh') {
+            const st = await refreshStoredInstagramToken({ customPath: instagramSecretsPath, fetcher: instagramFetcher });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify(st)
+            );
+            return;
+          }
+          if (path === '/api/instagram-oauth/test') {
+            const result = await fetchInstagramBusinessDiscovery(body.username || 'gusttavolima', {
+              customPath: instagramSecretsPath,
+              fetcher: instagramFetcher
+            });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify(result)
+            );
+            return;
+          }
+          if (path === '/api/instagram-oauth/reveal-token') {
+            const s = loadInstagramOAuthStore(instagramSecretsPath);
+            if (!s.accessToken) {
+              res.writeHead(404, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Nenhum token salvo.' }));
+              return;
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify({ ok: true, accessToken: s.accessToken, expiresAt: s.expiresAt })
+            );
+            return;
+          }
+          if (path === '/api/instagram-oauth/revoke') {
+            clearInstagramToken(instagramSecretsPath);
+            const st = getInstagramOAuthPublicStatus(instagramSecretsPath);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              JSON.stringify(st)
+            );
+            return;
+          }
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify({ ok: false, error: err?.message || 'Erro no módulo OAuth do Instagram' })
+          );
+          return;
+        }
       }
 
       if (path === '/api/incubator/status') {

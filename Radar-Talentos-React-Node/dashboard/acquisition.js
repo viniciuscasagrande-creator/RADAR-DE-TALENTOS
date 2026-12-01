@@ -415,6 +415,338 @@ function renderSilentIncubatorPanel(incData){
   panel.append(infoFoot);
 }
 
+function renderInstagramOAuthGeneratorPanel(igData){
+  const pipeSec=$('pipeline');
+  if(!pipeSec)return;
+  let panel=$('instagram-oauth-generator');
+  if(!panel){
+    panel=document.createElement('section');
+    panel.id='instagram-oauth-generator';
+    panel.className='ac-pipeline-section';
+    panel.style.border='1.5px solid rgba(236, 72, 153, 0.55)';
+    panel.style.background='linear-gradient(160deg, rgba(42, 16, 46, 0.92) 0%, rgba(16, 12, 28, 0.96) 100%)';
+    pipeSec.before(panel);
+  }
+  const st=igData||{configuredApp:false,hasToken:false,readyForCollection:false,graphVersion:'v21.0',autoRenewThresholdDays:10,accounts:[]};
+  const defaultRedirect=`${window.location.origin}/api/instagram-oauth/callback`;
+  const effRedirect=st.redirectUri||defaultRedirect;
+  panel.replaceChildren();
+
+  // Feedback imediato após retorno do OAuth da Meta (sem token na URL)
+  const urlParams=new URLSearchParams(window.location.search);
+  const oauthResult=urlParams.get('ig_oauth');
+  const oauthMsg=urlParams.get('ig_msg');
+  if(oauthResult){
+    const banner=document.createElement('div');
+    banner.style.padding='10px 13px';
+    banner.style.borderRadius='8px';
+    banner.style.marginBottom='12px';
+    banner.style.fontSize='12px';
+    banner.style.fontWeight='700';
+    if(oauthResult==='connected'){
+      banner.style.background='rgba(34, 197, 94, 0.16)';
+      banner.style.border='1px solid rgba(74, 222, 128, 0.5)';
+      banner.style.color='#bbf7d0';
+      banner.textContent='✓ Autenticação OAuth 2.0 concluída com sucesso! Token de longa duração (60 dias) gerado no servidor (sem trafegar na URL) e ativado na coleta do Instagram.';
+    }else{
+      banner.style.background='rgba(239, 68, 68, 0.16)';
+      banner.style.border='1px solid rgba(248, 113, 113, 0.5)';
+      banner.style.color='#fecaca';
+      banner.textContent=`✗ Erro no retorno OAuth do Instagram: ${oauthMsg||'verifique as credenciais e a Redirect URI no Meta for Developers.'}`;
+    }
+    panel.append(banner);
+    try{window.history.replaceState({},document.title,`${window.location.pathname}#instagram-oauth-generator`);}catch{}
+  }
+
+  const head=document.createElement('div');
+  head.className='ac-sec-head';
+  const headLeft=document.createElement('div');
+  const h2=document.createElement('h2');
+  h2.textContent='📸 Gerador de Token Oficial do Instagram (OAuth 2.0 · 60 Dias + Renovação Automática)';
+  const p=document.createElement('p');
+  p.textContent='Autentica via Meta Graph API Oficial (Business Discovery) com validação criptográfica anti-CSRF (state) e troca 100% server-side sem expor o token na URL. Destrava a coleta do Instagram no Motor de 60 segundos eliminando o bloqueio HTTP 429.';
+  headLeft.append(h2,p);
+
+  const badge=document.createElement('span');
+  badge.className='ac-badge';
+  badge.style.color=st.readyForCollection?'#4ade80':st.hasToken?'#fbbf24':'#f472b6';
+  badge.style.borderColor=st.readyForCollection?'#22c55e':st.hasToken?'#eab308':'#ec4899';
+  badge.textContent=st.readyForCollection
+    ?`🟢 Token Oficial Ativo · ${st.daysRemaining!=null?`${st.daysRemaining} dias restantes`:'60 dias'}`
+    :st.hasToken&&st.isExpired
+      ?'🔴 Token Expirado — Renovar'
+      :st.hasToken
+        ?'⚠ Token salvo — Informe o IG Business ID'
+        :'⚙ Aguardando geração do token oficial';
+  head.append(headLeft,badge);
+  panel.append(head);
+
+  // Linha de KPIs do Token
+  const kpiRow=document.createElement('div');
+  kpiRow.style.display='grid';
+  kpiRow.style.gridTemplateColumns='repeat(auto-fit, minmax(185px, 1fr))';
+  kpiRow.style.gap='10px';
+  kpiRow.style.marginTop='10px';
+  const expText=st.expiresAt?new Date(st.expiresAt).toLocaleDateString('pt-BR'):'—';
+  const validLabel=st.hasToken
+    ?(st.isExpired?'Expirado':`${st.daysRemaining??60} dias (até ${expText})`)
+    :'Não gerado';
+  for(const [lbl,val,col] of [
+    ['Token de Longa Duração (60d)',st.hasToken?(st.tokenMasked||'Ativo'):'Pendente',st.hasToken?'#4ade80':'#f472b6'],
+    ['Contador de Validade',validLabel,st.isExpired?'#f87171':st.needsRenewal?'#fbbf24':'#38bdf8'],
+    ['Conta Profissional Vinculada',st.igUsername?`@${st.igUsername} (${st.igBusinessAccountId})`:(st.igBusinessAccountId||'Descoberta automática no OAuth'),st.igBusinessAccountId?'#c4b5fd':'#94a3b8'],
+    ['Segurança & Renovação',`Anti-CSRF state · Auto-renova ≤${st.autoRenewThresholdDays||10}d`,'#86efac']
+  ]){
+    const tile=document.createElement('div');
+    tile.className='ac-kpi';
+    tile.style.borderColor='rgba(236,72,153,0.3)';
+    const sm=document.createElement('small');sm.textContent=lbl;
+    const str=document.createElement('strong');str.style.color=col;str.style.fontSize='13px';str.textContent=val;
+    tile.append(sm,str);
+    kpiRow.append(tile);
+  }
+  panel.append(kpiRow);
+
+  // Status dinâmico interno do painel
+  const localMsg=document.createElement('div');
+  localMsg.style.marginTop='10px';
+  localMsg.style.fontSize='12px';
+  localMsg.style.color='#f9a8d4';
+  localMsg.style.fontWeight='600';
+  localMsg.textContent=st.lastTestResult||'Fluxo oficial: 1. Salve App ID + App Secret → 2. Autentique via OAuth 2.0 (ou converta um token do Graph API Explorer) → 3. Teste a coleta oficial.';
+  panel.append(localMsg);
+
+  const mkField=(labelTxt,inputEl)=>{
+    const w=document.createElement('label');
+    w.style.display='flex';w.style.flexDirection='column';w.style.gap='4px';
+    const sp=document.createElement('span');
+    sp.style.fontSize='11px';sp.style.fontWeight='700';sp.style.textTransform='uppercase';sp.style.color='#f9a8d4';
+    sp.textContent=labelTxt;
+    w.append(sp,inputEl);
+    return w;
+  };
+
+  // Bloco 1: Configuração OAuth 2.0 (App ID, App Secret, Redirect URI, IG Business ID)
+  const grid1=document.createElement('div');
+  grid1.style.display='grid';
+  grid1.style.gridTemplateColumns='repeat(auto-fit, minmax(210px, 1fr))';
+  grid1.style.gap='10px';
+  grid1.style.marginTop='12px';
+
+  const appIdInp=document.createElement('input');
+  appIdInp.type='text';appIdInp.placeholder='Ex.: 123456789012345';appIdInp.value=st.appId||'';appIdInp.style.height='34px';
+
+  const appSecInp=document.createElement('input');
+  appSecInp.type='password';appSecInp.placeholder=st.hasAppSecret?`Salvo (${st.appSecretMasked}) — digite p/ alterar`:'Cole o App Secret do Meta for Developers';appSecInp.style.height='34px';
+
+  const redirInp=document.createElement('input');
+  redirInp.type='text';redirInp.value=effRedirect;redirInp.style.height='34px';
+
+  let igIdControl;
+  if(Array.isArray(st.accounts)&&st.accounts.length>1){
+    igIdControl=document.createElement('select');
+    igIdControl.style.height='34px';
+    for(const acc of st.accounts){
+      igIdControl.append(new Option(`@${acc.igUsername||acc.igBusinessAccountId} (${acc.facebookPageName||'Página'})`,acc.igBusinessAccountId));
+    }
+    if(st.igBusinessAccountId)igIdControl.value=st.igBusinessAccountId;
+  }else{
+    igIdControl=document.createElement('input');
+    igIdControl.type='text';igIdControl.placeholder='Auto-detectado no OAuth (ou informe ID numérico)';igIdControl.value=st.igBusinessAccountId||'';igIdControl.style.height='34px';
+  }
+
+  grid1.append(
+    mkField('1. Meta App ID',appIdInp),
+    mkField('2. Meta App Secret',appSecInp),
+    mkField('3. Redirect URI (cadastrar na Meta)',redirInp),
+    mkField('4. IG Business Account ID',igIdControl)
+  );
+  panel.append(grid1);
+
+  const actRow1=document.createElement('div');
+  actRow1.style.display='flex';actRow1.style.flexWrap='wrap';actRow1.style.gap='8px';actRow1.style.marginTop='10px';
+
+  const saveAppBtn=document.createElement('button');
+  saveAppBtn.type='button';saveAppBtn.textContent='💾 Salvar Credenciais do App';
+  saveAppBtn.addEventListener('click',async()=>{
+    saveAppBtn.disabled=true;
+    try{
+      const r=await fetch('/api/instagram-oauth/config',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({appId:appIdInp.value.trim(),appSecret:appSecInp.value.trim(),redirectUri:redirInp.value.trim(),igBusinessAccountId:igIdControl.value.trim()})
+      });
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      localMsg.style.color='#86efac';
+      localMsg.textContent='✓ Credenciais salvas com segurança em /app/data/secrets/instagram-oauth.json.';
+      await refresh();
+    }catch(e){
+      localMsg.style.color='#fca5a5';localMsg.textContent='Erro ao salvar: '+e.message;
+    }finally{saveAppBtn.disabled=false;}
+  });
+
+  const copyUriBtn=document.createElement('button');
+  copyUriBtn.type='button';copyUriBtn.textContent='📋 Copiar Redirect URI';
+  copyUriBtn.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(redirInp.value.trim());localMsg.style.color='#86efac';localMsg.textContent='✓ Redirect URI copiada! Cole em Meta for Developers → Login do Facebook → URIs de redirecionamento OAuth válidos.';}
+    catch{localMsg.textContent='Redirect URI: '+redirInp.value.trim();}
+  });
+
+  const oauthStartBtn=document.createElement('button');
+  oauthStartBtn.type='button';
+  oauthStartBtn.textContent='🔗 Autenticar com Instagram / Meta (Gerar Token 60 dias)';
+  oauthStartBtn.style.background='linear-gradient(135deg, #db2777 0%, #7c3aed 100%)';
+  oauthStartBtn.style.color='#ffffff';
+  oauthStartBtn.style.fontWeight='700';
+  oauthStartBtn.addEventListener('click',async()=>{
+    oauthStartBtn.disabled=true;
+    try{
+      if(appIdInp.value.trim()||appSecInp.value.trim()){
+        await fetch('/api/instagram-oauth/config',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({appId:appIdInp.value.trim(),appSecret:appSecInp.value.trim(),redirectUri:redirInp.value.trim(),igBusinessAccountId:igIdControl.value.trim()})
+        });
+      }
+      const r=await fetch('/api/instagram-oauth/start',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({redirectUri:redirInp.value.trim()})
+      });
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok||!res.authorizeUrl)throw Error(res.error||'HTTP '+r.status);
+      window.location.href=res.authorizeUrl;
+    }catch(e){
+      localMsg.style.color='#fca5a5';localMsg.textContent='Não foi possível iniciar OAuth: '+e.message;
+      oauthStartBtn.disabled=false;
+    }
+  });
+
+  actRow1.append(saveAppBtn,copyUriBtn,oauthStartBtn);
+  panel.append(actRow1);
+
+  // Bloco 2: Conversor rápido (Token 1h do Graph API Explorer -> Token 60 dias)
+  const convBox=document.createElement('div');
+  convBox.style.marginTop='14px';
+  convBox.style.padding='12px';
+  convBox.style.borderRadius='10px';
+  convBox.style.background='rgba(15, 10, 28, 0.65)';
+  convBox.style.border='1px solid rgba(236, 72, 153, 0.25)';
+
+  const convTitle=document.createElement('strong');
+  convTitle.style.display='block';convTitle.style.fontSize='12px';convTitle.style.color='#fbcfe8';convTitle.style.marginBottom='6px';
+  convTitle.textContent='⚡ Conversor Rápido: Colar Token Temporário (1h do Graph API Explorer) → Converter para 60 Dias';
+  const convRow=document.createElement('div');
+  convRow.style.display='flex';convRow.style.flexWrap='wrap';convRow.style.gap='8px';convRow.style.alignItems='center';
+
+  const shortTokInp=document.createElement('input');
+  shortTokInp.type='password';
+  shortTokInp.placeholder='Cole aqui o Access Token gerado no Graph API Explorer (EAAG...)';
+  shortTokInp.style.flex='1 1 280px';shortTokInp.style.height='34px';
+
+  const convBtn=document.createElement('button');
+  convBtn.type='button';convBtn.textContent='⚡ Converter p/ 60 Dias & Ativar';
+  convBtn.addEventListener('click',async()=>{
+    const tok=shortTokInp.value.trim();
+    if(tok.length<20){localMsg.style.color='#fbbf24';localMsg.textContent='Cole um Access Token válido (mínimo 20 caracteres).';return;}
+    convBtn.disabled=true;
+    try{
+      const r=await fetch('/api/instagram-oauth/exchange',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({shortLivedToken:tok,appId:appIdInp.value.trim(),appSecret:appSecInp.value.trim(),igBusinessAccountId:igIdControl.value.trim()})
+      });
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      shortTokInp.value='';
+      localMsg.style.color='#86efac';
+      localMsg.textContent=`✓ Token salvo (${res.tokenType==='long_lived'?'Longa Duração 60 dias':'Direto'}) · Expira em ${res.expiresAt?new Date(res.expiresAt).toLocaleDateString('pt-BR'):'60 dias'}${res.igBusinessAccountId?` · Conta @${res.igUsername||res.igBusinessAccountId} vinculada!`:'!'}`;
+      await refresh();
+    }catch(e){
+      localMsg.style.color='#fca5a5';localMsg.textContent='Falha na conversão: '+e.message;
+    }finally{convBtn.disabled=false;}
+  });
+  convRow.append(shortTokInp,convBtn);
+  convBox.append(convTitle,convRow);
+  panel.append(convBox);
+
+  // Bloco 3: Ações do Token (Copiar, Renovar, Revogar) + Teste ao Vivo (business_discovery)
+  const opsRow=document.createElement('div');
+  opsRow.style.display='flex';opsRow.style.flexWrap='wrap';opsRow.style.gap='8px';opsRow.style.marginTop='12px';opsRow.style.alignItems='center';
+
+  const copyTokBtn=document.createElement('button');
+  copyTokBtn.type='button';copyTokBtn.textContent='📋 Copiar Token (60 dias)';copyTokBtn.disabled=!st.hasToken;
+  copyTokBtn.addEventListener('click',async()=>{
+    try{
+      const r=await fetch('/api/instagram-oauth/reveal-token',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok||!res.accessToken)throw Error(res.error||'Token indisponível');
+      await navigator.clipboard.writeText(res.accessToken);
+      localMsg.style.color='#86efac';localMsg.textContent='✓ Token de longa duração copiado para a área de transferência!';
+    }catch(e){localMsg.style.color='#fca5a5';localMsg.textContent='Erro ao copiar token: '+e.message;}
+  });
+
+  const renewBtn=document.createElement('button');
+  renewBtn.type='button';renewBtn.textContent='↻ Renovar +60 Dias Agora';renewBtn.disabled=!(st.hasToken&&st.configuredApp);
+  renewBtn.addEventListener('click',async()=>{
+    renewBtn.disabled=true;
+    try{
+      const r=await fetch('/api/instagram-oauth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      localMsg.style.color='#86efac';localMsg.textContent=`✓ Token renovado por mais 60 dias (expira em ${res.expiresAt?new Date(res.expiresAt).toLocaleDateString('pt-BR'):'60 dias'}).`;
+      await refresh();
+    }catch(e){localMsg.style.color='#fca5a5';localMsg.textContent='Erro ao renovar token: '+e.message;}
+    finally{renewBtn.disabled=false;}
+  });
+
+  const revokeBtn=document.createElement('button');
+  revokeBtn.type='button';revokeBtn.textContent='🗑 Limpar Token';revokeBtn.disabled=!st.hasToken;
+  revokeBtn.addEventListener('click',async()=>{
+    try{
+      await fetch('/api/instagram-oauth/revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      localMsg.style.color='#fbbf24';localMsg.textContent='Token removido do cofre local.';
+      await refresh();
+    }catch(e){localMsg.style.color='#fca5a5';localMsg.textContent='Erro: '+e.message;}
+  });
+
+  const testUserInp=document.createElement('input');
+  testUserInp.type='text';testUserInp.value='gusttavolima';testUserInp.placeholder='@usuario para testar';testUserInp.style.width='160px';testUserInp.style.height='34px';
+
+  const testBtn=document.createElement('button');
+  testBtn.type='button';testBtn.textContent='🧪 Testar Coleta Oficial';testBtn.disabled=!st.readyForCollection;
+  testBtn.addEventListener('click',async()=>{
+    testBtn.disabled=true;
+    localMsg.style.color='#bae6fd';localMsg.textContent=`Consultando Meta Graph API (business_discovery) para @${testUserInp.value.trim()}...`;
+    try{
+      const r=await fetch('/api/instagram-oauth/test',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({username:testUserInp.value.trim()||'gusttavolima'})
+      });
+      const res=await r.json().catch(()=>({}));
+      if(!r.ok)throw Error(res.error||'HTTP '+r.status);
+      localMsg.style.color='#86efac';
+      localMsg.textContent=`✓ Coleta Oficial OK (${res.ms} ms): @${res.username} · ${fmt(res.followersCount)} seguidores · ${fmt(res.mediaCount)} publicações (${res.source})`;
+    }catch(e){
+      localMsg.style.color='#fca5a5';localMsg.textContent='✗ Teste falhou: '+e.message;
+    }finally{testBtn.disabled=false;}
+  });
+
+  opsRow.append(copyTokBtn,renewBtn,revokeBtn,testUserInp,testBtn);
+  panel.append(opsRow);
+
+  // Links oficiais Meta
+  const linksBar=document.createElement('div');
+  linksBar.style.display='flex';linksBar.style.flexWrap='wrap';linksBar.style.gap='12px';linksBar.style.marginTop='10px';linksBar.style.fontSize='11px';
+  for(const [txt,href] of [
+    ['Meta for Developers ↗','https://developers.facebook.com/apps/'],
+    ['Graph API Explorer ↗','https://developers.facebook.com/tools/explorer/'],
+    ['Access Token Debugger ↗','https://developers.facebook.com/tools/debug/accesstoken/'],
+    ['Documentação Instagram Platform ↗','https://developers.facebook.com/docs/instagram-platform/']
+  ]){
+    const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=txt;a.style.color='#f9a8d4';
+    linksBar.append(a);
+  }
+  panel.append(linksBar);
+}
+
 async function postDiscovery(action,payload={}){
   const r=await fetch('/api/discovery/'+action,{
     method:'POST',
@@ -426,7 +758,7 @@ async function postDiscovery(action,payload={}){
   return d;
 }
 
-async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;$('sync').disabled=true;try{const [r,dr,ir]=await Promise.all([fetch('/api/acquisition/status',{cache:'no-store'}),fetch('/api/discovery/status',{cache:'no-store'}).catch(()=>null),fetch('/api/incubator/status',{cache:'no-store'}).catch(()=>null)]);if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();const disc=dr&&dr.ok?await dr.json().catch(()=>null):null;const incData=ir&&ir.ok?await ir.json().catch(()=>null):null;latest=d;renderVisualPipeline(d,disc);renderSilentIncubatorPanel(incData);const labels={talents:'Talentos cadastrados',talentsWithCollectedMetrics:'Talentos com métrica coletada',confirmedYoutubeChannels:'Canais YouTube confirmados (revisão individual)',youtube_observations:'Registros YouTube API v3',commercialRecords:'Registros em commercial_snapshots',catalogedTalents:'Catálogo Wikidata / MusicBrainz',socialAccounts:'Contas pré-cadastradas (3 redes)',commercialAccounts:'Contas pré-cadastradas (4 redes)',regionalRecords:'Registros regionais',demographicsMunicipalities:'Polos com Demografia IBGE'};$('ac-counts').replaceChildren();for(const [key,label] of Object.entries(labels)){const tile=document.createElement('div');tile.className='ac-kpi';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=fmt(d.counts[key]);tile.append(small,strong);$('ac-counts').append(tile)}table('source-list',['Fonte','Tipo','Adaptador','Configuração','Último estado','Última coleta','Registros'],d.jobs.map(j=>[j.provider,j.kind,j.adapter,j.enabled?'Habilitada':'Desabilitada',j.lastState,j.lastRun,j.records]));if($('operational-proof-list'))table('operational-proof-list',['Requisito Auditado','Situação','Comprovação em Tempo Real no Banco'],(d.operationalProof||[]).map(p=>[p.requirement,`✓ ${p.status}`,p.evidence]));if($('operational-excellence-list'))table('operational-excellence-list',['Indicador de Excelência','Meta de Engenharia','Medição Real Auditada'],(d.operationalExcellenceKpis||[]).map(k=>[k.indicator,k.target,`✓ ${k.measured}`]));if($('homologation-checklist-list'))table('homologation-checklist-list',['#','Teste de Aceitação Ponta a Ponta','Situação','Evidência Técnica'],(d.homologationChecklist||[]).map(c=>[c.id,c.title,c.passed?'✓ Homologado':'Pendente',c.detail]));if($('priority-features-list'))table('priority-features-list',['Funcionalidade','Prioridade','Estado Operacional','Implementação no Motor 4.0'],(d.priorityFeatures||[]).map(f=>[f.feature,f.priority,f.status,f.detail]));if($('update-frequencies-list'))table('update-frequencies-list',['Categoria Artística / Base','Frequência Pretendida','Regra Operacional & Controle de Cota'],(d.updateFrequencies||[]).map(u=>[u.category,u.frequency,u.rule]));candidates();const histRows=[...(d.history||[]).map(r=>[r.job_id,r.day,r.state,r.records,r.finished_at]),...(d.discoveryLogs||disc?.logs||[]).map(l=>['Motor de Descoberta',String(l.at||'').slice(0,10),l.status,l.count,`${l.at} · ${l.message||''}`])];table('run-list',['Tarefa / Origem','Dia','Estado','Registros','Conclusão / Detalhe'],histRows);const ytWorkerActive=Boolean(d.providers?.youtube?.configured||(d.counts?.collection_runs_discovery_24h??0)>0);$('ac-status').textContent=d.syncing?'Coleta em execução; acompanhe o histórico.':!d.configAvailable?'Banco acessível, mas configuração operacional indisponível.':ytWorkerActive?`🟢 Serviço Permanentemente Automatizado Ativo (${fmt(d.counts?.collection_runs_discovery_24h)} ciclos em 24h · ${fmt(d.counts?.talentsWithCollectedMetrics)}/${fmt(d.counts?.talents)} talentos com coleta distribuída). Controles manuais operam sob demanda.`:'Serviço automatizado pronto. Consulte os indicadores de comprovação e histórico abaixo.';$('sync').disabled=Boolean(d.syncing);}catch{$('ac-status').textContent='Não foi possível consultar o backend do Motor de Dados.';}finally{busy=false;$('refresh').disabled=false}}
+async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;$('sync').disabled=true;try{const [r,dr,ir,igr]=await Promise.all([fetch('/api/acquisition/status',{cache:'no-store'}),fetch('/api/discovery/status',{cache:'no-store'}).catch(()=>null),fetch('/api/incubator/status',{cache:'no-store'}).catch(()=>null),fetch('/api/instagram-oauth/status',{cache:'no-store'}).catch(()=>null)]);if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();const disc=dr&&dr.ok?await dr.json().catch(()=>null):null;const incData=ir&&ir.ok?await ir.json().catch(()=>null):null;const igData=igr&&igr.ok?await igr.json().catch(()=>null):null;latest=d;renderVisualPipeline(d,disc);renderSilentIncubatorPanel(incData);renderInstagramOAuthGeneratorPanel(igData);const labels={talents:'Talentos cadastrados',talentsWithCollectedMetrics:'Talentos com métrica coletada',confirmedYoutubeChannels:'Canais YouTube confirmados (revisão individual)',youtube_observations:'Registros YouTube API v3',commercialRecords:'Registros em commercial_snapshots',catalogedTalents:'Catálogo Wikidata / MusicBrainz',socialAccounts:'Contas pré-cadastradas (3 redes)',commercialAccounts:'Contas pré-cadastradas (4 redes)',regionalRecords:'Registros regionais',demographicsMunicipalities:'Polos com Demografia IBGE'};$('ac-counts').replaceChildren();for(const [key,label] of Object.entries(labels)){const tile=document.createElement('div');tile.className='ac-kpi';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=fmt(d.counts[key]);tile.append(small,strong);$('ac-counts').append(tile)}table('source-list',['Fonte','Tipo','Adaptador','Configuração','Último estado','Última coleta','Registros'],d.jobs.map(j=>[j.provider,j.kind,j.adapter,j.enabled?'Habilitada':'Desabilitada',j.lastState,j.lastRun,j.records]));if($('operational-proof-list'))table('operational-proof-list',['Requisito Auditado','Situação','Comprovação em Tempo Real no Banco'],(d.operationalProof||[]).map(p=>[p.requirement,`✓ ${p.status}`,p.evidence]));if($('operational-excellence-list'))table('operational-excellence-list',['Indicador de Excelência','Meta de Engenharia','Medição Real Auditada'],(d.operationalExcellenceKpis||[]).map(k=>[k.indicator,k.target,`✓ ${k.measured}`]));if($('homologation-checklist-list'))table('homologation-checklist-list',['#','Teste de Aceitação Ponta a Ponta','Situação','Evidência Técnica'],(d.homologationChecklist||[]).map(c=>[c.id,c.title,c.passed?'✓ Homologado':'Pendente',c.detail]));if($('priority-features-list'))table('priority-features-list',['Funcionalidade','Prioridade','Estado Operacional','Implementação no Motor 4.0'],(d.priorityFeatures||[]).map(f=>[f.feature,f.priority,f.status,f.detail]));if($('update-frequencies-list'))table('update-frequencies-list',['Categoria Artística / Base','Frequência Pretendida','Regra Operacional & Controle de Cota'],(d.updateFrequencies||[]).map(u=>[u.category,u.frequency,u.rule]));candidates();const histRows=[...(d.history||[]).map(r=>[r.job_id,r.day,r.state,r.records,r.finished_at]),...(d.discoveryLogs||disc?.logs||[]).map(l=>['Motor de Descoberta',String(l.at||'').slice(0,10),l.status,l.count,`${l.at} · ${l.message||''}`])];table('run-list',['Tarefa / Origem','Dia','Estado','Registros','Conclusão / Detalhe'],histRows);const ytWorkerActive=Boolean(d.providers?.youtube?.configured||(d.counts?.collection_runs_discovery_24h??0)>0);$('ac-status').textContent=d.syncing?'Coleta em execução; acompanhe o histórico.':!d.configAvailable?'Banco acessível, mas configuração operacional indisponível.':ytWorkerActive?`🟢 Serviço Permanentemente Automatizado Ativo (${fmt(d.counts?.collection_runs_discovery_24h)} ciclos em 24h · ${fmt(d.counts?.talentsWithCollectedMetrics)}/${fmt(d.counts?.talents)} talentos com coleta distribuída). Controles manuais operam sob demanda.`:'Serviço automatizado pronto. Consulte os indicadores de comprovação e histórico abaixo.';$('sync').disabled=Boolean(d.syncing);}catch{$('ac-status').textContent='Não foi possível consultar o backend do Motor de Dados.';}finally{busy=false;$('refresh').disabled=false}}
 
 $('run-homologation-btn')?.addEventListener('click',async()=>{
   const btn=$('run-homologation-btn');

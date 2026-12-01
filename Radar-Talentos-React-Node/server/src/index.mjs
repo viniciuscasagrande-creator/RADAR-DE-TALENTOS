@@ -13,6 +13,7 @@ import {
   runSilentIncubatorCheckCycle,
   exportIncubatorJsonBackup
 } from './incubator.mjs';
+import { maybeAutoRenewInstagramToken } from './instagram-oauth.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -80,13 +81,17 @@ async function runBackgroundDataEngineCycle() {
       incDb = openIncubatorDatabase();
       const sw = sweepSubThresholdFromProduction(database, incDb);
       const chk = await runSilentIncubatorCheckCycle(database, incDb, { limit: 8, force: false });
-      if (sw.archivedCount > 0 || chk.promotedCount > 0) {
-        incSummary = ` · Incubadora: +${sw.archivedCount} arquiv. / ↑${chk.promotedCount} promov.`;
+      const promotedNum = Number(chk.promotedCount || 0);
+      if (sw.archivedCount > 0 || promotedNum > 0) {
+        incSummary = ` · Incubadora: +${sw.archivedCount} arquiv. / ↑${promotedNum} promov.`;
       }
     } catch {
     } finally {
       incDb?.close();
     }
+    try {
+      await maybeAutoRenewInstagramToken();
+    } catch {}
     const summary = `Ciclo 60s concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}${incSummary}`;
     recordEngineAutoSyncCycle(database, summary);
     server.socketHub?.broadcastEvent(

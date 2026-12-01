@@ -7,6 +7,7 @@ import { openDiscovery, listCandidates, detail, review, discover, publish, publi
 import { importNationalCsv, importRegionalCsv } from './csv-import.mjs';
 import { syncAllMenusData, distributeVerifiedDiscoveryToRadar, importOfficialAgenda, EXECUTION_PLAN_8_STEPS, formatCompactPtBr } from '../menu-integration.mjs';
 import { upsertMetricCurrent, recordAccountCollectionStatus } from '../registry.mjs';
+import { fetchInstagramBusinessDiscovery, getInstagramOAuthPublicStatus } from '../instagram-oauth.mjs';
 import { authenticate } from '../security.mjs';
 import { importCommercial } from '../commercial.mjs';
 
@@ -474,31 +475,22 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
 
   c = detail(db, candidateId);
 
-  // 2. Instagram: coleta pública via meta og:description quando perfil confirmado existe
+  // 2. Instagram: prioriza Meta Graph API Oficial (Business Discovery com token OAuth de 60 dias); fallback web somente se sem token
   const igProfile = c.profiles.find(p => p.network === 'Instagram');
   if (igProfile) {
     const mHandle = /instagram\.com\/([A-Za-z0-9_.]{1,30})$/i.exec(igProfile.url.replace(/\/$/, ''));
     if (mHandle?.[1]) {
+      let collectedViaOfficialGraph = false;
       try {
-        const igHtml = await fetcher(`https://www.instagram.com/${mHandle[1]}/`, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8'
-          },
-          signal: AbortSignal.timeout(8000)
-        }).then(r => (r.ok ? r.text() : ''));
-        const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(igHtml)?.[1] || '';
-        if (ogDesc) {
-          const fMatch = /([0-9.,]+)\s*(mil|mi|milh[õo]es|k|m|b)?\s*(?:seguidores|followers)/i.exec(ogDesc);
-          const pMatch = /([0-9.,]+)\s*(mil|mi|k|m)?\s*(?:posts|publica[çc][õo]es)/i.exec(ogDesc);
-          const followersVal = fMatch ? parsePublicMetricNumber(fMatch[1], fMatch[2]) : null;
-          const postsVal = pMatch ? parsePublicMetricNumber(pMatch[1], pMatch[2]) : null;
-          if (Number.isSafeInteger(followersVal) && followersVal > 0) {
+        const igOAuth = getInstagramOAuthPublicStatus();
+        if (igOAuth.readyForCollection) {
+          const bd = await fetchInstagramBusinessDiscovery(mHandle[1], { fetcher });
+          if (Number.isSafeInteger(bd?.followersCount) && bd.followersCount > 0) {
             try {
               recordOpenMetric(db, candidateId, {
                 profileId: igProfile.id,
                 metric: 'followers',
-                value: followersVal,
+                value: bd.followersCount,
                 observed_at: nowIso,
                 evidence: igProfile.url,
                 attested: true
@@ -510,28 +502,85 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
               url: igProfile.url,
               externalId: mHandle[1],
               metric: 'followers',
-              value: followersVal,
-              source: 'Instagram Web Oficial (og:description)',
+              value: bd.followersCount,
+              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
               evidenceUrl: igProfile.url,
               nowIso
             });
             instagramCollected = 1;
+            collectedViaOfficialGraph = true;
           }
-          if (Number.isSafeInteger(postsVal) && postsVal >= 0) {
+          if (Number.isSafeInteger(bd?.mediaCount) && bd.mediaCount >= 0) {
             storeVerifiedPublicMetricInRadar(radar, {
               talentId: targetRadarId,
               network: 'Instagram',
               url: igProfile.url,
               externalId: mHandle[1],
               metric: 'posts',
-              value: postsVal,
-              source: 'Instagram Web Oficial (og:description)',
+              value: bd.mediaCount,
+              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
               evidenceUrl: igProfile.url,
               nowIso
             });
           }
         }
       } catch {}
+
+      if (!collectedViaOfficialGraph) {
+        try {
+          const igHtml = await fetcher(`https://www.instagram.com/${mHandle[1]}/`, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8'
+            },
+            signal: AbortSignal.timeout(8000)
+          }).then(r => (r.ok ? r.text() : ''));
+          const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(igHtml)?.[1] || '';
+          if (ogDesc) {
+            const fMatch = /([0-9.,]+)\s*(mil|mi|milh[õo]es|k|m|b)?\s*(?:seguidores|followers)/i.exec(ogDesc);
+            const pMatch = /([0-9.,]+)\s*(mil|mi|k|m)?\s*(?:posts|publica[çc][õo]es)/i.exec(ogDesc);
+            const followersVal = fMatch ? parsePublicMetricNumber(fMatch[1], fMatch[2]) : null;
+            const postsVal = pMatch ? parsePublicMetricNumber(pMatch[1], pMatch[2]) : null;
+            if (Number.isSafeInteger(followersVal) && followersVal > 0) {
+              try {
+                recordOpenMetric(db, candidateId, {
+                  profileId: igProfile.id,
+                  metric: 'followers',
+                  value: followersVal,
+                  observed_at: nowIso,
+                  evidence: igProfile.url,
+                  attested: true
+                });
+              } catch {}
+              storeVerifiedPublicMetricInRadar(radar, {
+                talentId: targetRadarId,
+                network: 'Instagram',
+                url: igProfile.url,
+                externalId: mHandle[1],
+                metric: 'followers',
+                value: followersVal,
+                source: 'Instagram Web Oficial (og:description)',
+                evidenceUrl: igProfile.url,
+                nowIso
+              });
+              instagramCollected = 1;
+            }
+            if (Number.isSafeInteger(postsVal) && postsVal >= 0) {
+              storeVerifiedPublicMetricInRadar(radar, {
+                talentId: targetRadarId,
+                network: 'Instagram',
+                url: igProfile.url,
+                externalId: mHandle[1],
+                metric: 'posts',
+                value: postsVal,
+                source: 'Instagram Web Oficial (og:description)',
+                evidenceUrl: igProfile.url,
+                nowIso
+              });
+            }
+          }
+        } catch {}
+      }
     }
   }
 

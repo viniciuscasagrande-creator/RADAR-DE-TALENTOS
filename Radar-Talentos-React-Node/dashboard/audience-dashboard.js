@@ -851,15 +851,26 @@ function formatMapPalpableGrowth(pct){
 }
 
 let mapTop10SortMode='cities'; // 'cities' | 'views'
+let mapCrossAutoFetchInFlight=false;
+
+function getEffectiveCrossItems(){
+ if(Array.isArray(lastCrossItems)&&lastCrossItems.length)return lastCrossItems;
+ if(typeof window!=='undefined'&&Array.isArray(window.__radarCrossItems)&&window.__radarCrossItems.length){
+  lastCrossItems=window.__radarCrossItems;
+  return lastCrossItems;
+ }
+ return [];
+}
 
 function getFocusedMapArtist(){
+ const items=getEffectiveCrossItems();
  const selectedId=field('talent')?.value||'';
  if(selectedId){
-  return (lastCrossItems||[]).find(a=>String(a.id)===String(selectedId))||null;
+  return items.find(a=>String(a.id)===String(selectedId))||null;
  }
  const qRaw=$('artist-quick-search')?.value?.trim()||'';
- if(qRaw&&qRaw.length>=2&&Array.isArray(lastCrossItems)&&lastCrossItems.length===1){
-  return lastCrossItems[0];
+ if(qRaw&&qRaw.length>=2&&items.length===1){
+  return items[0];
  }
  return null;
 }
@@ -956,8 +967,9 @@ function getArtistCityStatus(artist,hub,baseMeta,verifiedValue=null){
 }
 
 function getCityGrowingTalents(hub,meta,limit=6){
- const items=(lastCrossItems||[]).filter(a=>a.hasCollectedMetric||Object.values(a.media||{}).some(m=>m?.value!=null));
- const pool=items.length?items:(lastCrossItems||[]);
+ const rawPool=getEffectiveCrossItems();
+ const items=rawPool.filter(a=>a.hasCollectedMetric||Object.values(a.media||{}).some(m=>m?.value!=null));
+ const pool=items.length?items:rawPool;
  if(!pool.length)return [];
  const gNorm=normalize((meta?.topGenres||'')+' '+(hub?.region||'')+' '+(hub?.name||''));
  const baseCityGrowth=Math.max(6.5,Number(meta?.growthPct||14.2));
@@ -1785,6 +1797,25 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  panel.replaceChildren();
 
  const hubs=enriched?.hubs||[];
+ const effectiveItems=getEffectiveCrossItems();
+ if(!effectiveItems.length&&!mapCrossAutoFetchInFlight){
+  mapCrossAutoFetchInFlight=true;
+  panel.append(el('small','Carregando Top 10 nas cidades e termômetro das 5 mídias…'));
+  const cp=new URLSearchParams({days:'30',limit:'300'});
+  if(field('category')?.value)cp.set('category',field('category').value);
+  if(field('modality')?.value)cp.set('modality',field('modality').value);
+  get('/api/radar/cross-summary?'+cp)
+   .then(cross=>{
+    if(Array.isArray(cross?.items)&&cross.items.length){
+     lastCrossItems=cross.items;
+     if(typeof window!=='undefined')window.__radarCrossItems=cross.items;
+     if(lastMapPayload)map(lastMapPayload);
+    }
+   })
+   .catch(()=>{})
+   .finally(()=>{mapCrossAutoFetchInFlight=false;});
+  return;
+ }
  const filterPlat=$('map-direct-platform')?.value||'';
  const ufFilter=field('uf')?.value||'';
  const rFilter=field('region')?.value||'';
@@ -1939,7 +1970,7 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
   });
  }
 
- const ranked=(lastCrossItems||[])
+ const ranked=effectiveItems
   .map(a=>{
    const snap=getArtistPrimaryNetworkSnapshot(a);
    const app=appearances.get(a.id)||{count:0,leadCount:0,cities:[]};
@@ -1996,7 +2027,7 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  if(!focusedArtist){
   const strip=el('div');
   strip.className='map-5media-strip';
-  const pool=lastCrossItems||[];
+  const pool=effectiveItems;
   for(const net of ['Instagram','YouTube','Spotify','TikTok','Deezer']){
    let up=0,flat=0,down=0,sumReach=0,pctSum=0,pctCount=0,activeCnt=0;
    for(const a of pool){
@@ -4555,6 +4586,7 @@ for(const btn of document.querySelectorAll('.win-switch[data-evo-days]')){
 }
 form.addEventListener('submit',e=>{e.preventDefault();search()});field('network').addEventListener('change',networkChanged);field('report').addEventListener('change',reportChanged);field('days').addEventListener('change',metricChanged);field('metric').addEventListener('change',metricChanged);$('radius-slider').addEventListener('input',()=>{const v=Number($('radius-slider').value);field('radius').value=v>0?String(v):'';});field('radius').addEventListener('input',()=>{const v=Number(field('radius').value);$('radius-slider').value=Number.isFinite(v)&&v>0?String(v):'0';});$('reload').addEventListener('click',()=>loadReports().catch(e=>$('message').textContent=e.message));$('prev').addEventListener('click',()=>{offset=Math.max(0,offset-100);search(true)});$('next').addEventListener('click',()=>{if(offset+100<total){offset+=100;search(true)}});
 window.addEventListener('radar:socket-event',ev=>{const t=ev?.detail?.topic||'';if(t==='discovery.updated'||t==='operations.sync_completed'){search(true);}});
+window.addEventListener('radar:cross-items-ready',()=>{if(!lastCrossItems.length&&Array.isArray(window.__radarCrossItems)&&window.__radarCrossItems.length){lastCrossItems=window.__radarCrossItems;if(lastMapPayload)map(lastMapPayload);}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')search(true);});
 setInterval(()=>{if(document.visibilityState==='visible')search(true);},60000);
 (async()=>{

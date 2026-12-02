@@ -5309,6 +5309,10 @@
       updateDateTriggerLabel();
 
       crossArtists = Array.isArray(crossData?.items) ? crossData.items : [];
+      if (typeof window !== 'undefined' && crossArtists.length) {
+        window.__radarCrossItems = crossArtists;
+        window.dispatchEvent(new CustomEvent('radar:cross-items-ready'));
+      }
       catalogTalents = crossArtists.map(t => ({ id: t.id, name: t.name }));
       const rawCurrent = Array.isArray(currentData.items)
         ? currentData.items.filter(x => x && typeof x.name === 'string' && typeof x.network === 'string')

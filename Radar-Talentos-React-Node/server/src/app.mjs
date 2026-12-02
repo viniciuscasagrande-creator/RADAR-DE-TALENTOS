@@ -62,7 +62,9 @@ import { audienceStatus } from './audience.mjs';
 import { eventQuery } from './events.mjs';
 import { radarQuery, FilterError } from './radar.mjs';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { resolve, sep, extname } from 'node:path';
 
@@ -75,8 +77,30 @@ const contentTypes = {
   '.apk': 'application/vnd.android.package-archive',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon'
 };
+const compressibleExtensions = new Set(['.html', '.js', '.css', '.json', '.svg']);
+
+function acceptsGzip(req) {
+  const enc = String(req.headers?.['accept-encoding'] || '').toLowerCase();
+  return enc.includes('gzip');
+}
+
+function sendBufferResponse(req, res, statusCode, headers, rawBuf, precomputedGz = null, compressible = true) {
+  const outHeaders = { ...headers };
+  const useGzip = compressible && rawBuf.length >= 1024 && acceptsGzip(req);
+  if (useGzip) {
+    const gz = precomputedGz || gzipSync(rawBuf, { level: 6 });
+    outHeaders['Content-Encoding'] = 'gzip';
+    outHeaders['Vary'] = 'Accept-Encoding';
+    outHeaders['Content-Length'] = gz.length;
+    res.writeHead(statusCode, outHeaders).end(req.method === 'HEAD' ? undefined : gz);
+    return;
+  }
+  outHeaders['Content-Length'] = rawBuf.length;
+  res.writeHead(statusCode, outHeaders).end(req.method === 'HEAD' ? undefined : rawBuf);
+}
 
 function isTrustedProxyAddress(addr = '') {
   const clean = String(addr).replace(/^::ffff:/, '');
@@ -141,26 +165,80 @@ export function createRadarServer({
   let socketHub = null;
   const readCacheEnabled = process.env.NODE_ENV === 'production';
   const readCache = new Map();
-  const invalidateReadCache = () => {
-    readCache.clear();
+  const inFlightRefresh = new Set();
+  const staticFileCache = new Map();
+  const invalidateReadCache = (prefix = '') => {
+    if (!prefix) {
+      for (const k of [...readCache.keys()]) {
+        if (!k.startsWith('/api/radar/geography') && !k.startsWith('/api/radar/municipalities') && !k.startsWith('/api/radar/modalities')) {
+          readCache.delete(k);
+        }
+      }
+      return;
+    }
+    for (const k of [...readCache.keys()]) {
+      if (k.startsWith(prefix)) readCache.delete(k);
+    }
   };
-  const sendCachedJson = (req, res, cacheKey, ttlMs, computeFn) => {
-    if (readCacheEnabled && req.method === 'GET') {
+  const buildCachedJsonEntry = payload => {
+    const buf = Buffer.from(JSON.stringify(payload), 'utf8');
+    const gz = buf.length >= 1024 ? gzipSync(buf, { level: 6 }) : null;
+    const hash = createHash('sha1').update(buf).digest('base64url').slice(0, 12);
+    return { ts: Date.now(), buf, gz, etag: `W/"${buf.length}-${hash}"` };
+  };
+  const sendCachedJson = (req, res, cacheKey, ttlMs, computeFn, opts = {}) => {
+    const browserCache = opts.browserCacheControl || 'no-store';
+    const useEtag = Boolean(opts.useEtag);
+    const sendEntry = entry => {
+      const headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': browserCache
+      };
+      if (useEtag && entry.etag) {
+        headers['ETag'] = entry.etag;
+        if (req.headers?.['if-none-match'] === entry.etag) {
+          res.writeHead(304, headers).end();
+          return;
+        }
+      }
+      sendBufferResponse(req, res, 200, headers, entry.buf, entry.gz, true);
+    };
+
+    if (readCacheEnabled && (req.method === 'GET' || req.method === 'HEAD')) {
       const hit = readCache.get(cacheKey);
-      if (hit && Date.now() - hit.ts < ttlMs) {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(hit.body);
-        return;
+      if (hit) {
+        const age = Date.now() - hit.ts;
+        if (age < ttlMs) {
+          sendEntry(hit);
+          return;
+        }
+        // Stale-while-revalidate: entrega imediata (< 1 ms) e atualiza em segundo plano
+        if (age < ttlMs * 3) {
+          sendEntry(hit);
+          if (!inFlightRefresh.has(cacheKey)) {
+            inFlightRefresh.add(cacheKey);
+            const t = setTimeout(() => {
+              try {
+                const fresh = buildCachedJsonEntry(computeFn());
+                readCache.set(cacheKey, fresh);
+              } catch {
+              } finally {
+                inFlightRefresh.delete(cacheKey);
+              }
+            }, 15);
+            t.unref?.();
+          }
+          return;
+        }
       }
     }
     const payload = computeFn();
-    const body = JSON.stringify(payload);
-    if (readCacheEnabled && req.method === 'GET') {
-      if (readCache.size > 80) readCache.clear();
-      readCache.set(cacheKey, { ts: Date.now(), body });
+    const entry = buildCachedJsonEntry(payload);
+    if (readCacheEnabled && (req.method === 'GET' || req.method === 'HEAD')) {
+      if (readCache.size > 120) invalidateReadCache();
+      readCache.set(cacheKey, entry);
     }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-      req.method === 'HEAD' ? undefined : body
-    );
+    sendEntry(entry);
   };
 
   const server = createServer({ requestTimeout: 30000, headersTimeout: 15000, maxHeaderSize: 16384 }, async (req, res) => {
@@ -428,8 +506,15 @@ export function createRadarServer({
           return;
         }
         const result = risingDiscoveries(database, { limit });
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        const statsBuf = Buffer.from(JSON.stringify(result), 'utf8');
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          statsBuf,
+          null,
+          true
         );
         return;
       }
@@ -446,8 +531,15 @@ export function createRadarServer({
           return;
         }
         const result = accelerationDiscoveries(database, { limit });
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        const statsBuf = Buffer.from(JSON.stringify(result), 'utf8');
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          statsBuf,
+          null,
+          true
         );
         return;
       }
@@ -465,7 +557,7 @@ export function createRadarServer({
           return;
         }
         try {
-          sendCachedJson(req, res, req.url, 15000, () => {
+          sendCachedJson(req, res, req.url, 45000, () => {
             const ddb = openDiscovery();
             try {
               return currentDashboard(ddb, database, { q, talent });
@@ -898,8 +990,15 @@ export function createRadarServer({
           return;
         }
         const result = opportunityQuery(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        const statsBuf = Buffer.from(JSON.stringify(result), 'utf8');
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          statsBuf,
+          null,
+          true
         );
         return;
       }
@@ -1108,7 +1207,7 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        sendCachedJson(req, res, req.url, 15000, () =>
+        sendCachedJson(req, res, req.url, 60000, () =>
           getCrossMenuSummary(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
@@ -1138,15 +1237,15 @@ export function createRadarServer({
             return;
           }
           const result = mutateMonitoredWatchlist(database, body);
+          invalidateReadCache('/api/radar/watchlist');
           socketHub?.broadcastEvent('watchlist.updated', result, { sourceEdge: 'monitored-watchlist' });
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
             JSON.stringify(result)
           );
           return;
         }
-        const result = getMonitoredWatchlist(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        sendCachedJson(req, res, req.url, 30000, () =>
+          getMonitoredWatchlist(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
       }
@@ -1157,8 +1256,15 @@ export function createRadarServer({
           return;
         }
         const result = answerRadarAiQuery(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        const statsBuf = Buffer.from(JSON.stringify(result), 'utf8');
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          statsBuf,
+          null,
+          true
         );
         return;
       }
@@ -1194,8 +1300,15 @@ export function createRadarServer({
           );
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        const statsBuf = Buffer.from(JSON.stringify(result), 'utf8');
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          statsBuf,
+          null,
+          true
         );
         return;
       }
@@ -1205,8 +1318,9 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        sendCachedJson(req, res, req.url, 60000, () =>
-          getDemographicsSummary(database, new URL(req.url, 'http://localhost').searchParams)
+        sendCachedJson(req, res, req.url, 300000, () =>
+          getDemographicsSummary(database, new URL(req.url, 'http://localhost').searchParams),
+          { browserCacheControl: 'public, max-age=300, stale-while-revalidate=600', useEtag: true }
         );
         return;
       }
@@ -1216,7 +1330,7 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        sendCachedJson(req, res, req.url, 20000, () =>
+        sendCachedJson(req, res, req.url, 120000, () =>
           buildTerritorialIntelligenceMap(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
@@ -1228,7 +1342,7 @@ export function createRadarServer({
           return;
         }
         const territoryId = path.slice('/api/radar/territories/'.length);
-        sendCachedJson(req, res, req.url, 20000, () =>
+        sendCachedJson(req, res, req.url, 120000, () =>
           getTerritoryIntelligenceDetail(database, territoryId, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
@@ -1239,7 +1353,7 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        sendCachedJson(req, res, req.url, 20000, () =>
+        sendCachedJson(req, res, req.url, 120000, () =>
           listTerritorialAlerts(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
@@ -1302,10 +1416,35 @@ export function createRadarServer({
           return;
         }
         const params = new URL(req.url, 'http://localhost').searchParams;
+        // Rotas geográficas estáticas do IBGE e modalidades: 1,2 MB de referência que não mudam durante a execução
+        if (
+          (req.method === 'GET' || req.method === 'HEAD') &&
+          (path === '/api/radar/geography' || path === '/api/radar/municipalities' || path === '/api/radar/modalities')
+        ) {
+          sendCachedJson(
+            req,
+            res,
+            req.url,
+            86400000,
+            () => radarQuery(database, path, params),
+            {
+              browserCacheControl: 'public, max-age=86400, stale-while-revalidate=604800',
+              useEtag: true
+            }
+          );
+          return;
+        }
         const result = path.startsWith('/api/events/') ? eventQuery(database, path, params) : radarQuery(database, path, params);
         if (result !== undefined) {
-          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-            req.method === 'HEAD' ? undefined : JSON.stringify(result)
+          const buf = Buffer.from(JSON.stringify(result), 'utf8');
+          sendBufferResponse(
+            req,
+            res,
+            200,
+            { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+            buf,
+            null,
+            true
           );
           return;
         }
@@ -1357,13 +1496,39 @@ export function createRadarServer({
         res.writeHead(403).end();
         return;
       }
-      const body = await readFile(file);
-      res.writeHead(200, {
-        'Content-Type': contentTypes[extname(file)] ?? 'application/octet-stream',
-        'Cache-Control': 'no-cache',
+      const ext = extname(file).toLowerCase();
+      const st = await stat(file);
+      const etag = `W/"${st.size}-${Math.trunc(st.mtimeMs).toString(36)}"`;
+      const hasVersionParam = /[?&]v=[^&]+/.test(req.url || '');
+      const isImmutableAsset =
+        hasVersionParam && ['.js', '.css', '.svg', '.png', '.webp', '.ico'].includes(ext);
+      const cacheControl = isImmutableAsset
+        ? 'public, max-age=604800, immutable'
+        : ext === '.html' || ext === '.apk'
+          ? 'no-cache'
+          : 'public, max-age=300, must-revalidate';
+      const baseHeaders = {
+        'Content-Type': contentTypes[ext] ?? 'application/octet-stream',
+        'Cache-Control': cacheControl,
+        ETag: etag,
         'X-Content-Type-Options': 'nosniff'
-      });
-      res.end(req.method === 'HEAD' ? undefined : body);
+      };
+      if (req.headers?.['if-none-match'] === etag) {
+        res.writeHead(304, baseHeaders).end();
+        return;
+      }
+      const compressible = compressibleExtensions.has(ext);
+      let cachedStatic = readCacheEnabled ? staticFileCache.get(file) : null;
+      if (!cachedStatic || cachedStatic.etag !== etag) {
+        const body = await readFile(file);
+        const gz = compressible && body.length >= 1024 ? gzipSync(body, { level: 6 }) : null;
+        cachedStatic = { etag, buf: body, gz };
+        if (readCacheEnabled && body.length <= 524288) {
+          if (staticFileCache.size > 60) staticFileCache.clear();
+          staticFileCache.set(file, cachedStatic);
+        }
+      }
+      sendBufferResponse(req, res, 200, baseHeaders, cachedStatic.buf, cachedStatic.gz, compressible);
     } catch (error) {
       if (error instanceof FilterError) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(
@@ -1379,5 +1544,25 @@ export function createRadarServer({
   socketHub = attachEdgeToEdgeSocketHub(server, { database, security, resolveClientIp });
   server.socketHub = socketHub;
   server.invalidateReadCache = invalidateReadCache;
+
+  // Em produção, pré-aquece em memória (já serializado + gzip) as rotas estáticas do IBGE e resumos leves logo após o boot
+  if (readCacheEnabled && database) {
+    const warmTimer = setTimeout(() => {
+      try {
+        const emptyParams = new URLSearchParams();
+        for (const p of ['/api/radar/geography', '/api/radar/municipalities', '/api/radar/modalities']) {
+          if (!readCache.has(p)) {
+            const payload = radarQuery(database, p, emptyParams);
+            if (payload !== undefined) readCache.set(p, buildCachedJsonEntry(payload));
+          }
+        }
+        if (!readCache.has('/api/radar/demographics')) {
+          readCache.set('/api/radar/demographics', buildCachedJsonEntry(getDemographicsSummary(database, emptyParams)));
+        }
+      } catch {}
+    }, 1500);
+    warmTimer.unref?.();
+  }
+
   return server;
 }

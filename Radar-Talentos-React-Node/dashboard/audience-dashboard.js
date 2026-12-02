@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),form=$('filters'),field=n=>form.elements.namedItem(n),fmt=n=>Number(n).toLocaleString('pt-BR');
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+const STATIC_CACHEABLE_PATHS = new Set(['/api/radar/geography','/api/radar/municipalities','/api/radar/modalities','/api/radar/demographics']);
 async function get(path){
  if(typeof window!=='undefined'&&path.startsWith('/api/radar/cross-summary?')){
   const nowMs=Date.now();
@@ -16,12 +17,13 @@ async function get(path){
   p.catch(()=>{if(window.__radarCrossSummaryCache?.promise===p)window.__radarCrossSummaryCache=null;});
   return p.then(d=>structuredClone(d));
  }
- const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||`Consulta indisponível (HTTP ${r.status})`);return r.json()
+ const cacheMode=STATIC_CACHEABLE_PATHS.has(path)?'default':'no-store';
+ const r=await fetch(path,{cache:cacheMode});if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||`Consulta indisponível (HTTP ${r.status})`);return r.json()
 }
 function options(select,rows,blank){const old=select.value;select.replaceChildren(new Option(blank,''),...rows.map(r=>new Option(r.name,r.id)));if([...select.options].some(o=>o.value===old))select.value=old}
 function table(id,headers,rows){const target=$(id);if(!rows.length){target.replaceChildren(el('p','Nenhum registro neste recorte.'));return}const t=el('table'),head=el('thead'),tr=el('tr');headers.forEach(h=>tr.append(el('th',h)));head.append(tr);t.append(head);const body=el('tbody');for(const row of rows){const tr=el('tr');for(const v of row){const td=el('td');td.append(v instanceof Node?v:document.createTextNode(String(v??'—')));tr.append(td)}body.append(tr)}t.append(body);target.replaceChildren(t)}
 function bars(id,rows,onClickRow=null,suffix=''){const target=$(id);if(!target)return;target.replaceChildren();if(!rows.length){target.append(el('p','Sem registros.'));return}const max=Math.max(1,...rows.map(r=>r.value));for(const r of rows){const line=el('div');line.className=onClickRow?'bar interactive-bar':'bar';const p=el('progress');p.max=max;p.value=r.value;line.append(el('span',r.name),p,el('span',fmt(r.value)+suffix));if(onClickRow){line.title='Clique para focar no mapa: '+r.name;line.addEventListener('click',()=>onClickRow(r));}target.append(line)}}
-let geo=null,mods=[],catalog=[],categoryCatalog=[],catalogTotal=null,demographicsData={items:[],byRegion:[]},lastCrossItems=[],mapLayerMode='operational',inspectorSeq=0,selected=new Set(),request=0,offset=0,total=0;const regions=['Norte','Nordeste','Centro-Oeste','Sudeste','Sul'];
+let geo=null,geoLoading=true,lastMapPayload=null,mods=[],catalog=[],categoryCatalog=[],catalogTotal=null,demographicsData={items:[],byRegion:[]},lastCrossItems=[],mapLayerMode='operational',inspectorSeq=0,selected=new Set(),request=0,offset=0,total=0;const regions=['Norte','Nordeste','Centro-Oeste','Sudeste','Sul'];
 const regionUF={Norte:'AC AM AP PA RO RR TO',Nordeste:'AL BA CE MA PB PE PI RN SE','Centro-Oeste':'DF GO MS MT',Sudeste:'ES MG RJ SP',Sul:'PR RS SC'};
 const allUF=Object.values(regionUF).join(' ').split(' ').sort();
 options(field('region'),regions.map(name=>({name,id:name})),'Brasil inteiro');
@@ -1334,7 +1336,13 @@ function ensureMapDirectControls(){
 }
 
 function map(r){
+ lastMapPayload=r;
  ensureMapDirectControls();
+ if(!geo?.states&&geoLoading){
+  const target=$('map');
+  if(target)target.replaceChildren(el('p','Carregando malha territorial IBGE (5.570 municípios)…'));
+  return;
+ }
  const enriched=buildOperationalMapPayload(r);
  const target=$('map');target.replaceChildren();
  const note=el('p',geo?.states?'Mapa de Audiência Geográfica: escolha o Estado (UF), a Cidade e o Raio em km acima ou clique diretamente em qualquer estado/cidade no mapa para ver a audiência e a bacia regional.':'Malha territorial não carregada. Execute a sincronização geográfica.');
@@ -4036,4 +4044,33 @@ form.addEventListener('submit',e=>{e.preventDefault();search()});field('network'
 window.addEventListener('radar:socket-event',ev=>{const t=ev?.detail?.topic||'';if(t==='discovery.updated'||t==='operations.sync_completed'){search(true);}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')search(true);});
 setInterval(()=>{if(document.visibilityState==='visible')search(true);},60000);
-(async()=>{try{let cats,municipal,demog;[mods,geo,cats,municipal,demog]=await Promise.all([get('/api/radar/modalities'),get('/api/radar/geography'),get('/api/regional/categories'),get('/api/radar/municipalities'),get('/api/radar/demographics').catch(()=>({items:[],byRegion:[]}))]);categoryCatalog=cats.categories;catalogTotal=cats.total;catalog=municipal.items;demographicsData=normalizeDemographicsPayload(demog);renderQuickHubsBar();options(field('category'),categoryCatalog.map(c=>({id:String(c.id),name:c.name})),'Todas');options(field('modality'),mods,'Todas');subs();filterCities();filterCenters();categoryCards(categoryCatalog,'Cadastro nacional de talentos',catalogTotal);await loadReports()}catch(e){$('message').textContent=e.message}})();
+(async()=>{
+ try{
+  const geoTask=Promise.all([get('/api/radar/geography'),get('/api/radar/municipalities')])
+   .then(([loadedGeo,municipal])=>{
+    geo=loadedGeo;
+    geoLoading=false;
+    catalog=municipal?.items||[];
+    filterCities();
+    filterCenters();
+    if(lastMapPayload)map(lastMapPayload);
+   })
+   .catch(()=>{geoLoading=false;if(lastMapPayload)map(lastMapPayload);});
+  let cats,demog;
+  [mods,cats,demog]=await Promise.all([
+   get('/api/radar/modalities'),
+   get('/api/regional/categories'),
+   get('/api/radar/demographics').catch(()=>({items:[],byRegion:[]}))
+  ]);
+  categoryCatalog=cats.categories;
+  catalogTotal=cats.total;
+  demographicsData=normalizeDemographicsPayload(demog);
+  renderQuickHubsBar();
+  options(field('category'),categoryCatalog.map(c=>({id:String(c.id),name:c.name})),'Todas');
+  options(field('modality'),mods,'Todas');
+  subs();
+  categoryCards(categoryCatalog,'Cadastro nacional de talentos',catalogTotal);
+  await loadReports();
+  await geoTask;
+ }catch(e){$('message').textContent=e.message}
+})();

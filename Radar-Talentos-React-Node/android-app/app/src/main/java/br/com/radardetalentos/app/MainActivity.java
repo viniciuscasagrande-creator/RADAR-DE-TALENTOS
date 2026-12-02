@@ -9,6 +9,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -49,6 +50,10 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
 
     private static final String RADAR_PORTAL_URL = "https://radardetalentos.net.br/";
+    private static final int APP_VERSION_CODE = 310;
+    private static final String APP_VERSION_NAME = "3.1.0";
+    private static final String PREFS_NAME = "radar_app_prefs";
+    private static final String KEY_LAST_VERSION_CODE = "last_version_code";
     private static final String NOTIF_CHANNEL_ID = "radar_e2e_alerts";
     private int notifSeq = 1000;
 
@@ -73,6 +78,7 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
+            invalidateStaleWebCache(true);
             loadRadarPortal();
         }
     }
@@ -165,7 +171,7 @@ public class MainActivity extends Activity {
         ));
 
         TextView badge = new TextView(this);
-        badge.setText("RADAR DE TALENTOS • EDGE-TO-EDGE MOBILE & TABLET");
+        badge.setText("RADAR DE TALENTOS v" + APP_VERSION_NAME + " • EDGE-TO-EDGE MOBILE & TABLET");
         badge.setTextColor(Color.parseColor("#D896FF"));
         badge.setTextSize(11f);
         badge.setGravity(Gravity.CENTER);
@@ -216,13 +222,13 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         boolean isTablet = isTabletDevice();
         String baseUa = settings.getUserAgentString();
         settings.setUserAgentString(
-            baseUa + " RadarDeTalentosApp/3.0 (" + (isTablet ? "Tablet" : "Mobile") + "; EdgeToEdge)"
+            baseUa + " RadarDeTalentosApp/3.1 (" + (isTablet ? "Tablet" : "Mobile") + "; EdgeToEdge; v" + APP_VERSION_NAME + ")"
         );
 
         CookieManager cookieManager = CookieManager.getInstance();
@@ -304,6 +310,10 @@ public class MainActivity extends Activity {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
                 try {
+                    if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+                        Toast.makeText(getApplicationContext(), "Arquivo pronto para visualização/exportação.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
                     request.setMimeType(mimetype);
                     String cookies = CookieManager.getInstance().getCookie(url);
@@ -380,6 +390,7 @@ public class MainActivity extends Activity {
             + "r.style.setProperty('--safe-bottom','" + insetBottomDp + "px');"
             + "r.style.setProperty('--safe-left','" + insetLeftDp + "px');"
             + "r.setAttribute('data-radar-native-app','edge-to-edge');"
+            + "r.setAttribute('data-radar-app-version','" + APP_VERSION_NAME + "');"
             + "r.setAttribute('data-radar-form-factor','" + (tablet ? "tablet" : "mobile") + "');"
             + "})();";
         webView.post(new Runnable() {
@@ -391,6 +402,22 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    private void invalidateStaleWebCache(boolean onColdStart) {
+        if (webView == null) return;
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            int lastVersion = prefs.getInt(KEY_LAST_VERSION_CODE, 0);
+            if (lastVersion != APP_VERSION_CODE) {
+                webView.clearCache(true);
+                webView.clearHistory();
+                prefs.edit().putInt(KEY_LAST_VERSION_CODE, APP_VERSION_CODE).apply();
+            } else if (onColdStart) {
+                webView.clearCache(true);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void loadRadarPortal() {
@@ -449,6 +476,24 @@ public class MainActivity extends Activity {
 
     public class RadarNativeBridge {
         @JavascriptInterface
+        public String getAppVersion() {
+            return APP_VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public void forceReload() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView != null) {
+                        webView.clearCache(true);
+                        webView.reload();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void notify(String title, String message) {
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -489,6 +534,14 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(outState);
         if (webView != null) {
             webView.saveState(outState);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (offlineOverlay != null && offlineOverlay.getVisibility() == View.VISIBLE && isNetworkAvailable()) {
+            loadRadarPortal();
         }
     }
 

@@ -100,9 +100,9 @@ function compileAndLinkResources() {
       "--target-sdk-version",
       "35",
       "--version-code",
-      "303",
+      "310",
       "--version-name",
-      "3.0.3",
+      "3.1.0",
       ...flatFiles
     ],
     { stdio: "inherit" }

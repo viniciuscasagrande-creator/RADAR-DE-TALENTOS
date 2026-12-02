@@ -428,16 +428,21 @@ export async function testApiConnectorLive(db, connectorId = 'all', { fetcher = 
           checkedAt
         };
       }
-      const r = await fetcher('https://open.spotify.com/artist/7MiDcPa6yzV3Lev0lSq71I', {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
+      const sampleSp = db
+        ?.prepare("SELECT url FROM commercial_accounts WHERE network = 'Spotify' AND url LIKE 'https://open.spotify.com/artist/%' AND url NOT LIKE '%00000%' LIMIT 1")
+        .get()?.url || 'https://open.spotify.com/artist/7FNnA9vBm6EKceENgCGRMb';
+      const r = await fetcher(sampleSp, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
         signal: AbortSignal.timeout(8000)
       });
+      const spHtml = r.ok ? await r.text().catch(() => '') : '';
+      const mLis = /([\d.,]+)\s*(?:monthly listeners|ouvintes mensais)/i.exec(spHtml);
       return {
         id,
         ok: r.ok,
         latencyMs: Math.round(performance.now() - t0),
         httpStatus: r.status,
-        detail: r.ok ? 'Spotify Web Oficial acessível (200 OK)' : `HTTP ${r.status}`,
+        detail: r.ok ? (mLis?.[1] ? `Spotify Web Oficial OK · Amostra: ${mLis[1]} ouvintes mensais` : 'Spotify Web Oficial acessível (200 OK)') : `HTTP ${r.status}`,
         checkedAt
       };
     }
@@ -472,16 +477,18 @@ export async function testApiConnectorLive(db, connectorId = 'all', { fetcher = 
       };
     }
     if (id === 'musicbrainz') {
-      const r = await fetcher('https://musicbrainz.org/ws/2/artist/7b6b289c-80e6-4918-b592-21899a4a9573?fmt=json', {
+      const r = await fetcher('https://musicbrainz.org/ws/2/artist/?query=artist:%22Gusttavo%20Lima%22&limit=1&fmt=json', {
         headers: { 'User-Agent': process.env.RADAR_WIKIDATA_USER_AGENT || 'RadarDeTalentos/1.0 (https://radardetalentos.net.br)' },
         signal: AbortSignal.timeout(8000)
       });
+      const mbJson = r.ok ? await r.json().catch(() => null) : null;
+      const firstMb = mbJson?.artists?.[0]?.name || '';
       return {
         id,
         ok: r.ok,
         latencyMs: Math.round(performance.now() - t0),
         httpStatus: r.status,
-        detail: r.ok ? 'MusicBrainz WS/2 respondendo normalmente (200 OK)' : `HTTP ${r.status}`,
+        detail: r.ok ? `MusicBrainz WS/2 OK${firstMb ? ` · Consulta: ${firstMb}` : ' (200 OK)'}` : `HTTP ${r.status}`,
         checkedAt
       };
     }

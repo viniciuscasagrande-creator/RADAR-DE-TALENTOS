@@ -224,7 +224,7 @@ export function createRadarServer({
 
       const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
       const isLocalRequest = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
-      if (!isLocalRequest && process.env.RADAR_ALLOW_EXTERNAL !== '1') {
+      if (!isLocalRequest && process.env.RADAR_BLOCK_EXTERNAL === '1') {
         if (path.startsWith('/api/')) {
           res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ error: 'Acesso externo temporariamente bloqueado para manutenção e validação interna.' }));
@@ -1224,6 +1224,35 @@ export function createRadarServer({
       if (path.includes('\\') || path.includes('\0')) {
         res.writeHead(400).end();
         return;
+      }
+
+      // Em acesso externo (produção pública), páginas internas exigem sessão ativa — redireciona direto para /login.html (camada neutra pré-inauguração)
+      const isProtectedHtmlPage =
+        (path === '/' || path.endsWith('.html')) &&
+        !['/login.html', '/terms.html', '/privacy.html'].includes(path);
+      if (!isLocalRequest && isProtectedHtmlPage && database) {
+        let hasValidSession = false;
+        try {
+          const cookieHeader = String(req.headers?.cookie || '');
+          const mTok = /(?:^|;\s*)radar_session=([^;\s]+)/.exec(cookieHeader);
+          const tok = mTok ? decodeURIComponent(mTok[1]) : '';
+          if (tok) {
+            const nowIso = new Date().toISOString();
+            const sessRow = database
+              .prepare('SELECT token FROM radar_sessions WHERE token = ? AND expires_at > ? LIMIT 1')
+              .get(tok, nowIso);
+            hasValidSession = Boolean(sessRow?.token);
+          }
+        } catch {}
+        if (!hasValidSession) {
+          const nextParam = path && path !== '/' ? `?next=${encodeURIComponent(req.url || path)}` : '';
+          res.writeHead(302, {
+            Location: `/login.html${nextParam}`,
+            'Cache-Control': 'no-store'
+          });
+          res.end();
+          return;
+        }
       }
 
       const file = resolve(dist, path === '/' ? (eventsOnly && !combinedDashboard ? 'events.html' : 'index.html') : '.' + path);

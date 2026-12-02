@@ -1822,7 +1822,7 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
             observed_on: null,
             collected_at: nowIso,
             source: 'TikTok Web Oficial',
-            status: 'pending_source',
+            status: 'error',
             status_detail: 'Sem retorno público nesta tentativa; aguardando próximo ciclo'
           });
         } catch {}

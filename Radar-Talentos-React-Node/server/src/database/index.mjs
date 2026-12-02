@@ -18,7 +18,7 @@ export function openDatabase(filename = databasePath()) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new DatabaseSync(filename);
   try {
-    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 30000;');
     try { db.exec('PRAGMA journal_mode = WAL;'); } catch {}
     db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name TEXT PRIMARY KEY NOT NULL,
@@ -28,6 +28,11 @@ export function openDatabase(filename = databasePath()) {
     for (const name of readdirSync(migrationsDirectory).filter(name => /^\d+_.*\.sql$/.test(name)).sort()) {
       const sql = readFileSync(new URL(name, migrationsDirectory), 'utf8');
       const checksum = createHash('sha256').update(sql).digest('hex');
+      const preApplied = db.prepare('SELECT checksum FROM schema_migrations WHERE name = ?').get(name);
+      if (preApplied) {
+        if (preApplied.checksum !== checksum) throw new Error('Migração já aplicada foi alterada: ' + name);
+        continue;
+      }
       db.exec('BEGIN IMMEDIATE');
       try {
         const applied = db.prepare('SELECT checksum FROM schema_migrations WHERE name = ?').get(name);

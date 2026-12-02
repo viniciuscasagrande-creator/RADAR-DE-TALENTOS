@@ -3323,15 +3323,15 @@
         }
       }
 
-      const W = 960;
-      const H = 290;
-      const padL = 64;
-      const padR = 18;
-      const padT = 18;
-      const padB = 64;
+      const W = 1120;
+      const H = 195;
+      const padL = 62;
+      const padR = 16;
+      const padT = 10;
+      const padB = 34;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico comparativo das 5 APIs por artista' });
+      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet', class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico comparativo das 5 APIs por artista' });
 
       // Grade horizontal Y
       for (let i = 0; i <= 4; i++) {
@@ -3379,10 +3379,10 @@
         const shortNm = a.name.length > 14 ? a.name.slice(0, 13) + '…' : a.name;
         const xLbl = makeSvg('text', {
           x: gx + groupW / 2,
-          y: padT + plotH + 16,
+          y: padT + plotH + 14,
           'text-anchor': 'middle',
           fill: a.id === (selectedFilterArtistId || activeFichaTalentId) ? '#e9d5ff' : '#cbd5e1',
-          'font-size': '10',
+          'font-size': '10.5',
           'font-weight': a.id === (selectedFilterArtistId || activeFichaTalentId) ? '700' : '500'
         });
         xLbl.textContent = shortNm;
@@ -3391,7 +3391,7 @@
         const totalSum = activeNets.reduce((acc, n) => acc + Number(a.media?.[n]?.value || 0), 0);
         const sumLbl = makeSvg('text', {
           x: gx + groupW / 2,
-          y: padT + plotH + 30,
+          y: padT + plotH + 26,
           'text-anchor': 'middle',
           fill: '#94a3b8',
           'font-size': '9.5'
@@ -3443,15 +3443,15 @@
         return;
       }
 
-      const W = 960;
-      const H = 270;
-      const padL = 66;
-      const padR = 24;
-      const padT = 18;
-      const padB = 40;
+      const W = 1120;
+      const H = 190;
+      const padL = 62;
+      const padR = 20;
+      const padT = 12;
+      const padB = 26;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': `Evolução histórica de ${artistName}` });
+      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet', class: 'studio-adv-svg', role: 'img', 'aria-label': `Evolução histórica de ${artistName}` });
 
       for (let i = 0; i <= 4; i++) {
         const ratio = i / 4;
@@ -3508,30 +3508,30 @@
       return;
     }
     const maxAbsPct = Math.max(1, ...growthItems.map(x => Math.abs(x.meta.relevantGrowthPct)));
-    const rowH = 30;
-    const W = 960;
-    const H = Math.max(140, growthItems.length * rowH + 28);
+    const rowH = 24;
+    const W = 1120;
+    const H = Math.max(110, growthItems.length * rowH + 16);
     const labelW = 190;
-    const valW = 150;
+    const valW = 155;
     const barMaxW = W - labelW - valW - 24;
-    const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico de crescimento percentual por artista' });
+    const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet', class: 'studio-adv-svg studio-adv-svg-growth', role: 'img', 'aria-label': 'Gráfico de crescimento percentual por artista' });
 
     growthItems.forEach(({ artist: a, meta }, idx) => {
-      const y = 12 + idx * rowH;
+      const y = 8 + idx * rowH;
       const pct = meta.relevantGrowthPct;
       const g = makeSvg('g', { style: 'cursor:pointer' });
       g.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
 
-      const nm = makeSvg('text', { x: labelW - 10, y: y + 16, 'text-anchor': 'end', fill: '#f8fafc', 'font-size': '11', 'font-weight': '600' });
+      const nm = makeSvg('text', { x: labelW - 10, y: y + 14, 'text-anchor': 'end', fill: '#f8fafc', 'font-size': '10.5', 'font-weight': '600' });
       nm.textContent = a.name.length > 22 ? a.name.slice(0, 21) + '…' : a.name;
       g.append(nm);
 
-      g.append(makeSvg('rect', { x: labelW, y: y + 5, width: barMaxW, height: 14, rx: 7, fill: '#231f33' }));
+      g.append(makeSvg('rect', { x: labelW, y: y + 4, width: barMaxW, height: 12, rx: 6, fill: '#231f33' }));
       const fillW = Math.max(6, (Math.abs(pct) / maxAbsPct) * barMaxW);
       const fillCol = pct >= 0 ? '#22c55e' : '#ef4444';
-      g.append(makeSvg('rect', { x: labelW, y: y + 5, width: fillW, height: 14, rx: 7, fill: fillCol }));
+      g.append(makeSvg('rect', { x: labelW, y: y + 4, width: fillW, height: 12, rx: 6, fill: fillCol }));
 
-      const valTxt = makeSvg('text', { x: labelW + barMaxW + 10, y: y + 16, fill: pct >= 0 ? '#4ade80' : '#f87171', 'font-size': '11', 'font-weight': '700' });
+      const valTxt = makeSvg('text', { x: labelW + barMaxW + 10, y: y + 14, fill: pct >= 0 ? '#4ade80' : '#f87171', 'font-size': '10.5', 'font-weight': '700' });
       const absTxt = meta.relevantGrowthAbs > -99999999 ? ` (${signedCompact(meta.relevantGrowthAbs)})` : '';
       valTxt.textContent = `${pct > 0 ? '+' : ''}${pct.toFixed(1).replace('.', ',')}%${absTxt}`;
       g.append(valTxt);

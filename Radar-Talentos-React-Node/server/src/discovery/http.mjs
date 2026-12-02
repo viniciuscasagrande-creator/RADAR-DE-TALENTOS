@@ -1687,7 +1687,11 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
            LEFT JOIN monitored_watchlist wl ON wl.talent_id = t.id
            WHERE t.blocked = 0
              AND ca.url LIKE '%instagram.com/%'
-             AND (mc.collected_at IS NULL OR mc.collected_at < ?)
+             AND (
+               mc.collected_at IS NULL
+               OR mc.status IN ('pending_source', 'pending_auth')
+               OR mc.collected_at < ?
+             )
            ORDER BY has_ig_val ASC, wl_prio ASC, last_ig_at ASC
            LIMIT 4`
         )
@@ -1753,14 +1757,20 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
       .prepare(
         `SELECT DISTINCT t.id, t.name, ca.url,
                 COALESCE(mc.collected_at, '') AS last_tt_at,
-                CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_tt_val
+                CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_tt_val,
+                CASE WHEN wl.talent_id IS NOT NULL THEN 0 ELSE 1 END AS wl_prio
          FROM talents t
          JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'TikTok'
          LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'TikTok' AND mc.metric = 'followers'
+         LEFT JOIN monitored_watchlist wl ON wl.talent_id = t.id
          WHERE t.blocked = 0
            AND ca.url LIKE '%tiktok.com/%'
-           AND (mc.collected_at IS NULL OR mc.collected_at < ?)
-         ORDER BY has_tt_val ASC, last_tt_at ASC
+           AND (
+             mc.collected_at IS NULL
+             OR mc.status IN ('pending_source', 'pending_auth')
+             OR mc.collected_at < ?
+           )
+         ORDER BY has_tt_val ASC, wl_prio ASC, last_tt_at ASC
          LIMIT 3`
       )
       .all(twelveHoursAgoIso);

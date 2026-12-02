@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { openDatabase } from '../server/src/database/index.mjs';
 import { createRadarServer } from '../server/src/app.mjs';
+import { syncAllMenusData } from '../server/src/menu-integration.mjs';
 import {
   openIncubatorDatabase,
   sweepSubThresholdFromProduction,
@@ -158,5 +162,44 @@ test('Endpoints HTTP da Incubadora (/api/incubator/status, sweep, promote, expor
     await new Promise(resolve => server.close(resolve));
     radarDb.close();
     incDb.close();
+  }
+});
+
+test('syncAllMenusData não falha com FK nem reinsere talento do catálogo arquivado na Incubadora', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-inc-sync-'));
+  const incPath = path.join(tmpDir, 'incubator.sqlite');
+  const prevEnv = process.env.RADAR_INCUBATOR_PATH;
+  process.env.RADAR_INCUBATOR_PATH = incPath;
+
+  const radarDb = openDatabase(':memory:');
+  const incDb = openIncubatorDatabase(incPath);
+  try {
+    syncAllMenusData(radarDb, null, { seedOperationalMetrics: false });
+    const targetId = 't-henrique-fogaca';
+    assert.ok(radarDb.prepare('SELECT id FROM talents WHERE id = ?').get(targetId));
+
+    // Atribui métrica <= 100k para que o artista do catálogo seja arquivado na Incubadora
+    radarDb
+      .prepare(
+        `INSERT OR REPLACE INTO metric_current(account_id, talent_id, network, metric, value, observed_on, collected_at, source, status)
+         VALUES ('t-henrique-fogaca-in', ?, 'Instagram', 'followers', 42000, '2026-12-01', '2026-12-01T12:00:00.000Z', 'Teste', 'available')`
+      )
+      .run(targetId);
+
+    const sweep = sweepSubThresholdFromProduction(radarDb, incDb, { force: true });
+    assert.ok(sweep.archived.some(a => a.talentId === targetId));
+    assert.equal(radarDb.prepare('SELECT id FROM talents WHERE id = ?').get(targetId), undefined);
+
+    // Reexecutar syncAllMenusData não pode lançar FOREIGN KEY constraint failed nem reinserir o incubado
+    const res = syncAllMenusData(radarDb, null, { seedOperationalMetrics: false });
+    assert.equal(res.ok, true);
+    assert.equal(radarDb.prepare('SELECT id FROM talents WHERE id = ?').get(targetId), undefined);
+    assert.equal(radarDb.prepare('SELECT talent_id FROM talent_metadata WHERE talent_id = ?').get(targetId), undefined);
+  } finally {
+    radarDb.close();
+    incDb.close();
+    if (prevEnv === undefined) delete process.env.RADAR_INCUBATOR_PATH;
+    else process.env.RADAR_INCUBATOR_PATH = prevEnv;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

@@ -1854,12 +1854,13 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
   const findSub = radarDb.prepare('SELECT id FROM submodalities WHERE modality_id = ? AND name = ?');
   const insSub = radarDb.prepare('INSERT OR IGNORE INTO talent_submodalities(talent_id, modality_id, submodality_id) VALUES (?, ?, ?)');
 
+  const incubated = getIncubatedIdsAndNames();
   const allSeedTalents = [
     ...REAL_BRAZILIAN_TALENTS_100,
     ...Object.entries(VERIFIED_MULTI_SOURCE_PROFILES)
       .filter(([id]) => !REAL_BRAZILIAN_TALENTS_100.some(t => t.id === id))
       .map(([id, v]) => ({ id, name: v.name || id, type: 'person', catName: v.catName || 'Cantores', mod: v.mod || 'shows', subName: v.subName || 'Pop', slug: v.slug || id.replace(/^t-/, '') }))
-  ];
+  ].filter(t => !incubated.ids.has(t.id) && !incubated.names.has(String(t.name || '').toLowerCase().trim()));
 
   // Mapa canônico de categorias para corrigir eventuais classificações incorretas (ex.: Menos é Mais, Pedro Sampaio, Flávio Andradde, Raphael Ghanem)
   const canonicalCategoryOverrides = {
@@ -1879,14 +1880,10 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
     't-tata-werneck': 'Humoristas'
   };
 
-  const incubated = getIncubatedIdsAndNames();
   let talentsEnsured = 0;
   radarDb.exec('BEGIN IMMEDIATE');
   try {
     for (const t of allSeedTalents) {
-      if (incubated.ids.has(t.id) || incubated.names.has(String(t.name || '').toLowerCase().trim())) {
-        continue;
-      }
       const res = insTalent.run(t.id, t.name, t.type || 'person');
       if (res.changes > 0) talentsEnsured++;
       const targetCat = canonicalCategoryOverrides[t.id] || t.catName;
@@ -1990,9 +1987,11 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
   let socialSeriesSynced = 0;
   let regionalReportsSynced = 0;
 
+  const existsTalent = radarDb.prepare('SELECT 1 FROM talents WHERE id = ?');
   radarDb.exec('BEGIN IMMEDIATE');
   try {
     for (const t of allSeedTalents) {
+      if (!existsTalent.get(t.id)) continue;
       const verified = VERIFIED_MULTI_SOURCE_PROFILES[t.id];
       const genres = verified?.genres ?? (t.subName ? [t.subName] : []);
       upsertMeta.run(
@@ -2331,9 +2330,9 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
           });
           if (net === 'YouTube') youtubeMetricsSynced++;
         } else {
-          // Não sobrescreve se já houver métrica real coletada
+          // Não sobrescreve se já houver linha em metric_current (preserva métricas coletadas e cooldown de tentativas recentes)
           const cur = radarDb.prepare('SELECT value, status FROM metric_current WHERE account_id = ? AND metric = ?').get(finalAccId, metric);
-          if (!cur || cur.value == null) {
+          if (!cur) {
             upsertMetricCurrent(radarDb, {
               account_id: finalAccId,
               talent_id: t.id,

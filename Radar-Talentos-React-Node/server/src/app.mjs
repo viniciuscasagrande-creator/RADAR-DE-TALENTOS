@@ -117,6 +117,10 @@ function isTrustedProxyAddress(addr = '') {
 export function resolveClientIp(req) {
   const remote = req.socket?.remoteAddress || 'unknown';
   if (process.env.RADAR_TRUST_PROXY !== '0' && isTrustedProxyAddress(remote)) {
+    const cfIp = req.headers?.['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim() && cfIp.trim().length <= 64) {
+      return cfIp.trim();
+    }
     const xff = req.headers?.['x-forwarded-for'];
     if (typeof xff === 'string' && xff.trim()) {
       const first = xff.split(',')[0].trim();

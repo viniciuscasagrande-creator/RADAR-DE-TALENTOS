@@ -137,8 +137,8 @@ function renderConnectedApisPanel(host,d,disc){
         body:JSON.stringify({connectorId:'all'})
       });
       const data=await r.json().catch(()=>({}));
-      if($('ac-status'))$('ac-status').textContent=data.detail||'Ciclo completo executado.';
-      await load();
+      if($('ac-status'))$('ac-status').textContent=data.detail||data.error||'Ciclo completo executado.';
+      await refresh();
     }finally{
       triggerAllBtn.disabled=false;
       triggerAllBtn.textContent='⚡ Acionar todas agora';
@@ -219,9 +219,10 @@ function renderConnectedApisPanel(host,d,disc){
     if(prevProbe){
       liveBox.hidden=false;
       liveBox.classList.add(prevProbe.ok?'is-ok':'is-err');
+      const prevMsg=prevProbe.detail||prevProbe.error||(prevProbe.ok?'Concluído':'Falha na solicitação');
       liveBox.textContent=prevProbe.type==='test'
-        ?`${prevProbe.ok?'✓':'✗'} ${prevProbe.detail}${prevProbe.latencyMs!=null?` (${prevProbe.latencyMs} ms)`:''}`
-        :`${prevProbe.ok?'⚡':'✗'} ${prevProbe.detail}`;
+        ?`${prevProbe.ok?'✓':'✗'} ${prevMsg}${prevProbe.latencyMs!=null?` (${prevProbe.latencyMs} ms)`:''}`
+        :`${prevProbe.ok?'⚡':'✗'} ${prevMsg}`;
     }else{
       liveBox.hidden=true;
     }
@@ -245,10 +246,11 @@ function renderConnectedApisPanel(host,d,disc){
           body:JSON.stringify({connectorId:conn.id})
         });
         const res=await r.json().catch(()=>({ok:false,detail:'Erro na resposta'}));
-        apiProbeResults.set(conn.id,{type:'test',...res});
+        const testMsg=res.detail||res.error||(res.ok?'Operacional':'Erro na resposta');
+        apiProbeResults.set(conn.id,{type:'test',...res,detail:testMsg});
         liveBox.hidden=false;
         liveBox.className='ac-api-live-msg '+(res.ok?'is-ok':'is-err');
-        liveBox.textContent=`${res.ok?'✓':'✗'} ${res.detail}${res.latencyMs!=null?` (${res.latencyMs} ms)`:''}`;
+        liveBox.textContent=`${res.ok?'✓':'✗'} ${testMsg}${res.latencyMs!=null?` (${res.latencyMs} ms)`:''}`;
       }finally{
         btnTest.disabled=false;
         btnTest.textContent=orig;
@@ -272,12 +274,13 @@ function renderConnectedApisPanel(host,d,disc){
             body:JSON.stringify({connectorId:conn.id})
           });
           const res=await r.json().catch(()=>({ok:false,detail:'Falha ao acionar'}));
-          apiProbeResults.set(conn.id,{type:'trigger',...res});
+          const trigMsg=res.detail||res.error||(res.ok?'Concluído':'Falha ao acionar');
+          apiProbeResults.set(conn.id,{type:'trigger',...res,detail:trigMsg});
           liveBox.hidden=false;
           liveBox.className='ac-api-live-msg '+(res.ok?'is-ok':'is-err');
-          liveBox.textContent=`${res.ok?'⚡':'✗'} ${res.detail||res.error||'Concluído'}`;
-          if($('ac-status')&&res.detail)$('ac-status').textContent=`⚡ ${conn.name}: ${res.detail}`;
-          await load();
+          liveBox.textContent=`${res.ok?'⚡':'✗'} ${trigMsg}`;
+          if($('ac-status'))$('ac-status').textContent=`${res.ok?'⚡':'✗'} ${conn.name}: ${trigMsg}`;
+          await refresh();
         }finally{
           btnRun.disabled=false;
           btnRun.textContent='▶ Acionar agora';

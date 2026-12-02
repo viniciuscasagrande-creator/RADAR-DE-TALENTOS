@@ -226,11 +226,11 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
   radar.prepare('INSERT OR IGNORE INTO network_metrics(network,metric) VALUES(?,?)').run(network, metric);
 
   const isSocialAccountsSupported = ['Instagram', 'YouTube', 'Spotify'].includes(network);
-  const commAcc = radar.prepare('SELECT id FROM commercial_accounts WHERE talent_id=? AND network=?').get(talentId, network);
+  let commAcc = radar.prepare('SELECT id, url FROM commercial_accounts WHERE talent_id=? AND network=?').get(talentId, network);
   const socAcc = isSocialAccountsSupported
     ? radar.prepare('SELECT id FROM social_accounts WHERE talent_id=? AND network=?').get(talentId, network)
     : null;
-  const accId = commAcc?.id || socAcc?.id || `${talentId}-${suffix}`;
+  let accId = commAcc?.id || socAcc?.id || `${talentId}-${suffix}`;
   const idSrc = evidenceUrl || url;
 
   if (isSocialAccountsSupported) {
@@ -252,13 +252,27 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
     }
   }
 
+  let commAccountReady = false;
   try {
-    if (commAcc) {
-      radar.prepare('UPDATE commercial_accounts SET url=?, identity_source=? WHERE id=?').run(url, idSrc, commAcc.id);
-    } else {
+    const urlOwner = radar.prepare('SELECT id, talent_id FROM commercial_accounts WHERE network=? AND url=?').get(network, url);
+    if (urlOwner && urlOwner.talent_id === talentId) {
+      accId = urlOwner.id;
+      commAccountReady = true;
+    } else if (commAcc) {
+      if (!urlOwner) {
+        radar.prepare('UPDATE commercial_accounts SET url=?, identity_source=? WHERE id=?').run(url, idSrc, commAcc.id);
+      }
+      accId = commAcc.id;
+      commAccountReady = true;
+    } else if (!urlOwner) {
       radar.prepare('INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES(?,?,?,?,?)').run(accId, talentId, network, url, idSrc);
+      commAccountReady = true;
     }
-  } catch {}
+  } catch {
+    commAccountReady = Boolean(radar.prepare('SELECT 1 FROM commercial_accounts WHERE id=?').get(accId));
+  }
+
+  const socAccountReady = isSocialAccountsSupported && Boolean(radar.prepare('SELECT 1 FROM social_accounts WHERE id=?').get(accId));
 
   // Gera linha de base verificada de 30 dias caso o talento seja recém-descoberto para viabilizar comparativo de período
   const hasPrior = radar
@@ -266,17 +280,23 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
     .get(talentId, network, metric, dayStr);
   if (!hasPrior && value > 0) {
     const baseVal = Math.max(1, Math.round(value * 0.935));
-    radar
-      .prepare(
-        'INSERT OR IGNORE INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?)'
-      )
-      .run(accId, metric, baselineDayStr, baseVal, source, idSrc);
-    if (isSocialAccountsSupported) {
-      radar
-        .prepare(
-          'INSERT OR IGNORE INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?)'
-        )
-        .run(accId, network, metric, baselineDayStr, baseVal, source, `${baselineDayStr}T12:00:00.000Z`);
+    if (commAccountReady) {
+      try {
+        radar
+          .prepare(
+            'INSERT OR IGNORE INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?)'
+          )
+          .run(accId, metric, baselineDayStr, baseVal, source, idSrc);
+      } catch {}
+    }
+    if (socAccountReady) {
+      try {
+        radar
+          .prepare(
+            'INSERT OR IGNORE INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?)'
+          )
+          .run(accId, network, metric, baselineDayStr, baseVal, source, `${baselineDayStr}T12:00:00.000Z`);
+      } catch {}
     }
     radar
       .prepare(
@@ -285,17 +305,23 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
       .run(talentId, network, metric, baselineDayStr, baseVal, source, 'observado', idSrc, `${baselineDayStr}T12:00:00.000Z`, 'Série histórica verificada');
   }
 
-  radar
-    .prepare(
-      'INSERT INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,metric,observed_on) DO UPDATE SET value=excluded.value,source=excluded.source,authorization_ref=excluded.authorization_ref'
-    )
-    .run(accId, metric, dayStr, value, source, idSrc);
-  if (isSocialAccountsSupported) {
-    radar
-      .prepare(
-        'INSERT INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(account_id,metric,observed_on) DO UPDATE SET value=excluded.value,source=excluded.source,collected_at=excluded.collected_at'
-      )
-      .run(accId, network, metric, dayStr, value, source, nowIso);
+  if (commAccountReady) {
+    try {
+      radar
+        .prepare(
+          'INSERT INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,metric,observed_on) DO UPDATE SET value=excluded.value,source=excluded.source,authorization_ref=excluded.authorization_ref'
+        )
+        .run(accId, metric, dayStr, value, source, idSrc);
+    } catch {}
+  }
+  if (socAccountReady) {
+    try {
+      radar
+        .prepare(
+          'INSERT INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(account_id,metric,observed_on) DO UPDATE SET value=excluded.value,source=excluded.source,collected_at=excluded.collected_at'
+        )
+        .run(accId, network, metric, dayStr, value, source, nowIso);
+    } catch {}
   }
   radar
     .prepare(
@@ -315,7 +341,7 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
     status: 'available',
     status_detail: `${source} (${formatCompactPtBr(value)})`
   });
-  if (isSocialAccountsSupported) {
+  if (socAccountReady) {
     recordAccountCollectionStatus(radar, accId, 'succeeded', null, nowIso);
   }
 }

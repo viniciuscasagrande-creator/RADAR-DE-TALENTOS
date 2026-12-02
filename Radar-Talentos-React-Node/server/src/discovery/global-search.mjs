@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {configureSource,ingest,detail,profileUrl} from './engine.mjs';
+import {fetchInstagramBusinessDiscovery,getInstagramOAuthPublicStatus} from '../instagram-oauth.mjs';
 const WIKI='wikidata-cc0', MB='musicbrainz-cc0', BRAVE='brave-search';
 const license={ [WIKI]:'https://www.wikidata.org/wiki/Wikidata:Licensing', [MB]:'https://musicbrainz.org/doc/About/Data_License', [BRAVE]:'https://api.search.brave.com/app/documentation/web-search/get-started' };
 export const FREE_MOTOR_CAPABILITIES={
@@ -272,9 +273,39 @@ export function crossValidateIdentity({name,wikidata=[],musicbrainz=[],braveProf
  return {artist:name,profiles,networks:networksCovered,crossValidatedCount:profiles.filter(p=>p.verified_cross_source).length};
 }
 
-export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBrainzLive=false,braveKey=process.env.BRAVE_SEARCH_API_KEY}={}){
- const q=queryText(query);const candidates=local(db,"SELECT id,name,status FROM candidates WHERE status!='rejected'",q);const registered=local(radar,'SELECT id,name FROM talents WHERE blocked=0',q);
+export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBrainzLive=false,braveKey=process.env.BRAVE_SEARCH_API_KEY,instagramLookup=null}={}){
+ const rawQ=queryText(query);
+ const igDirectHandleMatch=/^@([A-Za-z0-9_.]{2,30})$/.exec(rawQ)||/instagram\.com\/@?([A-Za-z0-9_.]{2,30})(?:[/?#]|$)/i.exec(rawQ);
+ let q=rawQ;
+ let instagramDirect=null;
+ const canQueryIg=Boolean(instagramLookup)||(fetcher===fetch&&getInstagramOAuthPublicStatus().readyForCollection);
+ if(igDirectHandleMatch?.[1]&&canQueryIg){
+  const handle=igDirectHandleMatch[1].toLowerCase();
+  try{
+   const bd=instagramLookup?await instagramLookup(handle):await fetchInstagramBusinessDiscovery(handle,{fetcher,trackQuota:true});
+   if(bd&&Number.isFinite(Number(bd.followersCount))){
+    const cleanUser=String(bd.username||handle).replace(/^@+/,'');
+    instagramDirect={
+     username:cleanUser,
+     name:String(bd.name||`@${cleanUser}`).trim(),
+     followersCount:Number(bd.followersCount),
+     mediaCount:Number.isFinite(Number(bd.mediaCount))?Number(bd.mediaCount):null,
+     url:`https://instagram.com/${cleanUser}`,
+     source:bd.source||'Meta Graph API v21.0 (Business Discovery)'
+    };
+    if(instagramDirect.name&&!instagramDirect.name.startsWith('@')&&instagramDirect.name.length>=2){
+     q=instagramDirect.name;
+    }else{
+     q=cleanUser;
+    }
+   }
+  }catch{}
+ }
+ const candidates=local(db,"SELECT id,name,status FROM candidates WHERE status!='rejected'",q);const registered=local(radar,'SELECT id,name FROM talents WHERE blocked=0',q);
  const localProfiles=[];
+ if(instagramDirect){
+  localProfiles.push({network:'Instagram',url:instagramDirect.url,source:'instagram-business-discovery'});
+ }
  if(radar&&registered.length){
   try{
    for(const reg of registered.slice(0,5)){
@@ -289,7 +320,7 @@ export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBra
    }
   }catch{}
  }
- const result={query:q,registered,candidates,external:[],musicbrainz:[],brave:{status:'not_configured',profiles:[],web_results:[]},crossValidation:null,capabilities:FREE_MOTOR_CAPABILITIES,sources:{local:'ok',wikidata:'not_run',musicbrainz:'not_imported',brave:'not_configured'},coverage:'partial'};
+ const result={query:rawQ,resolvedQuery:q,instagramDirect,registered,candidates,external:[],musicbrainz:[],brave:{status:'not_configured',profiles:[],web_results:[]},crossValidation:null,capabilities:FREE_MOTOR_CAPABILITIES,sources:{local:'ok',wikidata:'not_run',musicbrainz:'not_imported',brave:'not_configured',instagram:instagramDirect?'ok':'not_run'},coverage:'partial'};
  const configured=db.prepare('SELECT enabled FROM sources WHERE id=?').get(WIKI);
  if(db.prepare('SELECT 1 FROM sources WHERE id=? AND enabled=1').get(MB))result.sources.musicbrainz='local_index';
  if(configured&&!configured.enabled){result.sources.wikidata='disabled';return result;}
@@ -359,6 +390,46 @@ export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBra
     }catch{
      result.sources.deezer='unavailable';
     }
+   }
+   // Se ainda não encontramos perfil do Instagram e o Meta Graph API está ativo, testa o @handle provável do nome buscado
+   const hasIgAlready=localProfiles.some(p=>p.network==='Instagram')||result.external.some(e=>(e.profiles||[]).some(p=>p.network==='Instagram'))||result.brave.profiles.some(p=>p.network==='Instagram');
+   if(!instagramDirect&&!hasIgAlready&&canQueryIg){
+    const slug=norm(q).replace(/\s+/g,'');
+    if(slug.length>=4&&slug.length<=30){
+     try{
+      const bd=instagramLookup?await instagramLookup(slug):await fetchInstagramBusinessDiscovery(slug,{fetcher,trackQuota:true});
+      const bdNorm=norm(bd?.name||'');
+      const qNorm=norm(q);
+      if(bd&&Number.isFinite(Number(bd.followersCount))&&(bdNorm===qNorm||bdNorm.includes(qNorm)||qNorm.includes(bdNorm)||String(bd.username||'').toLowerCase()===slug)){
+       const cleanUser=String(bd.username||slug).replace(/^@+/,'');
+       instagramDirect={
+        username:cleanUser,
+        name:String(bd.name||q).trim(),
+        followersCount:Number(bd.followersCount),
+        mediaCount:Number.isFinite(Number(bd.mediaCount))?Number(bd.mediaCount):null,
+        url:`https://instagram.com/${cleanUser}`,
+        source:bd.source||'Meta Graph API v21.0 (Business Discovery)'
+       };
+       result.instagramDirect=instagramDirect;
+       result.sources.instagram='ok';
+       localProfiles.push({network:'Instagram',url:instagramDirect.url,source:'instagram-business-discovery'});
+      }
+     }catch{}
+    }
+   }
+   if(instagramDirect){
+    const igCard={
+     external_id:`ig:${instagramDirect.username}`,
+     name:instagramDirect.name,
+     country:'BR',
+     description:`Instagram Oficial @${instagramDirect.username} · ${Number(instagramDirect.followersCount).toLocaleString('pt-BR')} seguidores verificados (Meta Graph API)`,
+     evidence_url:instagramDirect.url,
+     profiles:[{network:'Instagram',url:instagramDirect.url,observations:[{metric:'followers',value:instagramDirect.followersCount}]}],
+     state:'pending_identity',
+     source:'instagram-business-discovery',
+     candidate_id:null
+    };
+    result.external=[igCard,...result.external];
    }
    result.crossValidation=crossValidateIdentity({name:q,wikidata:result.external,musicbrainz:result.musicbrainz,braveProfiles:result.brave.profiles,localProfiles});
  return result;

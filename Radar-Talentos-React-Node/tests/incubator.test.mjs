@@ -203,3 +203,45 @@ test('syncAllMenusData não falha com FK nem reinsere talento do catálogo arqui
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Regra multi-mídia > 100k via @handle Instagram promove artista preservando métricas < 100k de outras mídias (ex.: Camila Farani)', async () => {
+  const radarDb = openDatabase(':memory:');
+  const incDb = openIncubatorDatabase(':memory:');
+  try {
+    // Artista com apenas 99.900 inscritos no YouTube (abaixo de 100k), arquivada na Incubadora
+    seedArtist(radarDb, { id: 't-camila-farani', name: 'Camila Farani', reach: 99_900, network: 'YouTube', deezerId: 'UCtestcamila' });
+    const sweep = sweepSubThresholdFromProduction(radarDb, incDb, { force: true });
+    assert.equal(sweep.archivedCount, 1);
+    assert.equal(radarDb.prepare('SELECT id FROM talents WHERE id = ?').get('t-camila-farani'), undefined);
+
+    // Checagem silenciosa descobre @camilafarani no Instagram com 1.163.230 seguidores (> 100k)
+    const cycle = await runSilentIncubatorCheckCycle(radarDb, incDb, {
+      limit: 10,
+      force: true,
+      instagramLookup: async handle => {
+        assert.equal(handle, 'camilafarani');
+        return {
+          username: 'camilafarani',
+          name: 'Camila Farani',
+          followersCount: 1_163_230,
+          mediaCount: 5214,
+          source: 'Meta Graph API v21.0 (Business Discovery)'
+        };
+      }
+    });
+    assert.equal(cycle.promotedCount, 1);
+    assert.equal(cycle.promoted[0].talentId, 't-camila-farani');
+
+    // Artista volta para o Radar com Instagram (1.163.230) E mantém os 99.900 do YouTube (mídia abaixo de 100k preservada!)
+    assert.ok(radarDb.prepare('SELECT id FROM talents WHERE id = ?').get('t-camila-farani'));
+    const igMetric = radarDb.prepare("SELECT value FROM metric_current WHERE talent_id = ? AND network = 'Instagram' AND metric = 'followers'").get('t-camila-farani');
+    const ytMetric = radarDb.prepare("SELECT value FROM metric_current WHERE talent_id = ? AND network = 'YouTube'").get('t-camila-farani');
+    const igAccount = radarDb.prepare("SELECT url FROM commercial_accounts WHERE talent_id = ? AND network = 'Instagram'").get('t-camila-farani');
+    assert.equal(igMetric?.value, 1_163_230);
+    assert.equal(ytMetric?.value, 99_900);
+    assert.equal(igAccount?.url, 'https://instagram.com/camilafarani');
+  } finally {
+    radarDb.close();
+    incDb.close();
+  }
+});

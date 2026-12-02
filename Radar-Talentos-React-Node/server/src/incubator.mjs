@@ -4,9 +4,54 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { requirePersistentPair } from './persistence.mjs';
+import {
+  fetchInstagramBusinessDiscovery,
+  getInstagramOAuthPublicStatus,
+  canConsumeInstagramBackgroundQuota
+} from './instagram-oauth.mjs';
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const DEFAULT_INCUBATOR_THRESHOLD = 100_000;
+
+function normHandleText(s) {
+  return String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function extractInstagramHandle(accounts = [], fallbackName = '') {
+  for (const acc of accounts) {
+    if (acc?.network !== 'Instagram') continue;
+    const rawUrl = String(acc?.url || '').trim();
+    const mUrl = /instagram\.com\/@?([A-Za-z0-9_.]{1,30})(?:[/?#]|$)/i.exec(rawUrl);
+    if (mUrl?.[1] && !['p', 'reel', 'reels', 'stories', 'explore', 'accounts'].includes(mUrl[1].toLowerCase())) {
+      return { handle: mUrl[1].toLowerCase(), fromAccount: true };
+    }
+    const rawExt = String(acc?.external_id || '').trim().replace(/^@+/, '');
+    if (/^[A-Za-z0-9_.]{2,30}$/.test(rawExt)) {
+      return { handle: rawExt.toLowerCase(), fromAccount: true };
+    }
+  }
+  const slug = normHandleText(fallbackName).replace(/\s+/g, '');
+  if (slug.length >= 4 && slug.length <= 30) {
+    return { handle: slug, fromAccount: false };
+  }
+  return null;
+}
+
+function instagramNameMatchesTalent(bdName, bdUsername, talentName) {
+  const a = normHandleText(bdName);
+  const b = normHandleText(talentName);
+  if (!b) return false;
+  if (a && (a === b || a.includes(b) || b.includes(a))) return true;
+  const bSlug = b.replace(/\s+/g, '');
+  const uSlug = String(bdUsername || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (bSlug.length >= 6 && uSlug === bSlug) return true;
+  return false;
+}
 
 export function incubatorDatabasePath() {
   if (process.env.RADAR_INCUBATOR_PATH) {
@@ -533,12 +578,28 @@ export function sweepSubThresholdFromProduction(radarDb, incDb, { threshold = nu
   const talents = radarDb.prepare('SELECT id, name FROM talents WHERE blocked = 0 ORDER BY name').all();
   const archived = [];
 
+  const igReady = !force && getInstagramOAuthPublicStatus().readyForCollection;
   for (const t of talents) {
     const reach = computeTalentMaxReach(radarDb, t.id);
     if (!reach.hasAnyMetric) continue;
+    // Regra multi-mídia: se QUALQUER mídia monitorada estiver acima do corte (> 100k), o artista permanece no Radar com todas as mídias (inclusive as < 100k).
+    if (reach.maxReach > limit) continue;
+    // Em varredura automática, não arquivar precocemente artista que possui Instagram vinculado ainda sem coleta concluída (evita arquivar artista >100k no IG quando apenas YT <100k foi coletado).
+    if (!force && igReady && reach.perNetwork?.Instagram == null) {
+      const hasPendingIg = safeGet(
+        radarDb,
+        `SELECT 1 AS ok FROM commercial_accounts ca
+         LEFT JOIN metric_current mc ON mc.talent_id = ca.talent_id AND mc.network = 'Instagram' AND mc.metric = 'followers'
+         WHERE ca.talent_id = ? AND ca.network = 'Instagram' AND ca.url LIKE '%instagram.com/%'
+           AND (mc.collected_at IS NULL OR mc.status IN ('pending_source', 'pending_auth'))
+         LIMIT 1`,
+        t.id
+      );
+      if (hasPendingIg?.ok) continue;
+    }
     if (reach.maxReach > 0 && reach.maxReach <= limit) {
       const r = archiveTalentToIncubator(radarDb, incDb, t.id, {
-        reason: `Incubadora automática (alcance ≤ ${limit.toLocaleString('pt-BR')} seguidores)`,
+        reason: `Incubadora automática (alcance ≤ ${limit.toLocaleString('pt-BR')} em todas as mídias coletadas)`,
         maxReach: reach.maxReach,
         primaryNetwork: reach.primaryNetwork
       });
@@ -730,11 +791,32 @@ export function promoteTalentToProduction(radarDb, incDb, talentId, { automatic 
           h.collected_at || now,
           h.methodology || 'Histórico acumulado na Incubadora Silenciosa'
         );
-        // Atualiza metric_current correspondente para refletir o novo valor promovido
+        // Atualiza commercial_accounts / social_accounts e metric_current para refletir o perfil e o novo valor promovido
+        const existingComm = (snap.commercialAccounts || []).find(a => a.network === h.network);
         const accId =
-          (snap.commercialAccounts || []).find(a => a.network === h.network)?.id ||
+          existingComm?.id ||
           (snap.socialAccounts || []).find(a => a.network === h.network)?.id ||
           `${t.id}-${h.network.toLowerCase()}`;
+        const accUrl = h.evidence_url || existingComm?.url || '';
+        if (accUrl && /^https?:\/\//i.test(accUrl)) {
+          radarDb
+            .prepare(
+              `INSERT INTO commercial_accounts(id, talent_id, network, url, identity_source)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET url = excluded.url`
+            )
+            .run(accId, t.id, h.network, accUrl, h.source || 'incubator-promote');
+          if (['Instagram', 'YouTube', 'Spotify'].includes(h.network)) {
+            const mIg = /instagram\.com\/@?([A-Za-z0-9_.]{1,30})/i.exec(accUrl);
+            radarDb
+              .prepare(
+                `INSERT INTO social_accounts(id, talent_id, network, external_id, url, identity_confirmed, identity_source, collection_state, created_at)
+                 VALUES (?, ?, ?, ?, ?, 1, ?, 'collected', ?)
+                 ON CONFLICT(id) DO UPDATE SET url = excluded.url, external_id = COALESCE(excluded.external_id, social_accounts.external_id), identity_confirmed = 1, collection_state = 'collected'`
+              )
+              .run(accId, t.id, h.network, mIg?.[1] || null, accUrl, h.source || 'incubator-promote', now);
+          }
+        }
         radarDb
           .prepare(
             `INSERT INTO metric_current(account_id, talent_id, network, metric, value, observed_on, collected_at, source, status, status_detail)
@@ -742,7 +824,8 @@ export function promoteTalentToProduction(radarDb, incDb, talentId, { automatic 
              ON CONFLICT(account_id, metric) DO UPDATE SET
                value = CASE WHEN excluded.observed_on >= COALESCE(metric_current.observed_on, '') THEN excluded.value ELSE metric_current.value END,
                observed_on = CASE WHEN excluded.observed_on >= COALESCE(metric_current.observed_on, '') THEN excluded.observed_on ELSE metric_current.observed_on END,
-               collected_at = excluded.collected_at`
+               collected_at = excluded.collected_at,
+               status = 'available'`
           )
           .run(accId, t.id, h.network, h.metric, h.value, h.observed_on, h.collected_at || now, h.source);
       } catch {}
@@ -935,7 +1018,7 @@ export function recordIncubatedCheckObservation(
 export async function runSilentIncubatorCheckCycle(
   radarDb,
   incDb,
-  { limit = 8, force = false, fetcher = fetch } = {}
+  { limit = 8, force = false, fetcher = fetch, instagramLookup = null } = {}
 ) {
   const cfg = getIncubatorConfig(incDb);
   if (!force && (!cfg.enabled || cfg.mode !== 'silent_auto_promote')) {
@@ -960,6 +1043,7 @@ export async function runSilentIncubatorCheckCycle(
 
   const today = new Date().toISOString().slice(0, 10);
   const ytKey = (process.env.YOUTUBE_API_KEY || '').trim();
+  const igOAuthReady = Boolean(instagramLookup) || (fetcher === fetch && getInstagramOAuthPublicStatus().readyForCollection);
   let checked = 0;
   const promoted = [];
 
@@ -977,8 +1061,40 @@ export async function runSilentIncubatorCheckCycle(
     const ytAcc = accounts.find(a => a.network === 'YouTube');
     let wasPromoted = false;
 
+    // 0. Checagem oficial no Instagram pelo @handle (Meta Graph API Business Discovery)
+    if (igOAuthReady) {
+      const igInfo = extractInstagramHandle(accounts, row.name);
+      if (igInfo?.handle && (instagramLookup || canConsumeInstagramBackgroundQuota().allowed)) {
+        try {
+          const bd = instagramLookup
+            ? await instagramLookup(igInfo.handle)
+            : await fetchInstagramBusinessDiscovery(igInfo.handle, { fetcher, trackQuota: true });
+          const validMatch = igInfo.fromAccount || instagramNameMatchesTalent(bd?.name, bd?.username, row.name);
+          if (validMatch && Number.isFinite(Number(bd?.followersCount)) && Number(bd.followersCount) >= 0) {
+            const cleanUser = String(bd.username || igInfo.handle).replace(/^@+/, '');
+            const obs = recordIncubatedCheckObservation(radarDb, incDb, row.talent_id, {
+              network: 'Instagram',
+              metric: 'followers',
+              value: Number(bd.followersCount),
+              observedOn: today,
+              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+              sourceType: 'oficial',
+              evidenceUrl: `https://instagram.com/${cleanUser}`,
+              methodology: 'Checagem automática da Incubadora pelo @ do Instagram'
+            });
+            if (obs.promoted) {
+              promoted.push(obs);
+              wasPromoted = true;
+            }
+          }
+        } catch {}
+      }
+    }
+
     // 1. Checagem leve na Deezer Simple API (pública, sem chave, 50 req/5s)
-    const dzIdMatch = String(dzAcc?.external_id || dzAcc?.url || snap.deezerRepertoire?.deezer_id || '').match(/(\d{2,})/);
+    const dzIdMatch = !wasPromoted
+      ? String(dzAcc?.external_id || dzAcc?.url || snap.deezerRepertoire?.deezer_id || '').match(/(\d{2,})/)
+      : null;
     if (dzIdMatch) {
       try {
         const resp = await fetcher(`https://api.deezer.com/artist/${dzIdMatch[1]}`);

@@ -4,8 +4,9 @@
   const distKm=(a,b)=>{const rad=Math.PI/180,dlat=(b.lat-a.lat)*rad,dlon=(b.lon-a.lon)*rad,h=Math.sin(dlat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dlon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))))};
   const svg=(tag,attrs={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e};
 
-  function ensureMunicipalCells(geo){
-    if(!geo||geo._cellsByUf)return geo?._cellsByUf??new Map();
+  function ensureMunisByUf(geo){
+    if(!geo)return new Map();
+    if(geo._munisByUf)return geo._munisByUf;
     const byUf=new Map();
     for(const m of geo.municipalities??[]){
       if(m.lat==null||m.lon==null)continue;
@@ -13,47 +14,52 @@
       if(!byUf.has(m.uf))byUf.set(m.uf,[]);
       byUf.get(m.uf).push({...m,x,y});
     }
-    const cellsByUf=new Map();
-    for(const [uf,list] of byUf){
-      const outList=[];
-      for(let i=0;i<list.length;i++){
-        const a=list[i],nb=[];
-        for(let j=0;j<list.length;j++){
-          if(i===j)continue;
-          const b=list[j],dx=b.x-a.x,dy=b.y-a.y;
-          if(Math.abs(dx)>140||Math.abs(dy)>140)continue;
-          nb.push({b,d:dx*dx+dy*dy});
-        }
-        nb.sort((p,q)=>p.d-q.d);
-        const top=nb.slice(0,18);
-        let poly=[[0,0],[680,0],[680,570],[0,570]];
-        for(const {b} of top){
-          const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=b.x-a.x,ny=b.y-a.y,next=[];
-          for(let k=0;k<poly.length;k++){
-            const p1=poly[k],p2=poly[(k+1)%poly.length];
-            const d1=(p1[0]-mx)*nx+(p1[1]-my)*ny,d2=(p2[0]-mx)*nx+(p2[1]-my)*ny;
-            if(d1<=0){
-              next.push(p1);
-              if(d2>0){const t=d1/(d1-d2);next.push([p1[0]+t*(p2[0]-p1[0]),p1[1]+t*(p2[1]-p1[1])]);}
-            }else if(d2<=0){
-              const t=d1/(d1-d2);next.push([p1[0]+t*(p2[0]-p1[0]),p1[1]+t*(p2[1]-p1[1])]);
-            }
-          }
-          poly=next;
-          if(!poly.length)break;
-        }
-        if(poly.length>=3){
-          outList.push({...a,d:'M'+poly.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')+'Z'});
-        }
+    geo._munisByUf=byUf;
+    return byUf;
+  }
+
+  function ensureUfCells(geo,uf){
+    if(!geo||!uf)return [];
+    if(!geo._cellsByUf)geo._cellsByUf=new Map();
+    if(geo._cellsByUf.has(uf))return geo._cellsByUf.get(uf);
+    const list=ensureMunisByUf(geo).get(uf)??[];
+    const outList=[];
+    for(let i=0;i<list.length;i++){
+      const a=list[i],nb=[];
+      for(let j=0;j<list.length;j++){
+        if(i===j)continue;
+        const b=list[j],dx=b.x-a.x,dy=b.y-a.y;
+        if(Math.abs(dx)>140||Math.abs(dy)>140)continue;
+        nb.push({b,d:dx*dx+dy*dy});
       }
-      cellsByUf.set(uf,outList);
+      nb.sort((p,q)=>p.d-q.d);
+      const top=nb.slice(0,18);
+      let poly=[[0,0],[680,0],[680,570],[0,570]];
+      for(const {b} of top){
+        const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,nx=b.x-a.x,ny=b.y-a.y,next=[];
+        for(let k=0;k<poly.length;k++){
+          const p1=poly[k],p2=poly[(k+1)%poly.length];
+          const d1=(p1[0]-mx)*nx+(p1[1]-my)*ny,d2=(p2[0]-mx)*nx+(p2[1]-my)*ny;
+          if(d1<=0){
+            next.push(p1);
+            if(d2>0){const t=d1/(d1-d2);next.push([p1[0]+t*(p2[0]-p1[0]),p1[1]+t*(p2[1]-p1[1])]);}
+          }else if(d2<=0){
+            const t=d1/(d1-d2);next.push([p1[0]+t*(p2[0]-p1[0]),p1[1]+t*(p2[1]-p1[1])]);
+          }
+        }
+        poly=next;
+        if(!poly.length)break;
+      }
+      if(poly.length>=3){
+        outList.push({...a,d:'M'+poly.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')+'Z'});
+      }
     }
-    geo._cellsByUf=cellsByUf;
-    return cellsByUf;
+    geo._cellsByUf.set(uf,outList);
+    return outList;
   }
 
   window.renderRadarMunicipalMesh=function(s,target,geo,r,onSelectCity,onSelectUf){
-    const cellsByUf=ensureMunicipalCells(geo);
+    const munisByUf=ensureMunisByUf(geo);
     const defs=svg('defs');
     const stateGroup=svg('g',{class:'state-layer'});
     const muniGroup=svg('g',{class:'muni-layer'});
@@ -64,21 +70,31 @@
     const coveredMunis=[],coveredStates=new Set(),coveredRegions=new Set();
     let framedBox=null;
 
+    if(hasRadius){
+      for(const list of munisByUf.values()){
+        for(const m of list){
+          const km=distKm(r.origin,m);
+          if(km<=r.radius){
+            coveredMunis.push({...m,km,value:placeValues.get(String(m.code))??0});
+            coveredStates.add(m.uf);
+            coveredRegions.add(m.region);
+          }
+        }
+      }
+    }
+    const coveredSet=new Set(coveredMunis.map(m=>String(m.code)));
+
     for(const f of geo?.states?.features??[]){
       const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
       const ptsAll=[];
       const d=polys.flatMap(poly=>poly.map(ring=>ring.map((p,i)=>{const pt=project(p);ptsAll.push(pt);return(i?'L':'M')+pt.join(' ')}).join(' ')+'Z')).join(' ');
       const uf=f.properties.uf,v=values.get(uf);
-      if(r.uf&&r.uf===uf&&ptsAll.length){
+      const isActiveUf=Boolean(r.uf&&r.uf===uf);
+      if(isActiveUf&&ptsAll.length){
         const xs=ptsAll.map(p=>p[0]),ys=ptsAll.map(p=>p[1]);
         framedBox=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
       }
-      const clipId='clip-uf-'+uf;
-      const cp=svg('clipPath',{id:clipId});
-      cp.append(svg('path',{d,'clip-rule':'evenodd'}));
-      defs.append(cp);
 
-      const isActiveUf=r.uf&&r.uf===uf;
       const baseFill=isActiveUf?'rgba(168,85,247,0.34)':v?`rgba(168,85,247,${.16+.58*v/max})`:'#1f1f25';
       const stPath=svg('path',{d,fill:baseFill,stroke:isActiveUf?'#e9d5ff':'#71717a','stroke-width':isActiveUf?'1.6':'1','fill-rule':'evenodd',class:'state-path'});
       const stTitle=svg('title');
@@ -87,33 +103,33 @@
       stPath.addEventListener('click',()=>onSelectUf?.(uf));
       stateGroup.append(stPath);
 
-      const ufMuniGroup=svg('g',{'clip-path':`url(#${clipId})`,class:'uf-muni-group'});
-      for(const m of cellsByUf.get(uf)??[]){
-        const pv=placeValues.get(String(m.code))??0;
-        const isSelected=selectedSet.has(String(m.code));
-        let inRadius=false,km=null;
-        if(hasRadius){
-          km=distKm(r.origin,m);
-          if(km<=r.radius){
-            inRadius=true;
-            coveredMunis.push({...m,km,value:pv});
-            coveredStates.add(m.uf);
-            coveredRegions.add(m.region);
-          }
+      // Renderiza a malha Voronoi municipal sob demanda apenas para o Estado selecionado (evita 11.000+ nós SVG invisíveis na visão nacional)
+      if(isActiveUf){
+        const clipId='clip-uf-'+uf;
+        const cp=svg('clipPath',{id:clipId});
+        cp.append(svg('path',{d,'clip-rule':'evenodd'}));
+        defs.append(cp);
+
+        const ufMuniGroup=svg('g',{'clip-path':`url(#${clipId})`,class:'uf-muni-group'});
+        for(const m of ensureUfCells(geo,uf)){
+          const codeStr=String(m.code);
+          const pv=placeValues.get(codeStr)??0;
+          const isSelected=selectedSet.has(codeStr);
+          const inRadius=hasRadius&&coveredSet.has(codeStr);
+          const cls=['muni-cell'];
+          if(isSelected)cls.push('selected-city');
+          if(inRadius)cls.push('in-radius');
+          if(pv>0)cls.push('has-data');
+          const fill=isSelected?'rgba(250,204,21,0.72)':pv>0?`rgba(234,179,8,${.28+.62*Math.sqrt(pv/maxPlace)})`:inRadius?'rgba(168,85,247,0.34)':'transparent';
+          const cell=svg('path',{d:m.d,fill,class:cls.join(' ')});
+          const title=svg('title');
+          title.textContent=`${m.name} / ${m.uf} (${m.region})`+(pv?` · Audiência: ${Number(pv).toLocaleString('pt-BR')}`:'')+' (clique para selecionar município)';
+          cell.append(title);
+          cell.addEventListener('click',e=>{e.stopPropagation();onSelectCity?.(m,e)});
+          ufMuniGroup.append(cell);
         }
-        const cls=['muni-cell'];
-        if(isSelected)cls.push('selected-city');
-        if(inRadius)cls.push('in-radius');
-        if(pv>0)cls.push('has-data');
-        const fill=isSelected?'rgba(250,204,21,0.72)':pv>0?`rgba(234,179,8,${.28+.62*Math.sqrt(pv/maxPlace)})`:inRadius?'rgba(168,85,247,0.34)':'transparent';
-        const cell=svg('path',{d:m.d,fill,class:cls.join(' ')});
-        const title=svg('title');
-        title.textContent=`${m.name} / ${m.uf} (${m.region})`+(pv?` · Audiência: ${Number(pv).toLocaleString('pt-BR')}`:'')+(km!=null?` · Distância: ${km.toFixed(1)} km`:'')+' (clique para selecionar município)';
-        cell.append(title);
-        cell.addEventListener('click',e=>{e.stopPropagation();onSelectCity?.(m,e)});
-        ufMuniGroup.append(cell);
+        muniGroup.append(ufMuniGroup);
       }
-      muniGroup.append(ufMuniGroup);
 
       const borderPath=svg('path',{d,fill:'none',stroke:isActiveUf?'#e9d5ff':'#a1a1aa','stroke-width':isActiveUf?'1.4':'1','pointer-events':'none','fill-rule':'evenodd',class:'state-border'});
       muniGroup.append(borderPath);

@@ -72,9 +72,8 @@ async function runBackgroundDataEngineCycle() {
       limit: cfg.batchLimit || 6,
       force: false
     });
-    if (cfg.autoDistributeMenus) {
-      syncAllMenusData(database, ddb);
-    }
+    // Nota: syncAllMenusData já executa na inicialização e autoDiscoverApproveAndSyncCycle já chama distributeVerifiedDiscoveryToRadar;
+    // evitar reexecutar seed/IBGE síncrono a cada 60s mantém o event loop HTTP responsivo (< 50ms).
     let incSummary = '';
     let incDb = null;
     try {
@@ -94,6 +93,7 @@ async function runBackgroundDataEngineCycle() {
     } catch {}
     const summary = `Ciclo 60s concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}${incSummary}`;
     recordEngineAutoSyncCycle(database, summary);
+    server.invalidateReadCache?.();
     server.socketHub?.broadcastEvent(
       'discovery.updated',
       { source: 'auto-engine-60s', summary, updatedAt: new Date().toISOString() },

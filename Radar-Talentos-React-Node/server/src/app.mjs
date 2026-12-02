@@ -134,6 +134,29 @@ export function createRadarServer({
   let syncing = false;
   let lastSync = null;
   let socketHub = null;
+  const readCacheEnabled = process.env.NODE_ENV === 'production';
+  const readCache = new Map();
+  const invalidateReadCache = () => {
+    readCache.clear();
+  };
+  const sendCachedJson = (req, res, cacheKey, ttlMs, computeFn) => {
+    if (readCacheEnabled && req.method === 'GET') {
+      const hit = readCache.get(cacheKey);
+      if (hit && Date.now() - hit.ts < ttlMs) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(hit.body);
+        return;
+      }
+    }
+    const payload = computeFn();
+    const body = JSON.stringify(payload);
+    if (readCacheEnabled && req.method === 'GET') {
+      if (readCache.size > 80) readCache.clear();
+      readCache.set(cacheKey, { ts: Date.now(), body });
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+      req.method === 'HEAD' ? undefined : body
+    );
+  };
 
   const server = createServer({ requestTimeout: 30000, headersTimeout: 15000, maxHeaderSize: 16384 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -167,6 +190,10 @@ export function createRadarServer({
     if (++rate.count > 300) {
       res.writeHead(429, { 'Retry-After': '60' }).end();
       return;
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      invalidateReadCache();
     }
 
     if ((security || req.url !== '/api/discovery/status') && (await handleDiscovery(req, res, { radar: database, security }))) {
@@ -431,19 +458,19 @@ export function createRadarServer({
           res.writeHead(400).end();
           return;
         }
-        let ddb;
         try {
-          ddb = openDiscovery();
-          const data = currentDashboard(ddb, database, { q, talent });
-          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(
-            req.method === 'HEAD' ? undefined : JSON.stringify(data)
-          );
+          sendCachedJson(req, res, req.url, 15000, () => {
+            const ddb = openDiscovery();
+            try {
+              return currentDashboard(ddb, database, { q, talent });
+            } finally {
+              ddb.close();
+            }
+          });
         } catch {
           res.writeHead(503, { 'Content-Type': 'application/json' }).end(
             JSON.stringify({ error: 'Indicadores atuais indisponíveis' })
           );
-        } finally {
-          ddb?.close();
         }
         return;
       }
@@ -1006,9 +1033,8 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        const result = getCrossMenuSummary(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        sendCachedJson(req, res, req.url, 15000, () =>
+          getCrossMenuSummary(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
       }
@@ -1104,9 +1130,8 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        const result = getDemographicsSummary(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        sendCachedJson(req, res, req.url, 60000, () =>
+          getDemographicsSummary(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
       }
@@ -1116,9 +1141,8 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        const result = buildTerritorialIntelligenceMap(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        sendCachedJson(req, res, req.url, 20000, () =>
+          buildTerritorialIntelligenceMap(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
       }
@@ -1129,9 +1153,8 @@ export function createRadarServer({
           return;
         }
         const territoryId = path.slice('/api/radar/territories/'.length);
-        const result = getTerritoryIntelligenceDetail(database, territoryId, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        sendCachedJson(req, res, req.url, 20000, () =>
+          getTerritoryIntelligenceDetail(database, territoryId, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
       }
@@ -1141,9 +1164,8 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        const result = listTerritorialAlerts(database, new URL(req.url, 'http://localhost').searchParams);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          req.method === 'HEAD' ? undefined : JSON.stringify(result)
+        sendCachedJson(req, res, req.url, 20000, () =>
+          listTerritorialAlerts(database, new URL(req.url, 'http://localhost').searchParams)
         );
         return;
       }
@@ -1281,5 +1303,6 @@ export function createRadarServer({
 
   socketHub = attachEdgeToEdgeSocketHub(server, { database, security, resolveClientIp });
   server.socketHub = socketHub;
+  server.invalidateReadCache = invalidateReadCache;
   return server;
 }

@@ -798,7 +798,60 @@
   foundCountSpan.id = 'studio-found-count';
   activeFilterBanner.append(activeTagsBox, foundCountSpan);
 
-  header.append(viewNavBar, headerTop, primaryRow, moreSection, activeFilterBanner);
+  // Barra Executiva Exclusiva do MODO AVANÇADO (Telemetria Real + Atalhos + Exportação CSV instantânea)
+  const advCommandBar = el('div', 'studio-advanced-bar');
+  advCommandBar.id = 'studio-advanced-command-bar';
+  advCommandBar.hidden = document.body.dataset.radarMode !== 'advanced';
+
+  const advTopRow = el('div', 'studio-advanced-bar-top');
+  const advTitleWrap = el('div', 'studio-advanced-title');
+  advTitleWrap.append(
+    el('span', 'studio-adv-pill', '⚡ MODO AVANÇADO ATIVO'),
+    el('strong', null, 'Central Analítica Completa — Ficha 360°, Multi-Plataforma, Emergentes & Mapa Territorial')
+  );
+
+  const advActionsWrap = el('div', 'studio-advanced-actions');
+  const mkAdvJump = (label, targetFn) => {
+    const b = el('button', 'studio-adv-jump-btn', label);
+    b.type = 'button';
+    b.addEventListener('click', targetFn);
+    return b;
+  };
+  const advExportCsvBtn = el('button', 'studio-button studio-btn-sm', '📥 Exportar CSV');
+  advExportCsvBtn.type = 'button';
+  advExportCsvBtn.title = 'Baixar planilha CSV (Excel / Google Sheets) com todos os artistas e métricas do recorte filtrado';
+
+  advActionsWrap.append(
+    mkAdvJump('◉ Ficha 360°', () => {
+      fichaExplicitlyOpen = true;
+      fichaPanel.hidden = false;
+      loadFicha360();
+      fichaPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }),
+    mkAdvJump('📊 Panorama & Multi-Mídia', () => {
+      content.hidden = false;
+      content.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }),
+    mkAdvJump('🚀 Emergentes', () => {
+      content.hidden = false;
+      emergingPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }),
+    mkAdvJump('🗺 Mapa Territorial', () => {
+      const gSec = document.getElementById('radar-map-opportunities-section') || document.querySelector('main .geo-grid');
+      if (gSec) {
+        gSec.hidden = false;
+        gSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }),
+    advExportCsvBtn
+  );
+  advTopRow.append(advTitleWrap, advActionsWrap);
+
+  const advMetricsStrip = el('div', 'studio-advanced-metrics');
+  advMetricsStrip.id = 'studio-advanced-metrics';
+  advCommandBar.append(advTopRow, advMetricsStrip);
+
+  header.append(viewNavBar, headerTop, primaryRow, moreSection, activeFilterBanner, advCommandBar);
 
   // =========================================================================
   // BLOCO 2: FICHA 360° DO ARTISTA (SEÇÃO 8: 4 SEÇÕES ESTRATÉGICAS)
@@ -1582,6 +1635,21 @@
     return s;
   }
 
+  const mediaStatsClientCache = new Map();
+  async function fetchMediaStatsCached(talentId, endQuery) {
+    const key = `${talentId}|${endQuery}`;
+    const hit = mediaStatsClientCache.get(key);
+    if (hit && Date.now() - hit.ts < 15000) return hit.data;
+    const data = await fetch('/api/radar/media-stats?talent=' + encodeURIComponent(talentId) + endQuery, {
+      cache: 'no-store'
+    }).then(r => (r.ok ? r.json() : null));
+    if (data) {
+      if (mediaStatsClientCache.size > 40) mediaStatsClientCache.clear();
+      mediaStatsClientCache.set(key, { ts: Date.now(), data });
+    }
+    return data;
+  }
+
   async function loadFicha360() {
     const tId = selectedFilterArtistId || activeFichaTalentId || crossArtists[0]?.id || '';
     if (!tId) {
@@ -1592,29 +1660,47 @@
       return;
     }
     const reqId = ++fichaReqId;
-    fichaBody.replaceChildren(el('p', 'studio-note', 'Consultando Ficha 360° e séries verificadas do artista...'));
+    const periodParams = [];
+    if (periodStartDate) periodParams.push(`start=${encodeURIComponent(periodStartDate)}`);
+    if (periodEndDate) periodParams.push(`end=${encodeURIComponent(periodEndDate)}`);
+    const endQuery = periodParams.length ? `&${periodParams.join('&')}` : '';
+    const cmpId = comparePicker.value && comparePicker.value !== tId ? comparePicker.value : '';
+    if (!mediaStatsClientCache.has(`${tId}|${endQuery}`)) {
+      fichaBody.replaceChildren(el('p', 'studio-note', 'Consultando Ficha 360° e séries verificadas do artista...'));
+    }
     try {
-      const cmpId = comparePicker.value && comparePicker.value !== tId ? comparePicker.value : '';
-      const periodParams = [];
-      if (periodStartDate) periodParams.push(`start=${encodeURIComponent(periodStartDate)}`);
-      if (periodEndDate) periodParams.push(`end=${encodeURIComponent(periodEndDate)}`);
-      const endQuery = periodParams.length ? `&${periodParams.join('&')}` : '';
       const [stats, cmpStats] = await Promise.all([
-        fetch('/api/radar/media-stats?talent=' + encodeURIComponent(tId) + endQuery, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        cmpId
-          ? fetch('/api/radar/media-stats?talent=' + encodeURIComponent(cmpId) + endQuery, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
-          : Promise.resolve(null)
+        fetchMediaStatsCached(tId, endQuery),
+        cmpId ? fetchMediaStatsCached(cmpId, endQuery) : Promise.resolve(null)
       ]);
       if (reqId !== fichaReqId) return;
       if (!stats) {
-        fichaBody.replaceChildren(el('p', 'studio-empty', 'Não foi possível carregar a Ficha 360° deste artista.'));
+        const retryBtn = el('button', 'secondary-button studio-btn-sm', '↻ Tentar novamente');
+        retryBtn.type = 'button';
+        retryBtn.addEventListener('click', () => {
+          mediaStatsClientCache.clear();
+          loadFicha360();
+        });
+        const errWrap = el('div', 'studio-empty');
+        errWrap.append(el('span', null, 'Não foi possível carregar a Ficha 360° deste artista. '), retryBtn);
+        fichaBody.replaceChildren(errWrap);
         return;
       }
       const currentForArtist = items.filter(x => x.talent_id === tId);
       renderFicha360Cards(stats, currentForArtist);
       renderFichaComparison(stats, cmpStats);
     } catch {
-      if (reqId === fichaReqId) fichaBody.replaceChildren(el('p', 'studio-empty', 'Erro ao consultar a Ficha 360° do artista.'));
+      if (reqId === fichaReqId) {
+        const retryBtn = el('button', 'secondary-button studio-btn-sm', '↻ Tentar novamente');
+        retryBtn.type = 'button';
+        retryBtn.addEventListener('click', () => {
+          mediaStatsClientCache.clear();
+          loadFicha360();
+        });
+        const errWrap = el('div', 'studio-empty');
+        errWrap.append(el('span', null, 'Erro ao consultar a Ficha 360° do artista. '), retryBtn);
+        fichaBody.replaceChildren(errWrap);
+      }
     }
   }
 
@@ -3042,17 +3128,140 @@
     switchDiscoveryView(v, true);
   });
 
+  let lastAdvancedFilteredList = [];
+  advExportCsvBtn.addEventListener('click', () => {
+    const list = lastAdvancedFilteredList.length ? lastAdvancedFilteredList : getFilteredAndSortedArtists();
+    const escCsv = v => {
+      const s = v == null ? '' : String(v);
+      return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = [
+      'Artista',
+      'Categorias',
+      'Estagio',
+      'Instagram_Seguidores',
+      'YouTube_Inscritos',
+      'Spotify_Ouvintes',
+      'Deezer_Fas',
+      'TikTok_Seguidores',
+      'Alcance_Consolidado',
+      'Crescimento_Pct',
+      'Crescimento_Absoluto',
+      'Midias_Crescendo',
+      'Monitorado'
+    ];
+    const csvRows = [headers.join(';')];
+    for (const { artist: a, meta } of list) {
+      csvRows.push(
+        [
+          a.name,
+          (a.categories || []).join(' | '),
+          meta.stageBadge?.label || '',
+          a.media?.Instagram?.value ?? '',
+          a.media?.YouTube?.value ?? '',
+          a.media?.Spotify?.value ?? '',
+          a.media?.Deezer?.value ?? '',
+          a.media?.TikTok?.value ?? '',
+          meta.totalReach || '',
+          meta.totalGrowthPct != null ? meta.totalGrowthPct.toFixed(2).replace('.', ',') : '',
+          meta.totalGrowthAbs != null ? meta.totalGrowthAbs : '',
+          (meta.growingNetworks || []).join(' + '),
+          a.isMonitored ? 'Sim' : 'Nao'
+        ]
+          .map(escCsv)
+          .join(';')
+      );
+    }
+    const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `radar-modo-avancado-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  function renderAdvancedCommandMetrics(filteredList) {
+    const isAdv = document.body.dataset.radarMode === 'advanced';
+    advCommandBar.hidden = !isAdv;
+    if (!isAdv) return;
+    lastAdvancedFilteredList = filteredList;
+
+    const netCounts = { Instagram: 0, YouTube: 0, Spotify: 0, Deezer: 0, TikTok: 0 };
+    let crossGrowingCount = 0;
+    let growthSum = 0;
+    let growthN = 0;
+    for (const { artist: a, meta } of filteredList) {
+      for (const n of ALL_NETWORKS) {
+        if (a.media?.[n]?.value != null) netCounts[n]++;
+      }
+      if (meta.growingNetworksCount >= 2) crossGrowingCount++;
+      if (meta.totalGrowthPct != null && Number.isFinite(meta.totalGrowthPct)) {
+        growthSum += meta.totalGrowthPct;
+        growthN++;
+      }
+    }
+    const avgGrowth = growthN > 0 ? growthSum / growthN : null;
+
+    advMetricsStrip.replaceChildren();
+    const mkStat = (label, value, sub, color = '#f8fafc') => {
+      const box = el('div', 'studio-adv-stat');
+      const lb = el('span', null, label);
+      const vl = el('strong', null, value);
+      vl.style.color = color;
+      const sb = el('small', null, sub);
+      box.append(lb, vl, sb);
+      return box;
+    };
+    advMetricsStrip.append(
+      mkStat('Recorte Ativo', `${filteredList.length} / ${crossArtists.length}`, 'Talentos com filtros aplicados', '#a78bfa'),
+      mkStat(
+        'Cobertura 5 Plataformas',
+        `YT ${netCounts.YouTube} · SP ${netCounts.Spotify} · DZ ${netCounts.Deezer}`,
+        `IG ${netCounts.Instagram} · TT ${netCounts.TikTok} com dados verificados`,
+        '#38bdf8'
+      ),
+      mkStat(
+        'Tração Multi-Mídia',
+        `${crossGrowingCount} artista(s)`,
+        'Crescimento simultâneo em 2+ redes',
+        '#4ade80'
+      ),
+      mkStat(
+        'Crescimento Médio',
+        avgGrowth != null ? `${avgGrowth >= 0 ? '+' : ''}${avgGrowth.toFixed(1).replace('.', ',')}%` : 'Em coleta',
+        growthN > 0 ? `Base de ${growthN} artista(s) com série` : 'Aguardando 2ª janela',
+        avgGrowth != null && avgGrowth >= 0 ? '#4ade80' : '#f8fafc'
+      )
+    );
+  }
+
   window.addEventListener('radar:experience-mode-change', ev => {
     const mode = ev?.detail?.mode || 'simple';
     if (mode === 'advanced') {
       moreToggleBtn.setAttribute('aria-expanded', 'true');
       moreBody.classList.add('is-open');
       fichaExplicitlyOpen = true;
+      if (limitSelect.value === '5') {
+        limitSelect.value = '20';
+      }
+      if (!crossArtists.length) {
+        load(false);
+        return;
+      }
+      if (!selectedFilterArtistId && !activeFichaTalentId) {
+        const topMatch = getFilteredAndSortedArtists()[0]?.artist || crossArtists[0];
+        if (topMatch) activeFichaTalentId = topMatch.id;
+      }
+      render();
+      loadFicha360();
     } else {
       moreToggleBtn.setAttribute('aria-expanded', 'false');
       moreBody.classList.remove('is-open');
+      render();
     }
-    render();
   });
 
   function renderDiscoveryList(rowsToRender, effStartIso, effEndIso) {
@@ -4244,6 +4453,7 @@
     }
 
     updateMoreFiltersSummary();
+    renderAdvancedCommandMetrics(filteredList);
     renderMediaComparisonPanel(rowsToRender);
 
     const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';

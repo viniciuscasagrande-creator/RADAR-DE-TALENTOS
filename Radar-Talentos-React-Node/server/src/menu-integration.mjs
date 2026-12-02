@@ -2452,7 +2452,7 @@ export function quarantineUnverifiedRadarMetrics(radarDb, discoveryDb = null) {
 
   // Mapeia observações válidas do Discovery por (talent_id|network|metric|observed_on)
   const validDiscoveryKeys = new Set();
-  const invalidDiscoveryObs = [];
+  const invalidDiscKeySet = new Set();
   if (discoveryDb) {
     try {
       // Corrige candidatos que tenham recebido acidentalmente uma URL no campo radar_id (ex.: Cláudio Duarte)
@@ -2462,18 +2462,64 @@ export function quarantineUnverifiedRadarMetrics(radarDb, discoveryDb = null) {
         discoveryDb.prepare('UPDATE candidates SET radar_id = ? WHERE id = ?').run(canonicalId, c.id);
       }
       const candidates = discoveryDb.prepare("SELECT id, name, status, radar_id, identity_evidence FROM candidates WHERE radar_id IS NOT NULL").all();
-      for (const c of candidates) {
-        const profiles = discoveryDb.prepare('SELECT * FROM profiles WHERE candidate_id = ?').all(c.id);
-        for (const p of profiles) {
-          const obsList = discoveryDb.prepare('SELECT * FROM observations WHERE profile_id = ?').all(p.id);
-          for (const o of obsList) {
-            const dayStr = String(o.observed_at || '').slice(0, 10);
-            if (hasValidMetricProvenance(discoveryDb, c, p, o)) {
-              validDiscoveryKeys.add(`${c.radar_id}|${p.network}|${o.metric}|${dayStr}`);
-            } else {
-              invalidDiscoveryObs.push({ candidate: c, profile: p, obs: o, dayStr });
-            }
+      const candById = new Map(candidates.map(c => [c.id, c]));
+      const allProfiles = discoveryDb.prepare('SELECT * FROM profiles').all();
+      const profById = new Map();
+      const profConfirmedCache = new Map();
+      for (const p of allProfiles) {
+        if (!candById.has(p.candidate_id)) continue;
+        profById.set(p.id, p);
+        profConfirmedCache.set(p.id, {
+          yt: p.network === 'YouTube' ? confirmedYoutube(discoveryDb, p) : false,
+          open: p.network !== 'YouTube' ? openConfirmed(discoveryDb, p) : false
+        });
+      }
+      // Agrupa por (profile_id, metric, dia) mantendo apenas a observação mais recente do dia para evitar reprocessar dezenas de milhares de linhas intradiárias idênticas
+      const latestObsRows = discoveryDb
+        .prepare(
+          `SELECT o.*
+           FROM observations o
+           JOIN (
+             SELECT profile_id, metric, substr(observed_at, 1, 10) AS day_str, MAX(observed_at) AS max_at
+             FROM observations
+             GROUP BY profile_id, metric, day_str
+           ) latest
+             ON latest.profile_id = o.profile_id
+            AND latest.metric = o.metric
+            AND substr(o.observed_at, 1, 10) = latest.day_str
+            AND o.observed_at = latest.max_at`
+        )
+        .all();
+      for (const o of latestObsRows) {
+        const p = profById.get(o.profile_id);
+        if (!p) continue;
+        const c = candById.get(p.candidate_id);
+        if (!c) continue;
+        const dayStr = String(o.observed_at || '').slice(0, 10);
+        const evUrl = o.evidence_url || '';
+        let valid = Number.isSafeInteger(o.value) && o.value >= 0 && !isIdentityCatalogUrl(evUrl);
+        if (valid) {
+          try {
+            const u = new URL(evUrl);
+            if (u.protocol !== 'https:' || u.username || u.password) valid = false;
+          } catch {
+            valid = false;
           }
+        }
+        if (valid) {
+          const conf = profConfirmedCache.get(p.id);
+          if (o.source_id === 'youtube-public-current') {
+            valid = p.network === 'YouTube' && Boolean(conf?.yt);
+          } else if (o.source_id === 'authorized-observation' || o.source_id === 'open-social-current') {
+            const isProfConfirmed = p.network === 'YouTube' ? Boolean(conf?.yt) : Boolean(conf?.open);
+            if (!isProfConfirmed) valid = false;
+            else if (c.identity_evidence && evUrl === c.identity_evidence && isIdentityCatalogUrl(c.identity_evidence)) valid = false;
+          }
+        }
+        if (valid) {
+          validDiscoveryKeys.add(`${c.radar_id}|${p.network}|${o.metric}|${dayStr}`);
+        } else {
+          invalidDiscKeySet.add(`${c.radar_id}|${p.network}|${o.metric}|${o.value}`);
         }
       }
     } catch {}
@@ -2558,9 +2604,7 @@ export function quarantineUnverifiedRadarMetrics(radarDb, discoveryDb = null) {
     for (const row of currRows) {
       const key = `${row.talent_id}|${row.network}|${row.metric}|${row.observed_on || ''}`;
       const isUnverifiedAuthObs = row.source === 'authorized-observation' && (!discoveryDb || !validDiscoveryKeys.has(key));
-      const isInvalidDiscMatch = invalidDiscoveryObs.some(
-        x => x.candidate.radar_id === row.talent_id && x.profile.network === row.network && x.obs.metric === row.metric && x.obs.value === row.value
-      );
+      const isInvalidDiscMatch = invalidDiscKeySet.has(`${row.talent_id}|${row.network}|${row.metric}|${row.value}`);
       if (isUnverifiedAuthObs || isInvalidDiscMatch) {
         insQuarantine.run(
           `current:${row.account_id}:${row.metric}:${row.observed_on || 'current'}`,
@@ -2638,12 +2682,46 @@ export function distributeVerifiedDiscoveryToRadar(radarDb, discoveryDb) {
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
+    const sourceHistoryMap = new Map(
+      discoveryDb.prepare('SELECT id, history_allowed FROM sources').all().map(s => [s.id, Boolean(s.history_allowed)])
+    );
+    const latestObsByProfile = new Map();
+    const allDailyObs = discoveryDb
+      .prepare(
+        `SELECT o.*
+         FROM observations o
+         JOIN (
+           SELECT profile_id, metric, substr(observed_at, 1, 10) AS day_str, MAX(observed_at) AS max_at
+           FROM observations
+           GROUP BY profile_id, metric, day_str
+         ) latest
+           ON latest.profile_id = o.profile_id
+          AND latest.metric = o.metric
+          AND substr(o.observed_at, 1, 10) = latest.day_str
+          AND o.observed_at = latest.max_at
+         ORDER BY o.observed_at ASC`
+      )
+      .all();
+    for (const o of allDailyObs) {
+      const dedupKey = `${o.profile_id}|${o.metric}|${String(o.observed_at || '').slice(0, 10)}`;
+      if (!latestObsByProfile.has(o.profile_id)) latestObsByProfile.set(o.profile_id, new Map());
+      latestObsByProfile.get(o.profile_id).set(dedupKey, o);
+    }
+
+    const profilesByCandidate = new Map();
+    for (const p of discoveryDb.prepare('SELECT * FROM profiles').all()) {
+      if (!profilesByCandidate.has(p.candidate_id)) profilesByCandidate.set(p.candidate_id, []);
+      profilesByCandidate.get(p.candidate_id).push(p);
+    }
+
     radarDb.exec('BEGIN IMMEDIATE');
     try {
       for (const c of candidates) {
         const talent = radarDb.prepare('SELECT id, name FROM talents WHERE id = ? AND blocked = 0').get(c.radar_id);
         if (!talent) continue;
-        const profiles = discoveryDb.prepare('SELECT * FROM profiles WHERE candidate_id = ?').all(c.id);
+        const canonicalYt = VERIFIED_MULTI_SOURCE_PROFILES[talent.id]?.youtube_observed?.subscribers || 0;
+        const existingMaxOnTalent = radarDb.prepare('SELECT MAX(value) AS m FROM metric_current WHERE talent_id = ? AND value IS NOT NULL').get(talent.id)?.m || 0;
+        const profiles = profilesByCandidate.get(c.id) || [];
         for (const p of profiles) {
           if (!['Instagram', 'YouTube', 'Spotify', 'TikTok', 'Deezer'].includes(p.network)) continue;
           const cleanUrl = p.url.replace(/\/$/, '');
@@ -2671,19 +2749,39 @@ export function distributeVerifiedDiscoveryToRadar(radarDb, discoveryDb) {
               profilesUpdated++;
             } catch {}
           }
-          const obs = discoveryDb.prepare('SELECT * FROM observations WHERE profile_id = ? ORDER BY observed_at ASC').all(p.id);
-          for (const o of obs) {
+          const obsMap = latestObsByProfile.get(p.id);
+          if (!obsMap || obsMap.size === 0) continue;
+          const isYtConf = p.network === 'YouTube' ? confirmedYoutube(discoveryDb, p) : false;
+          const isOpenConf = p.network !== 'YouTube' ? openConfirmed(discoveryDb, p) : false;
+          for (const o of obsMap.values()) {
             const dayStr = o.observed_at.slice(0, 10);
             const srcLabel = o.source_id || 'Motor de Dados';
             // Trava Anti-Homônimo: bloqueia canais de fãs/homônimos (< 10.000 inscritos) para artistas que já possuem base oficial >= 50.000
-            const canonicalYt = VERIFIED_MULTI_SOURCE_PROFILES[talent.id]?.youtube_observed?.subscribers || 0;
-            const existingMaxOnTalent = radarDb.prepare('SELECT MAX(value) AS m FROM metric_current WHERE talent_id = ? AND value IS NOT NULL').get(talent.id)?.m || 0;
             const isHomonymTinyYoutube =
               p.network === 'YouTube' &&
               o.metric === 'subscribers' &&
               o.value < 10000 &&
               (canonicalYt >= 50000 || existingMaxOnTalent >= 50000);
-            if (!hasValidMetricProvenance(discoveryDb, c, p, o) || isHomonymTinyYoutube) {
+            const evUrl = o.evidence_url || '';
+            let validProv = Number.isSafeInteger(o.value) && o.value >= 0 && !isIdentityCatalogUrl(evUrl);
+            if (validProv) {
+              try {
+                const u = new URL(evUrl);
+                if (u.protocol !== 'https:' || u.username || u.password) validProv = false;
+              } catch {
+                validProv = false;
+              }
+            }
+            if (validProv) {
+              if (o.source_id === 'youtube-public-current') {
+                validProv = p.network === 'YouTube' && isYtConf;
+              } else if (o.source_id === 'authorized-observation' || o.source_id === 'open-social-current') {
+                const isProfConfirmed = p.network === 'YouTube' ? isYtConf : isOpenConf;
+                if (!isProfConfirmed) validProv = false;
+                else if (c.identity_evidence && evUrl === c.identity_evidence && isIdentityCatalogUrl(c.identity_evidence)) validProv = false;
+              }
+            }
+            if (!validProv || isHomonymTinyYoutube) {
               insQuarantine.run(
                 `disc:${o.id}`,
                 talent.id,
@@ -2718,8 +2816,7 @@ export function distributeVerifiedDiscoveryToRadar(radarDb, discoveryDb) {
             }
             const srcType = o.source_id?.includes('youtube') ? 'oficial' : 'observado';
             // Respeita history_allowed: open-social-current (history_allowed=0) atualiza apenas metric_current e media_metric_series
-            const srcRow = discoveryDb.prepare('SELECT history_allowed FROM sources WHERE id = ?').get(o.source_id);
-            const allowCommSnapshot = o.source_id === 'youtube-public-current' || Boolean(srcRow?.history_allowed);
+            const allowCommSnapshot = o.source_id === 'youtube-public-current' || Boolean(sourceHistoryMap.get(o.source_id));
             if (allowCommSnapshot && ['followers', 'views', 'likes', 'comments', 'subscribers', 'monthly_listeners', 'streams'].includes(o.metric)) {
               upsertCommSnap.run(
                 accId,
@@ -3526,16 +3623,17 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
   ).all();
 
   const snapsByTalentNet = new Map();
+  const seenSnapKeys = new Set();
   const availableDatesSet = new Set();
   for (const s of [...commSnapshots, ...natSnapshots, ...seriesPrimaryRows]) {
     if (s.metric !== primary[s.network]) continue;
     if (s.observed_on) availableDatesSet.add(s.observed_on);
     const k = `${s.talent_id}|${s.network}`;
+    const dedup = `${k}|${s.observed_on}|${s.metric}`;
+    if (seenSnapKeys.has(dedup)) continue;
+    seenSnapKeys.add(dedup);
     if (!snapsByTalentNet.has(k)) snapsByTalentNet.set(k, []);
-    const arr = snapsByTalentNet.get(k);
-    if (!arr.some(x => x.observed_on === s.observed_on && x.metric === s.metric)) {
-      arr.push(s);
-    }
+    snapsByTalentNet.get(k).push(s);
   }
   for (const c of currentMetrics) {
     if (c.observed_on) availableDatesSet.add(c.observed_on);

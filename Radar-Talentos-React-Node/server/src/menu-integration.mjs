@@ -3600,12 +3600,6 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     if (!accByTalentNet.has(k)) accByTalentNet.set(k, a);
   }
 
-  const curByTalentNet = new Map();
-  for (const c of currentMetrics) {
-    const k = `${c.talent_id}|${c.network}`;
-    if (!curByTalentNet.has(k) || c.value != null) curByTalentNet.set(k, c);
-  }
-
   const primary = {
     Instagram: 'followers',
     YouTube: 'subscribers',
@@ -3614,17 +3608,28 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
     TikTok: 'followers'
   };
 
+  const curByTalentNet = new Map();
+  for (const c of currentMetrics) {
+    if (c.metric !== primary[c.network]) continue;
+    const k = `${c.talent_id}|${c.network}`;
+    const prev = curByTalentNet.get(k);
+    if (!prev || (c.value != null && (prev.value == null || String(c.collected_at || '') >= String(prev.collected_at || '')))) {
+      curByTalentNet.set(k, c);
+    }
+  }
+
   const seriesPrimaryRows = db.prepare(
-    `SELECT talent_id, network, evidence_url AS url, metric, observed_on, value, source
+    `SELECT talent_id, network, evidence_url AS url, metric, observed_on, value, source, collected_at
      FROM media_metric_series
      WHERE metric IN ('followers', 'subscribers', 'monthly_listeners')
-     ORDER BY observed_on DESC`
+     ORDER BY observed_on DESC, collected_at DESC`
   ).all();
 
   const snapsByTalentNet = new Map();
   const seenSnapKeys = new Set();
   const availableDatesSet = new Set();
-  for (const s of [...commSnapshots, ...natSnapshots, ...seriesPrimaryRows]) {
+  // Prioriza media_metric_series (coleta mais recente das APIs) antes de snapshots legados, garantindo paridade 100% com getArtistMediaStats (Ficha 360°)
+  for (const s of [...seriesPrimaryRows, ...commSnapshots, ...natSnapshots]) {
     if (s.metric !== primary[s.network]) continue;
     if (s.observed_on) availableDatesSet.add(s.observed_on);
     const k = `${s.talent_id}|${s.network}`;
@@ -3680,12 +3685,14 @@ export function getCrossMenuSummary(db, params = new URLSearchParams()) {
         baselineSnap = snapsUpToEnd[snapsUpToEnd.length - 1];
       }
 
-      const curAllowed = !endParam || !cur?.observed_on || cur.observed_on <= endParam;
-      const value = latestSnap?.value ?? (curAllowed ? cur?.value : null) ?? null;
-      const observed_on = latestSnap?.observed_on ?? (curAllowed ? cur?.observed_on : null) ?? null;
-      const source = latestSnap?.source ?? (curAllowed ? cur?.source : null) ?? acc?.identity_source ?? null;
-      const growth = latestSnap && baselineSnap && latestSnap.observed_on !== baselineSnap.observed_on
-        ? latestSnap.value - baselineSnap.value
+      const curAllowed = Boolean(cur && cur.value != null && (!endParam || !cur.observed_on || cur.observed_on <= endParam));
+      const curIsNewerOrSame = curAllowed && (!latestSnap || (cur.observed_on && cur.observed_on >= latestSnap.observed_on));
+      const value = curIsNewerOrSame ? cur.value : (latestSnap?.value ?? (curAllowed ? cur.value : null) ?? null);
+      const observed_on = curIsNewerOrSame ? (cur.observed_on || latestSnap?.observed_on || null) : (latestSnap?.observed_on ?? (curAllowed ? cur.observed_on : null) ?? null);
+      const source = curIsNewerOrSame ? (cur.source || latestSnap?.source || acc?.identity_source || null) : (latestSnap?.source ?? (curAllowed ? cur.source : null) ?? acc?.identity_source ?? null);
+      const effectiveLatestVal = value;
+      const growth = effectiveLatestVal != null && baselineSnap && observed_on && observed_on !== baselineSnap.observed_on
+        ? effectiveLatestVal - baselineSnap.value
         : null;
       const growth_pct = growth != null && baselineSnap.value > 0
         ? Number(((growth / baselineSnap.value) * 100).toFixed(1))

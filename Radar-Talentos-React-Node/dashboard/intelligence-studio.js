@@ -828,9 +828,13 @@
       loadFicha360();
       fichaPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }),
+    mkAdvJump('📈 Gráfico Visual', () => {
+      content.hidden = false;
+      advVisualChartPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }),
     mkAdvJump('📊 Panorama & Multi-Mídia', () => {
       content.hidden = false;
-      content.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      tableCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }),
     mkAdvJump('🚀 Emergentes', () => {
       content.hidden = false;
@@ -1087,8 +1091,44 @@
   const emergingBody = el('div', 'studio-table-scroll');
   emergingPanel.append(emergingHead, emergingBody);
 
+  // Painel de Gráfico Visual Interativo do Modo Avançado (mesmos dados das APIs do Modo Simples)
+  const advVisualChartPanel = el('article', 'studio-panel studio-adv-chart-panel');
+  advVisualChartPanel.id = 'studio-advanced-visual-chart';
+  const advChartHead = el('div', 'studio-panel-title');
+  const advChartTitleWrap = el('div');
+  const advChartTitle = el('h3', null, '📈 Gráfico Analítico Multi-Plataforma (Dados Reais das 5 APIs)');
+  const advChartSub = el('span', 'studio-source', 'Espelha 100% os mesmos artistas e números das APIs do Modo Simples · Clique em qualquer barra para abrir a Ficha 360°.');
+  advChartTitleWrap.append(advChartTitle, advChartSub);
+
+  let activeAdvChartMode = 'bars'; // 'bars' | 'lines' | 'growth'
+  const advChartModeGroup = el('div', 'studio-adv-chart-tabs');
+  const advChartModeBtns = [];
+  for (const [mId, mLbl] of [
+    ['bars', '📊 Comparativo 5 APIs'],
+    ['lines', '📈 Evolução Histórica'],
+    ['growth', '🚀 Crescimento %']
+  ]) {
+    const b = el('button', 'studio-adv-jump-btn', mLbl);
+    b.type = 'button';
+    b.dataset.advChartMode = mId;
+    b.setAttribute('aria-pressed', String(mId === activeAdvChartMode));
+    b.addEventListener('click', () => {
+      activeAdvChartMode = mId;
+      for (const x of advChartModeBtns) {
+        x.setAttribute('aria-pressed', String(x.dataset.advChartMode === activeAdvChartMode));
+      }
+      renderAdvancedVisualChart(lastRenderedRows);
+    });
+    advChartModeBtns.push(b);
+    advChartModeGroup.append(b);
+  }
+  advChartHead.append(advChartTitleWrap, advChartModeGroup);
+  const advChartLegend = el('div', 'studio-adv-chart-legend');
+  const advChartHost = el('div', 'studio-adv-chart-host');
+  advVisualChartPanel.append(advChartHead, advChartLegend, advChartHost);
+
   bottomSplit.append(chartCard, emergingPanel);
-  content.append(mediaComparePanel, tableCard, bottomSplit);
+  content.append(advVisualChartPanel, mediaComparePanel, tableCard, bottomSplit);
 
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
   status.setAttribute('role', 'status');
@@ -1138,6 +1178,8 @@
   let items = [],
     crossArtists = [],
     catalogTalents = [],
+    lastRenderedRows = [],
+    lastLoadedFichaStats = null,
     activeCategoryId = '',
     activeCategoryName = '',
     selectedFilterArtistId = '',
@@ -1687,8 +1729,12 @@
         return;
       }
       const currentForArtist = items.filter(x => x.talent_id === tId);
+      lastLoadedFichaStats = stats;
       renderFicha360Cards(stats, currentForArtist);
       renderFichaComparison(stats, cmpStats);
+      if (activeAdvChartMode === 'lines') {
+        renderAdvancedVisualChart(lastRenderedRows);
+      }
     } catch {
       if (reqId === fichaReqId) {
         const retryBtn = el('button', 'secondary-button studio-btn-sm', '↻ Tentar novamente');
@@ -3189,14 +3235,16 @@
     if (!isAdv) return;
     lastAdvancedFilteredList = filteredList;
 
-    const netCounts = { Instagram: 0, YouTube: 0, Spotify: 0, Deezer: 0, TikTok: 0 };
+    const totalNetCounts = { Instagram: 0, YouTube: 0, Spotify: 0, Deezer: 0, TikTok: 0 };
+    for (const a of crossArtists) {
+      for (const n of ALL_NETWORKS) {
+        if (a.media?.[n]?.value != null) totalNetCounts[n]++;
+      }
+    }
     let crossGrowingCount = 0;
     let growthSum = 0;
     let growthN = 0;
-    for (const { artist: a, meta } of filteredList) {
-      for (const n of ALL_NETWORKS) {
-        if (a.media?.[n]?.value != null) netCounts[n]++;
-      }
+    for (const { meta } of filteredList) {
       if (meta.growingNetworksCount >= 2) crossGrowingCount++;
       if (meta.totalGrowthPct != null && Number.isFinite(meta.totalGrowthPct)) {
         growthSum += meta.totalGrowthPct;
@@ -3216,26 +3264,284 @@
       return box;
     };
     advMetricsStrip.append(
-      mkStat('Recorte Ativo', `${filteredList.length} / ${crossArtists.length}`, 'Talentos com filtros aplicados', '#a78bfa'),
+      mkStat('Recorte Ativo (Igual ao Simples)', `${filteredList.length} / ${crossArtists.length}`, 'Mesmos filtros e dados das APIs', '#a78bfa'),
       mkStat(
-        'Cobertura 5 Plataformas',
-        `YT ${netCounts.YouTube} · SP ${netCounts.Spotify} · DZ ${netCounts.Deezer}`,
-        `IG ${netCounts.Instagram} · TT ${netCounts.TikTok} com dados verificados`,
+        'Base Conectada das 5 APIs',
+        `YT ${totalNetCounts.YouTube} · DZ ${totalNetCounts.Deezer} · IG ${totalNetCounts.Instagram}`,
+        `TT ${totalNetCounts.TikTok} · SP ${totalNetCounts.Spotify} artistas com coleta`,
         '#38bdf8'
       ),
       mkStat(
         'Tração Multi-Mídia',
         `${crossGrowingCount} artista(s)`,
-        'Crescimento simultâneo em 2+ redes',
+        'Crescimento simultâneo em 2+ redes no recorte',
         '#4ade80'
       ),
       mkStat(
-        'Crescimento Médio',
+        'Crescimento Médio no Recorte',
         avgGrowth != null ? `${avgGrowth >= 0 ? '+' : ''}${avgGrowth.toFixed(1).replace('.', ',')}%` : 'Em coleta',
-        growthN > 0 ? `Base de ${growthN} artista(s) com série` : 'Aguardando 2ª janela',
+        growthN > 0 ? `Base de ${growthN} artista(s) com série real` : 'Aguardando 2ª janela',
         avgGrowth != null && avgGrowth >= 0 ? '#4ade80' : '#f8fafc'
       )
     );
+  }
+
+  function renderAdvancedVisualChart(rowsToRender) {
+    const activeNets = getActiveNetworksList();
+    advChartLegend.replaceChildren();
+    advChartHost.replaceChildren();
+
+    const makeSvg = (tag, attrs = {}) => {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      return n;
+    };
+
+    if (activeAdvChartMode === 'bars') {
+      const itemsChart = (rowsToRender || []).slice(0, 12);
+      advChartTitle.textContent = `📊 Gráfico Comparativo das 5 APIs — ${itemsChart.length} artista(s) do recorte`;
+      advChartSub.textContent = 'Mesmos valores verificados do Modo Simples (Instagram, YouTube, Spotify, Deezer e TikTok) · Clique em qualquer coluna para abrir a Ficha 360°.';
+
+      for (const net of activeNets) {
+        const lg = el('span', 'studio-adv-legend-item');
+        const dot = el('i', 'studio-adv-legend-dot');
+        dot.style.background = palette[net] || '#a78bfa';
+        lg.append(dot, document.createTextNode(net));
+        advChartLegend.append(lg);
+      }
+
+      if (!itemsChart.length) {
+        advChartHost.append(el('p', 'studio-empty', 'Nenhum artista no recorte atual para desenhar o gráfico.'));
+        return;
+      }
+
+      let maxVal = 1;
+      for (const { artist: a } of itemsChart) {
+        for (const net of activeNets) {
+          const v = Number(a.media?.[net]?.value || 0);
+          if (v > maxVal) maxVal = v;
+        }
+      }
+
+      const W = 960;
+      const H = 290;
+      const padL = 64;
+      const padR = 18;
+      const padT = 18;
+      const padB = 64;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico comparativo das 5 APIs por artista' });
+
+      // Grade horizontal Y
+      for (let i = 0; i <= 4; i++) {
+        const ratio = i / 4;
+        const y = padT + plotH - ratio * plotH;
+        const tickVal = Math.round(maxVal * ratio);
+        s.append(makeSvg('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'rgba(148,163,184,0.16)', 'stroke-dasharray': i === 0 ? '' : '3 3' }));
+        const lbl = makeSvg('text', { x: padL - 8, y: y + 3.5, 'text-anchor': 'end', fill: '#94a3b8', 'font-size': '10' });
+        lbl.textContent = formatCompact(tickVal);
+        s.append(lbl);
+      }
+
+      const groupW = plotW / itemsChart.length;
+      const barGap = 2;
+      const innerW = Math.max(16, groupW - 14);
+      const barW = Math.max(4, Math.min(18, (innerW - barGap * (activeNets.length - 1)) / Math.max(1, activeNets.length)));
+
+      itemsChart.forEach(({ artist: a }, idx) => {
+        const g = makeSvg('g', { class: 'studio-adv-bar-group', style: 'cursor:pointer' });
+        g.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
+        const gx = padL + idx * groupW;
+        const totalBarsW = activeNets.length * barW + (activeNets.length - 1) * barGap;
+        const startX = gx + (groupW - totalBarsW) / 2;
+
+        // Fundo hover clicável
+        const bgRect = makeSvg('rect', { x: gx + 3, y: padT, width: Math.max(8, groupW - 6), height: plotH, rx: 6, fill: a.id === (selectedFilterArtistId || activeFichaTalentId) ? 'rgba(168,85,247,0.12)' : 'transparent' });
+        g.append(bgRect);
+
+        const tipLines = [a.name];
+        activeNets.forEach((net, nIdx) => {
+          const v = Number(a.media?.[net]?.value || 0);
+          tipLines.push(`${net}: ${v > 0 ? format(v) : 'Sem coleta'}`);
+          if (v <= 0) return;
+          const bh = Math.max(3, (v / maxVal) * plotH);
+          const bx = startX + nIdx * (barW + barGap);
+          const by = padT + plotH - bh;
+          const rect = makeSvg('rect', { x: bx, y: by, width: barW, height: bh, rx: 2.5, fill: palette[net] || '#a78bfa' });
+          g.append(rect);
+        });
+
+        const titleEl = makeSvg('title');
+        titleEl.textContent = tipLines.join('\n');
+        g.append(titleEl);
+
+        const shortNm = a.name.length > 14 ? a.name.slice(0, 13) + '…' : a.name;
+        const xLbl = makeSvg('text', {
+          x: gx + groupW / 2,
+          y: padT + plotH + 16,
+          'text-anchor': 'middle',
+          fill: a.id === (selectedFilterArtistId || activeFichaTalentId) ? '#e9d5ff' : '#cbd5e1',
+          'font-size': '10',
+          'font-weight': a.id === (selectedFilterArtistId || activeFichaTalentId) ? '700' : '500'
+        });
+        xLbl.textContent = shortNm;
+        g.append(xLbl);
+
+        const totalSum = activeNets.reduce((acc, n) => acc + Number(a.media?.[n]?.value || 0), 0);
+        const sumLbl = makeSvg('text', {
+          x: gx + groupW / 2,
+          y: padT + plotH + 30,
+          'text-anchor': 'middle',
+          fill: '#94a3b8',
+          'font-size': '9.5'
+        });
+        sumLbl.textContent = totalSum > 0 ? formatCompact(totalSum) : '—';
+        g.append(sumLbl);
+
+        s.append(g);
+      });
+
+      advChartHost.append(s);
+      return;
+    }
+
+    if (activeAdvChartMode === 'lines') {
+      const stats = lastLoadedFichaStats;
+      const artistName = stats?.talent_name || crossArtists.find(a => a.id === (selectedFilterArtistId || activeFichaTalentId))?.name || 'Artista';
+      advChartTitle.textContent = `📈 Evolução Histórica das 5 APIs — ${artistName}`;
+      advChartSub.textContent = 'Séries reais datadas de Instagram, YouTube, Spotify, Deezer e TikTok (mesmos dados da Ficha 360°). Clique em outro artista para atualizar a curva.';
+
+      if (!stats) {
+        advChartHost.append(el('p', 'studio-note', 'Carregando série histórica da Ficha 360°...'));
+        loadFicha360();
+        return;
+      }
+
+      const seriesList = [];
+      const allDatesSet = new Set();
+      let maxVal = 1;
+      for (const net of activeNets) {
+        const hist = Array.isArray(stats?.[net]?.history) ? stats[net].history.filter(pt => pt && pt.date && Number.isFinite(Number(pt.value))) : [];
+        if (!hist.length) continue;
+        seriesList.push({ net, pts: hist });
+        for (const pt of hist) {
+          allDatesSet.add(pt.date);
+          if (Number(pt.value) > maxVal) maxVal = Number(pt.value);
+        }
+        const lg = el('span', 'studio-adv-legend-item');
+        const dot = el('i', 'studio-adv-legend-dot');
+        dot.style.background = palette[net] || '#a78bfa';
+        const latestV = hist.at(-1)?.value;
+        lg.append(dot, document.createTextNode(`${net} (${formatCompact(latestV)})`));
+        advChartLegend.append(lg);
+      }
+
+      const dates = [...allDatesSet].sort((a, b) => a.localeCompare(b));
+      if (!seriesList.length || !dates.length) {
+        advChartHost.append(el('p', 'studio-empty', `Ainda não há pontos históricos suficientes para ${artistName}.`));
+        return;
+      }
+
+      const W = 960;
+      const H = 270;
+      const padL = 66;
+      const padR = 24;
+      const padT = 18;
+      const padB = 40;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': `Evolução histórica de ${artistName}` });
+
+      for (let i = 0; i <= 4; i++) {
+        const ratio = i / 4;
+        const y = padT + plotH - ratio * plotH;
+        s.append(makeSvg('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'rgba(148,163,184,0.16)', 'stroke-dasharray': i === 0 ? '' : '3 3' }));
+        const lbl = makeSvg('text', { x: padL - 8, y: y + 3.5, 'text-anchor': 'end', fill: '#94a3b8', 'font-size': '10' });
+        lbl.textContent = formatCompact(Math.round(maxVal * ratio));
+        s.append(lbl);
+      }
+
+      const xForDate = d => {
+        if (dates.length === 1) return padL + plotW / 2;
+        const idx = dates.indexOf(d);
+        return padL + (idx / (dates.length - 1)) * plotW;
+      };
+      const yForVal = v => padT + plotH - (Math.max(0, Number(v)) / maxVal) * plotH;
+
+      const maxXTicks = Math.min(dates.length, 8);
+      for (let i = 0; i < maxXTicks; i++) {
+        const dIdx = maxXTicks === 1 ? 0 : Math.round((i / (maxXTicks - 1)) * (dates.length - 1));
+        const dStr = dates[dIdx];
+        const x = xForDate(dStr);
+        const xLbl = makeSvg('text', { x, y: padT + plotH + 18, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '10' });
+        xLbl.textContent = shortDate(dStr);
+        s.append(xLbl);
+      }
+
+      for (const { net, pts } of seriesList) {
+        const color = palette[net] || '#a78bfa';
+        if (pts.length >= 2) {
+          const dPath = pts.map((pt, idx) => `${idx === 0 ? 'M' : 'L'}${xForDate(pt.date).toFixed(1)},${yForVal(pt.value).toFixed(1)}`).join(' ');
+          s.append(makeSvg('path', { d: dPath, fill: 'none', stroke: color, 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        }
+        for (const pt of pts) {
+          const c = makeSvg('circle', { cx: xForDate(pt.date).toFixed(1), cy: yForVal(pt.value).toFixed(1), r: '4', fill: color, stroke: '#0f172a', 'stroke-width': '1.4' });
+          const tt = makeSvg('title');
+          tt.textContent = `${artistName} · ${net}\nData: ${formatBrDate(pt.date)}\nValor: ${format(pt.value)}`;
+          c.append(tt);
+          s.append(c);
+        }
+      }
+
+      advChartHost.append(s);
+      return;
+    }
+
+    // Modo 'growth': Gráfico horizontal de Velocidade de Crescimento %
+    const growthItems = (rowsToRender || []).filter(x => x.meta.relevantGrowthPct > -999).slice(0, 12);
+    advChartTitle.textContent = `🚀 Velocidade de Crescimento (%) — ${growthItems.length} artista(s) com série comparável`;
+    advChartSub.textContent = 'Variação percentual real no período selecionado (verde = expansão · vermelho = retração).';
+
+    if (!growthItems.length) {
+      advChartHost.append(el('p', 'studio-empty', 'Nenhum artista com duas janelas comparáveis neste recorte.'));
+      return;
+    }
+    const maxAbsPct = Math.max(1, ...growthItems.map(x => Math.abs(x.meta.relevantGrowthPct)));
+    const rowH = 30;
+    const W = 960;
+    const H = Math.max(140, growthItems.length * rowH + 28);
+    const labelW = 190;
+    const valW = 150;
+    const barMaxW = W - labelW - valW - 24;
+    const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico de crescimento percentual por artista' });
+
+    growthItems.forEach(({ artist: a, meta }, idx) => {
+      const y = 12 + idx * rowH;
+      const pct = meta.relevantGrowthPct;
+      const g = makeSvg('g', { style: 'cursor:pointer' });
+      g.addEventListener('click', () => focusArtistFichaAndMap(a.id, fichaPanel));
+
+      const nm = makeSvg('text', { x: labelW - 10, y: y + 16, 'text-anchor': 'end', fill: '#f8fafc', 'font-size': '11', 'font-weight': '600' });
+      nm.textContent = a.name.length > 22 ? a.name.slice(0, 21) + '…' : a.name;
+      g.append(nm);
+
+      g.append(makeSvg('rect', { x: labelW, y: y + 5, width: barMaxW, height: 14, rx: 7, fill: '#231f33' }));
+      const fillW = Math.max(6, (Math.abs(pct) / maxAbsPct) * barMaxW);
+      const fillCol = pct >= 0 ? '#22c55e' : '#ef4444';
+      g.append(makeSvg('rect', { x: labelW, y: y + 5, width: fillW, height: 14, rx: 7, fill: fillCol }));
+
+      const valTxt = makeSvg('text', { x: labelW + barMaxW + 10, y: y + 16, fill: pct >= 0 ? '#4ade80' : '#f87171', 'font-size': '11', 'font-weight': '700' });
+      const absTxt = meta.relevantGrowthAbs > -99999999 ? ` (${signedCompact(meta.relevantGrowthAbs)})` : '';
+      valTxt.textContent = `${pct > 0 ? '+' : ''}${pct.toFixed(1).replace('.', ',')}%${absTxt}`;
+      g.append(valTxt);
+
+      const tt = makeSvg('title');
+      tt.textContent = `${a.name}: ${pct > 0 ? '+' : ''}${pct.toFixed(1).replace('.', ',')}%${absTxt}`;
+      g.append(tt);
+      s.append(g);
+    });
+    advChartHost.append(s);
   }
 
   window.addEventListener('radar:experience-mode-change', ev => {
@@ -3244,9 +3550,6 @@
       moreToggleBtn.setAttribute('aria-expanded', 'true');
       moreBody.classList.add('is-open');
       fichaExplicitlyOpen = true;
-      if (limitSelect.value === '5') {
-        limitSelect.value = '20';
-      }
       if (!crossArtists.length) {
         load(false);
         return;
@@ -4453,7 +4756,9 @@
     }
 
     updateMoreFiltersSummary();
+    lastRenderedRows = rowsToRender;
     renderAdvancedCommandMetrics(filteredList);
+    renderAdvancedVisualChart(rowsToRender);
     renderMediaComparisonPanel(rowsToRender);
 
     const effStartIso = periodStartDate || availableCollectionDates[0] || '2026-10-19';

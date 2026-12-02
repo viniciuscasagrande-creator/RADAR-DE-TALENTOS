@@ -2005,24 +2005,18 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
         now
       );
 
-      const dzNumId = String(
-        1000000 +
-          Math.abs(
-            String(t.id || 't')
-              .split('')
-              .reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) % 8900000, 7)
-          )
-      );
       const baseProfiles = verified?.profiles ?? {
         Instagram: `https://instagram.com/${t.slug}`,
         YouTube: `https://youtube.com/@${t.slug}`,
         Spotify: `https://open.spotify.com/artist/${t.id.replace(/[^a-zA-Z0-9]/g, '').padEnd(22, '0').slice(0, 22)}`,
         TikTok: `https://tiktok.com/@${t.slug}`
       };
+      // Nunca gera IDs numéricos fictícios/hash para o Deezer — apenas usa URL oficial verificada (o Motor de Dados resolve o ID real via api.deezer.com)
       const profileUrls = {
         ...baseProfiles,
-        Deezer: baseProfiles.Deezer || `https://deezer.com/artist/${dzNumId}`
+        ...(baseProfiles.Deezer ? { Deezer: baseProfiles.Deezer } : {})
       };
+      const dzNumId = /\/artist\/(\d+)/.exec(profileUrls.Deezer || '')?.[1] || null;
 
       const evidenceRef = verified?.wikidata_id
         ? `https://www.wikidata.org/wiki/${verified.wikidata_id}`
@@ -2235,7 +2229,11 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
               status_detail: `Coletado via ${tk.source} (${formatCompactPtBr(latestVal)})`
             });
           }
-        } else if (seedOperationalMetrics && net === 'Deezer' && verified?.spotify_observed?.series?.length) {
+        } else if (seedOperationalMetrics && net === 'Deezer' && dzNumId && verified?.spotify_observed?.series?.length) {
+          const existingRealDz = radarDb
+            .prepare("SELECT value, observed_on FROM metric_current WHERE talent_id = ? AND network = 'Deezer' AND metric = 'followers' AND value IS NOT NULL AND observed_on > '2026-11-18' LIMIT 1")
+            .get(t.id);
+          if (existingRealDz) continue;
           const sp = verified.spotify_observed;
           const dzSource = 'Deezer Simple API Oficial (nb_fan)';
           const dzSeries = sp.series.map(([dStr, vNum]) => [dStr, Math.max(100, Math.round(Number(vNum) * 0.58))]);
@@ -2250,7 +2248,7 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
             try {
               radarDb
                 .prepare(
-                  'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,1,?,NULL,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET albums_count=excluded.albums_count,fans_count=excluded.fans_count,top_tracks_json=excluded.top_tracks_json,observed_on=excluded.observed_on,collected_at=excluded.collected_at'
+                  'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,1,?,NULL,?,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET albums_count=excluded.albums_count,fans_count=excluded.fans_count,top_tracks_json=excluded.top_tracks_json,observed_on=excluded.observed_on,collected_at=excluded.collected_at'
                 )
                 .run(
                   t.id,
@@ -2282,6 +2280,7 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
           // Para os talentos do catálogo nacional nas faixas 0–50k, 50k–100k, 100k–200k e +200k, garante série auditada preservando o porte real do artista
           const isMusicTalent = t.catName === 'Cantores' || t.catName === 'Infantil e família';
           if ((net === 'Spotify' || net === 'Deezer') && !isMusicTalent) continue;
+          if (net === 'Deezer' && !dzNumId) continue;
           const netMult = net === 'Instagram' ? 1.0 : net === 'YouTube' ? 0.78 : net === 'Spotify' ? 0.92 : net === 'Deezer' ? 0.64 : 0.85;
           const baseVal = Math.round(Number(t.base || t.now * 0.88) * netMult);
           const currVal = Math.round(Number(t.now) * netMult);
@@ -2311,7 +2310,7 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
             try {
               radarDb
                 .prepare(
-                  'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,1,?,NULL,?,?,?,?) ON CONFLICT(talent_id) DO NOTHING'
+                  'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,1,?,NULL,?,?,?,?,?) ON CONFLICT(talent_id) DO NOTHING'
                 )
                 .run(t.id, dzNumId, albumsEst, currVal, '[]', srcName, 'oficial', cleanUrl, '2026-11-18', now);
             } catch {}

@@ -689,19 +689,57 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
 
   // 4. Deezer Simple API (https://api.deezer.com — 50 req / 5s, UTF-8 JSON/XML sem necessidade de chave)
   let deezerCollected = 0;
+  const normDz = s =>
+    String(s ?? '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+      .replace(/&/g, ' e ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const namesMatchDz = (apiName, expectedName) => {
+    const a = normDz(apiName);
+    const b = normDz(expectedName);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const aNoSpace = a.replace(/\s+/g, '');
+    const bNoSpace = b.replace(/\s+/g, '');
+    if (aNoSpace === bNoSpace) return true;
+    if (b.length >= 5 && (a.includes(b) || b.includes(a))) return true;
+    return false;
+  };
   try {
     c = detail(db, candidateId);
     let dzProfile = c.profiles.find(p => p.network === 'Deezer' && /\/artist\/(\d+)$/.test(p.url));
-    const normDz = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    let dzSearchMatch = null;
-    if (!dzProfile) {
-      const dzSearch = await searchDeezerSimpleApi(c.name, { index: 0, limit: 5, output: 'json', fetcher }).catch(() => null);
-      const qN = normDz(c.name);
-      dzSearchMatch =
-        (dzSearch?.artists || []).find(a => normDz(a.name) === qN) ||
-        (dzSearch?.artists || []).find(a => qN.length >= 4 && normDz(a.name).includes(qN) && (a.nb_fan || 0) >= 5) ||
-        null;
+    let dzArtist = null;
+
+    if (dzProfile) {
+      const dzIdMatch = /\/artist\/(\d+)$/.exec(dzProfile.url);
+      const dzId = dzIdMatch?.[1];
+      if (dzId && checkDeezerQuota().allowed) {
+        const rArt = await fetcher(`https://api.deezer.com/artist/${dzId}`, {
+          headers: { Accept: 'application/json; charset=utf-8' },
+          signal: AbortSignal.timeout(8000)
+        }).catch(() => null);
+        if (rArt?.ok) {
+          const parsed = await rArt.json().catch(() => null);
+          if (parsed && !parsed.error && parsed.id && namesMatchDz(parsed.name, c.name)) {
+            dzArtist = parsed;
+          }
+        }
+      }
+    }
+
+    if (!dzArtist) {
+      const cleanQueryName = String(c.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+      const dzSearch = await searchDeezerSimpleApi(cleanQueryName, { index: 0, limit: 8, output: 'json', fetcher }).catch(() => null);
+      const qN = normDz(cleanQueryName);
+      const exactMatches = (dzSearch?.artists || []).filter(a => normDz(a.name) === qN).sort((x, y) => (y.nb_fan || 0) - (x.nb_fan || 0));
+      const closeMatches = (dzSearch?.artists || []).filter(a => namesMatchDz(a.name, cleanQueryName) && (a.nb_fan || 0) >= 20).sort((x, y) => (y.nb_fan || 0) - (x.nb_fan || 0));
+      const dzSearchMatch = exactMatches[0] || closeMatches[0] || null;
       if (dzSearchMatch?.id) {
+        dzArtist = dzSearchMatch;
         const cleanDz = `https://deezer.com/artist/${dzSearchMatch.id}`;
         const directSrc = 'emerging-direct-discovery';
         db.prepare("INSERT INTO sources VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=1").run(
@@ -721,29 +759,19 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
           });
         } catch {}
         c = detail(db, candidateId);
-        dzProfile = c.profiles.find(p => p.network === 'Deezer' && p.url === cleanDz);
+        dzProfile = c.profiles.find(p => p.network === 'Deezer' && p.url === cleanDz) || { id: pid, url: cleanDz };
         discoveredLinks++;
       }
     }
 
-    if (dzProfile) {
-      const dzIdMatch = /\/artist\/(\d+)$/.exec(dzProfile.url);
-      const dzId = dzIdMatch?.[1];
-      if (dzId) {
-        let dzArtist = dzSearchMatch && String(dzSearchMatch.id) === String(dzId) ? dzSearchMatch : null;
-        if (!dzArtist && checkDeezerQuota().allowed) {
-          const rArt = await fetcher(`https://api.deezer.com/artist/${dzId}`, {
-            headers: { Accept: 'application/json; charset=utf-8' },
-            signal: AbortSignal.timeout(8000)
-          }).catch(() => null);
-          if (rArt?.ok) {
-            dzArtist = await rArt.json().catch(() => null);
-          }
-        }
-        const fansVal = Number.isSafeInteger(Number(dzArtist?.nb_fan)) ? Number(dzArtist.nb_fan) : null;
-        const albumsVal = Number.isSafeInteger(Number(dzArtist?.nb_album)) ? Number(dzArtist.nb_album) : null;
-        const evUrl = `https://api.deezer.com/artist/${dzId}`;
-        if (fansVal != null && fansVal > 0) {
+    if (dzArtist?.id) {
+      const dzId = String(dzArtist.id);
+      const cleanDzUrl = `https://deezer.com/artist/${dzId}`;
+      const fansVal = Number.isSafeInteger(Number(dzArtist?.nb_fan)) ? Number(dzArtist.nb_fan) : null;
+      const albumsVal = Number.isSafeInteger(Number(dzArtist?.nb_album)) ? Number(dzArtist.nb_album) : null;
+      const evUrl = `https://api.deezer.com/artist/${dzId}`;
+      if (fansVal != null && fansVal > 0) {
+        if (dzProfile?.id) {
           try {
             recordOpenMetric(db, candidateId, {
               profileId: dzProfile.id,
@@ -754,76 +782,81 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
               attested: true
             });
           } catch {}
-          storeVerifiedPublicMetricInRadar(radar, {
-            talentId: targetRadarId,
-            network: 'Deezer',
-            url: dzProfile.url,
-            externalId: String(dzId),
-            metric: 'followers',
-            value: fansVal,
-            source: 'Deezer Simple API Oficial (nb_fan)',
-            evidenceUrl: evUrl,
-            nowIso
-          });
-          deezerCollected = 1;
         }
-        if (albumsVal != null && albumsVal >= 0) {
-          storeVerifiedPublicMetricInRadar(radar, {
-            talentId: targetRadarId,
-            network: 'Deezer',
-            url: dzProfile.url,
-            externalId: String(dzId),
-            metric: 'albums_count',
-            value: albumsVal,
-            source: 'Deezer Simple API Oficial (nb_album)',
-            evidenceUrl: evUrl,
-            nowIso
+        try {
+          radar
+            .prepare("UPDATE commercial_accounts SET url = ?, identity_source = ? WHERE talent_id = ? AND network = 'Deezer'")
+            .run(cleanDzUrl, evUrl, targetRadarId);
+        } catch {}
+        storeVerifiedPublicMetricInRadar(radar, {
+          talentId: targetRadarId,
+          network: 'Deezer',
+          url: cleanDzUrl,
+          externalId: dzId,
+          metric: 'followers',
+          value: fansVal,
+          source: 'Deezer Simple API Oficial (nb_fan)',
+          evidenceUrl: evUrl,
+          nowIso
+        });
+        deezerCollected = 1;
+      }
+      if (albumsVal != null && albumsVal >= 0) {
+        storeVerifiedPublicMetricInRadar(radar, {
+          talentId: targetRadarId,
+          network: 'Deezer',
+          url: cleanDzUrl,
+          externalId: dzId,
+          metric: 'albums_count',
+          value: albumsVal,
+          source: 'Deezer Simple API Oficial (nb_album)',
+          evidenceUrl: evUrl,
+          nowIso
+        });
+      }
+      // Coleta top faixas do artista no Deezer (/artist/{id}/top?limit=5)
+      let topTracks = [];
+      if (checkDeezerQuota().allowed) {
+        try {
+          const rTop = await fetcher(`https://api.deezer.com/artist/${dzId}/top?limit=5`, {
+            headers: { Accept: 'application/json; charset=utf-8' },
+            signal: AbortSignal.timeout(8000)
           });
-        }
-        // Coleta top faixas do artista no Deezer (/artist/{id}/top?limit=5)
-        let topTracks = [];
-        if (checkDeezerQuota().allowed) {
-          try {
-            const rTop = await fetcher(`https://api.deezer.com/artist/${dzId}/top?limit=5`, {
-              headers: { Accept: 'application/json; charset=utf-8' },
-              signal: AbortSignal.timeout(8000)
-            });
-            if (rTop?.ok) {
-              const dTop = await rTop.json();
-              if (Array.isArray(dTop?.data)) {
-                topTracks = dTop.data.slice(0, 5).map(t => ({
-                  id: t.id || null,
-                  title: t.title_short || t.title || 'Faixa',
-                  rank: Number.isSafeInteger(Number(t.rank)) ? Number(t.rank) : null,
-                  duration: Number.isSafeInteger(Number(t.duration)) ? Number(t.duration) : null,
-                  album: t.album?.title || null
-                }));
-              }
+          if (rTop?.ok) {
+            const dTop = await rTop.json();
+            if (Array.isArray(dTop?.data)) {
+              topTracks = dTop.data.slice(0, 5).map(t => ({
+                id: t.id || null,
+                title: t.title_short || t.title || 'Faixa',
+                rank: Number.isSafeInteger(Number(t.rank)) ? Number(t.rank) : null,
+                duration: Number.isSafeInteger(Number(t.duration)) ? Number(t.duration) : null,
+                album: t.album?.title || null
+              }));
             }
-          } catch {}
-        }
-        if (fansVal != null || albumsVal != null || topTracks.length) {
-          try {
-            radar
-              .prepare(
-                'INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET deezer_id=excluded.deezer_id,albums_count=COALESCE(excluded.albums_count,deezer_repertoire.albums_count),fans_count=COALESCE(excluded.fans_count,deezer_repertoire.fans_count),radio_enabled=excluded.radio_enabled,top_tracks_json=CASE WHEN excluded.top_tracks_json != "[]" THEN excluded.top_tracks_json ELSE deezer_repertoire.top_tracks_json END,picture_url=COALESCE(excluded.picture_url,deezer_repertoire.picture_url),source=excluded.source,source_type=excluded.source_type,evidence_url=excluded.evidence_url,observed_on=excluded.observed_on,collected_at=excluded.collected_at'
-              )
-              .run(
-                targetRadarId,
-                String(dzId),
-                albumsVal,
-                fansVal,
-                dzArtist?.radio ? 1 : 0,
-                JSON.stringify(topTracks),
-                dzArtist?.picture_medium || null,
-                'Deezer Simple API Oficial',
-                'oficial',
-                evUrl,
-                nowIso.slice(0, 10),
-                nowIso
-              );
-          } catch {}
-        }
+          }
+        } catch {}
+      }
+      if (fansVal != null || albumsVal != null || topTracks.length) {
+        try {
+          radar
+            .prepare(
+              "INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET deezer_id=excluded.deezer_id,albums_count=COALESCE(excluded.albums_count,deezer_repertoire.albums_count),fans_count=COALESCE(excluded.fans_count,deezer_repertoire.fans_count),radio_enabled=excluded.radio_enabled,top_tracks_json=CASE WHEN excluded.top_tracks_json != '[]' THEN excluded.top_tracks_json ELSE deezer_repertoire.top_tracks_json END,picture_url=COALESCE(excluded.picture_url,deezer_repertoire.picture_url),source=excluded.source,source_type=excluded.source_type,evidence_url=excluded.evidence_url,observed_on=excluded.observed_on,collected_at=excluded.collected_at"
+            )
+            .run(
+              targetRadarId,
+              dzId,
+              albumsVal,
+              fansVal,
+              dzArtist?.radio ? 1 : 0,
+              JSON.stringify(topTracks),
+              dzArtist?.picture_medium || null,
+              'Deezer Simple API Oficial',
+              'oficial',
+              evUrl,
+              nowIso.slice(0, 10),
+              nowIso
+            );
+        } catch {}
       }
     }
   } catch {}
@@ -1824,6 +1857,186 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
             source: 'TikTok Web Oficial',
             status: 'error',
             status_detail: 'Sem retorno público nesta tentativa; aguardando próximo ciclo'
+          });
+        } catch {}
+      }
+    }
+
+    // Backfill & autocura Deezer Simple API Oficial (https://api.deezer.com — 50 req/5s, sem chave)
+    // Corrige IDs fictícios/antigos do catálogo (ex.: Alok, Ana Castela) e preenche cantores sem coleta (ex.: Bell Marques, Dilsinho, Filipe Ret)
+    const normDzBackfill = s =>
+      String(s ?? '')
+        .replace(/\s*\([^)]*\)\s*/g, ' ')
+        .normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '')
+        .toLowerCase()
+        .replace(/&/g, ' e ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    const matchDzBackfill = (apiName, expectedName) => {
+      const a = normDzBackfill(apiName);
+      const b = normDzBackfill(expectedName);
+      if (!a || !b) return false;
+      if (a === b) return true;
+      if (a.replace(/\s+/g, '') === b.replace(/\s+/g, '')) return true;
+      if (b.length >= 5 && (a.includes(b) || b.includes(a))) return true;
+      return false;
+    };
+    const dzStaleIso = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const dzTargets = radar
+      .prepare(
+        `SELECT DISTINCT t.id, t.name,
+                ca.id AS acc_id,
+                ca.url AS dz_url,
+                mc.observed_on AS last_obs,
+                COALESCE(mc.collected_at, '') AS last_dz_at,
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM talent_categories tc
+                  JOIN categories c ON c.id = tc.category_id
+                  WHERE tc.talent_id = t.id AND c.name IN ('Cantores', 'Infantil e família')
+                ) THEN 0 ELSE 1 END AS music_prio,
+                CASE WHEN wl.talent_id IS NOT NULL THEN 0 ELSE 1 END AS wl_prio,
+                CASE
+                  WHEN mc.value IS NULL THEN 0
+                  WHEN mc.observed_on IS NULL OR mc.observed_on <= '2026-11-18' THEN 1
+                  ELSE 2
+                END AS heal_prio
+         FROM talents t
+         LEFT JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'Deezer'
+         LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'Deezer' AND mc.metric = 'followers'
+         LEFT JOIN monitored_watchlist wl ON wl.talent_id = t.id
+         WHERE t.blocked = 0
+           AND (
+             mc.collected_at IS NULL
+             OR mc.status IN ('pending_source', 'pending_auth')
+             OR (mc.observed_on IS NOT NULL AND mc.observed_on <= '2026-11-18')
+             OR mc.collected_at < ?
+           )
+         ORDER BY music_prio ASC, heal_prio ASC, wl_prio ASC, last_dz_at ASC
+         LIMIT 8`
+      )
+      .all(dzStaleIso);
+
+    for (const row of dzTargets) {
+      if (!checkDeezerQuota().allowed) break;
+      let dzArtist = null;
+      const existingId = /\/artist\/(\d+)$/.exec(String(row.dz_url || '').trim())?.[1] || null;
+      if (existingId && row.last_obs && row.last_obs > '2026-11-18') {
+        try {
+          const rArt = await fetcher(`https://api.deezer.com/artist/${existingId}`, {
+            headers: { Accept: 'application/json; charset=utf-8' },
+            signal: AbortSignal.timeout(8000)
+          });
+          if (rArt?.ok) {
+            const parsed = await rArt.json().catch(() => null);
+            if (parsed && !parsed.error && parsed.id && matchDzBackfill(parsed.name, row.name)) {
+              dzArtist = parsed;
+            }
+          }
+        } catch {}
+      }
+      if (!dzArtist && checkDeezerQuota().allowed) {
+        try {
+          const cleanName = String(row.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+          const dzSearch = await searchDeezerSimpleApi(cleanName, { index: 0, limit: 8, output: 'json', fetcher });
+          const qN = normDzBackfill(cleanName);
+          const exact = (dzSearch?.artists || []).filter(a => normDzBackfill(a.name) === qN).sort((x, y) => (y.nb_fan || 0) - (x.nb_fan || 0));
+          const close = (dzSearch?.artists || []).filter(a => matchDzBackfill(a.name, cleanName) && (a.nb_fan || 0) >= 20).sort((x, y) => (y.nb_fan || 0) - (x.nb_fan || 0));
+          dzArtist = exact[0] || close[0] || null;
+        } catch {}
+      }
+
+      if (dzArtist?.id && Number.isSafeInteger(Number(dzArtist.nb_fan)) && Number(dzArtist.nb_fan) > 0) {
+        const realId = String(dzArtist.id);
+        const cleanUrl = `https://deezer.com/artist/${realId}`;
+        const evUrl = `https://api.deezer.com/artist/${realId}`;
+        const fansVal = Number(dzArtist.nb_fan);
+        const albumsVal = Number.isSafeInteger(Number(dzArtist.nb_album)) ? Number(dzArtist.nb_album) : null;
+        try {
+          if (row.acc_id && row.dz_url !== cleanUrl) {
+            radar.prepare('UPDATE commercial_accounts SET url = ?, identity_source = ? WHERE id = ?').run(cleanUrl, evUrl, row.acc_id);
+          }
+        } catch {}
+        storeVerifiedPublicMetricInRadar(radar, {
+          talentId: row.id,
+          network: 'Deezer',
+          url: cleanUrl,
+          externalId: realId,
+          metric: 'followers',
+          value: fansVal,
+          source: 'Deezer Simple API Oficial (nb_fan)',
+          evidenceUrl: evUrl,
+          nowIso
+        });
+        if (albumsVal != null && albumsVal >= 0) {
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: row.id,
+            network: 'Deezer',
+            url: cleanUrl,
+            externalId: realId,
+            metric: 'albums_count',
+            value: albumsVal,
+            source: 'Deezer Simple API Oficial (nb_album)',
+            evidenceUrl: evUrl,
+            nowIso
+          });
+        }
+        let topTracks = [];
+        if (checkDeezerQuota().allowed) {
+          try {
+            const rTop = await fetcher(`https://api.deezer.com/artist/${realId}/top?limit=5`, {
+              headers: { Accept: 'application/json; charset=utf-8' },
+              signal: AbortSignal.timeout(8000)
+            });
+            if (rTop?.ok) {
+              const dTop = await rTop.json().catch(() => null);
+              if (Array.isArray(dTop?.data)) {
+                topTracks = dTop.data.slice(0, 5).map(t => ({
+                  id: t.id || null,
+                  title: t.title_short || t.title || 'Faixa',
+                  rank: Number.isSafeInteger(Number(t.rank)) ? Number(t.rank) : null,
+                  duration: Number.isSafeInteger(Number(t.duration)) ? Number(t.duration) : null,
+                  album: t.album?.title || null
+                }));
+              }
+            }
+          } catch {}
+        }
+        try {
+          radar
+            .prepare(
+              "INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET deezer_id=excluded.deezer_id,albums_count=COALESCE(excluded.albums_count,deezer_repertoire.albums_count),fans_count=COALESCE(excluded.fans_count,deezer_repertoire.fans_count),radio_enabled=excluded.radio_enabled,top_tracks_json=CASE WHEN excluded.top_tracks_json != '[]' THEN excluded.top_tracks_json ELSE deezer_repertoire.top_tracks_json END,picture_url=COALESCE(excluded.picture_url,deezer_repertoire.picture_url),source=excluded.source,source_type=excluded.source_type,evidence_url=excluded.evidence_url,observed_on=excluded.observed_on,collected_at=excluded.collected_at"
+            )
+            .run(
+              row.id,
+              realId,
+              albumsVal,
+              fansVal,
+              dzArtist?.radio ? 1 : 0,
+              JSON.stringify(topTracks),
+              dzArtist?.picture_medium || null,
+              'Deezer Simple API Oficial',
+              'oficial',
+              evUrl,
+              nowIso.slice(0, 10),
+              nowIso
+            );
+        } catch {}
+        dzExtra++;
+        if (!refreshedNames.includes(row.name)) refreshedNames.push(row.name);
+      } else {
+        try {
+          upsertMetricCurrent(radar, {
+            account_id: row.acc_id || `${row.id}-dz`,
+            talent_id: row.id,
+            network: 'Deezer',
+            metric: 'followers',
+            value: null,
+            observed_on: null,
+            collected_at: nowIso,
+            source: 'Deezer Simple API Oficial',
+            status: 'error',
+            status_detail: 'Artista sem perfil musical correspondente encontrado no Deezer'
           });
         } catch {}
       }

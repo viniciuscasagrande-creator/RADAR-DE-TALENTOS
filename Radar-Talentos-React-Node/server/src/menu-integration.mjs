@@ -1,5 +1,6 @@
 import { REAL_BRAZILIAN_TALENTS_100 } from './catalog-100.mjs';
 import { attachTalentCategories } from './talent-taxonomy.mjs';
+import { getIncubatedIdsAndNames } from './incubator.mjs';
 import { upsertMetricCurrent } from './registry.mjs';
 import { importEvents } from './events.mjs';
 import { distanceKm, FilterError } from './radar.mjs';
@@ -1878,10 +1879,14 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
     't-tata-werneck': 'Humoristas'
   };
 
+  const incubated = getIncubatedIdsAndNames();
   let talentsEnsured = 0;
   radarDb.exec('BEGIN IMMEDIATE');
   try {
     for (const t of allSeedTalents) {
+      if (incubated.ids.has(t.id) || incubated.names.has(String(t.name || '').toLowerCase().trim())) {
+        continue;
+      }
       const res = insTalent.run(t.id, t.name, t.type || 'person');
       if (res.changes > 0) talentsEnsured++;
       const targetCat = canonicalCategoryOverrides[t.id] || t.catName;

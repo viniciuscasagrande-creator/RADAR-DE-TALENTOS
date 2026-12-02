@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -1056,6 +1056,29 @@ export async function runSilentIncubatorCheckCycle(
     promoted,
     summary
   };
+}
+
+export function getIncubatedIdsAndNames(filename = incubatorDatabasePath()) {
+  const ids = new Set();
+  const names = new Set();
+  if (!filename || filename === ':memory:' || !existsSync(filename)) {
+    return { ids, names };
+  }
+  let db = null;
+  try {
+    db = new DatabaseSync(filename, { readOnly: true });
+    const rows = db.prepare("SELECT talent_id, name FROM incubated_talents WHERE status = 'incubating'").all();
+    for (const r of rows) {
+      if (r.talent_id) ids.add(String(r.talent_id));
+      if (r.name) names.add(String(r.name).toLowerCase().trim());
+    }
+  } catch {
+  } finally {
+    try {
+      db?.close();
+    } catch {}
+  }
+  return { ids, names };
 }
 
 export function getIncubatorStatus(incDb) {

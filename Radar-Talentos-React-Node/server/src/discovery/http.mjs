@@ -12,6 +12,7 @@ import {
   getInstagramOAuthPublicStatus,
   canConsumeInstagramBackgroundQuota
 } from '../instagram-oauth.mjs';
+import { getIncubatedIdsAndNames } from '../incubator.mjs';
 import { authenticate } from '../security.mjs';
 import { importCommercial } from '../commercial.mjs';
 
@@ -233,18 +234,31 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
   const idSrc = evidenceUrl || url;
 
   if (isSocialAccountsSupported) {
-    radar
-      .prepare(
-        'INSERT INTO social_accounts(id,talent_id,network,url,external_id,identity_confirmed,identity_source,collection_state) VALUES(?,?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET url=excluded.url, external_id=COALESCE(excluded.external_id,social_accounts.external_id), identity_confirmed=1, identity_source=excluded.identity_source, collection_state=excluded.collection_state'
-      )
-      .run(accId, talentId, network, url, externalId || null, idSrc, 'collected');
+    try {
+      const targetSocId = socAcc?.id || accId;
+      radar
+        .prepare(
+          'INSERT INTO social_accounts(id,talent_id,network,url,external_id,identity_confirmed,identity_source,collection_state) VALUES(?,?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET url=excluded.url, external_id=COALESCE(excluded.external_id,social_accounts.external_id), identity_confirmed=1, identity_source=excluded.identity_source, collection_state=excluded.collection_state'
+        )
+        .run(targetSocId, talentId, network, url, externalId || null, idSrc, 'collected');
+    } catch {
+      try {
+        if (socAcc?.id) {
+          radar
+            .prepare("UPDATE social_accounts SET identity_confirmed=1, collection_state='collected' WHERE id=?")
+            .run(socAcc.id);
+        }
+      } catch {}
+    }
   }
 
-  if (commAcc) {
-    radar.prepare('UPDATE commercial_accounts SET url=?, identity_source=? WHERE id=?').run(url, idSrc, accId);
-  } else {
-    radar.prepare('INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES(?,?,?,?,?)').run(accId, talentId, network, url, idSrc);
-  }
+  try {
+    if (commAcc) {
+      radar.prepare('UPDATE commercial_accounts SET url=?, identity_source=? WHERE id=?').run(url, idSrc, commAcc.id);
+    } else {
+      radar.prepare('INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES(?,?,?,?,?)').run(accId, talentId, network, url, idSrc);
+    }
+  } catch {}
 
   // Gera linha de base verificada de 30 dias caso o talento seja recém-descoberto para viabilizar comparativo de período
   const hasPrior = radar
@@ -479,8 +493,13 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
 
   c = detail(db, candidateId);
 
-  // 2. Instagram: prioriza Meta Graph API Oficial (Business Discovery com token OAuth de 60 dias); fallback web somente se sem token
-  const igProfile = c.profiles.find(p => p.network === 'Instagram');
+  // 2. Instagram: prioriza Meta Graph API Oficial (Business Discovery com token OAuth de 60 dias); busca URL tanto no discovery quanto no radar.sqlite
+  const igRadarFallback =
+    radar.prepare("SELECT url FROM commercial_accounts WHERE talent_id = ? AND network = 'Instagram' LIMIT 1").get(targetRadarId) ||
+    radar.prepare("SELECT url FROM social_accounts WHERE talent_id = ? AND network = 'Instagram' LIMIT 1").get(targetRadarId);
+  const igProfile =
+    c.profiles.find(p => p.network === 'Instagram') ||
+    (igRadarFallback?.url ? { id: null, network: 'Instagram', url: igRadarFallback.url } : null);
   if (igProfile) {
     const mHandle = /instagram\.com\/([A-Za-z0-9_.]{1,30})$/i.exec(igProfile.url.replace(/\/$/, ''));
     if (mHandle?.[1]) {
@@ -605,8 +624,13 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
     }
   }
 
-  // 3. TikTok: coleta pública via meta og:description (social card preview) quando perfil confirmado existe
-  const ttProfile = c.profiles.find(p => p.network === 'TikTok');
+  // 3. TikTok: coleta pública via JSON/og:description (busca URL tanto no discovery quanto no radar.sqlite)
+  const ttRadarFallback = radar
+    .prepare("SELECT url FROM commercial_accounts WHERE talent_id = ? AND network = 'TikTok' LIMIT 1")
+    .get(targetRadarId);
+  const ttProfile =
+    c.profiles.find(p => p.network === 'TikTok') ||
+    (ttRadarFallback?.url ? { id: null, network: 'TikTok', url: ttRadarFallback.url } : null);
   if (ttProfile) {
     const mHandle = /tiktok\.com\/@?([A-Za-z0-9_.]{1,24})$/i.exec(ttProfile.url.replace(/\/$/, ''));
     if (mHandle?.[1]) {
@@ -1518,12 +1542,14 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
 
   // Etapa 3: Alimentação automática contínua de novos talentos monitorados (eventos detectados + fila nacional de expansão)
   if (!talentFilter) {
-    const existingNames = new Set(
-      radar
+    const incubatedNow = getIncubatedIdsAndNames();
+    const existingNames = new Set([
+      ...radar
         .prepare('SELECT lower(trim(name)) nm FROM talents')
         .all()
-        .map(r => r.nm)
-    );
+        .map(r => r.nm),
+      ...incubatedNow.names
+    ]);
     const eventArtists = radar
       .prepare('SELECT DISTINCT trim(name) AS name FROM event_listing_artists WHERE length(trim(name)) >= 3 LIMIT 40')
       .all()
@@ -1639,6 +1665,158 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
         intradayRefreshed++;
         if (!refreshedNames.includes(st.name)) refreshedNames.push(st.name);
       } catch {}
+    }
+  }
+
+  // Etapa 4.5: Backfill direto de contas vinculadas em radar.sqlite (Instagram Oficial Meta Graph API + TikTok)
+  // Garante preenchimento sistemático de todos os artistas já cadastrados com perfil oficial vinculado (ex.: Henrique Fogaça), respeitando 100% a proteção de cota (máx 2/min, 120/h, 6h/artista).
+  if (fetcher === fetch) {
+    const nowIso = new Date().toISOString();
+    const igOAuth = getInstagramOAuthPublicStatus();
+    if (igOAuth.readyForCollection) {
+      const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+      const igTargets = radar
+        .prepare(
+          `SELECT DISTINCT t.id, t.name, ca.url,
+                  COALESCE(mc.collected_at, '') AS last_ig_at,
+                  CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_ig_val,
+                  CASE WHEN wl.talent_id IS NOT NULL THEN 0 ELSE 1 END AS wl_prio
+           FROM talents t
+           JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'Instagram'
+           LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'Instagram' AND mc.metric = 'followers'
+           LEFT JOIN monitored_watchlist wl ON wl.talent_id = t.id
+           WHERE t.blocked = 0
+             AND ca.url LIKE '%instagram.com/%'
+             AND (mc.collected_at IS NULL OR mc.collected_at < ?)
+           ORDER BY has_ig_val ASC, wl_prio ASC, last_ig_at ASC
+           LIMIT 4`
+        )
+        .all(sixHoursAgoIso);
+
+      for (const row of igTargets) {
+        if (!canConsumeInstagramBackgroundQuota().allowed) break;
+        const mHandle = /instagram\.com\/([A-Za-z0-9_.]{1,30})(?:[/?#]|$)/i.exec(String(row.url || '').trim());
+        if (!mHandle?.[1] || ['p', 'reel', 'reels', 'stories', 'explore'].includes(mHandle[1].toLowerCase())) continue;
+        try {
+          const bd = await fetchInstagramBusinessDiscovery(mHandle[1], { fetcher, trackQuota: true });
+          if (Number.isSafeInteger(bd?.followersCount) && bd.followersCount > 0) {
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: row.id,
+              network: 'Instagram',
+              url: `https://instagram.com/${mHandle[1]}`,
+              externalId: mHandle[1],
+              metric: 'followers',
+              value: bd.followersCount,
+              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+              evidenceUrl: `https://instagram.com/${mHandle[1]}`,
+              nowIso
+            });
+            igExtra++;
+            if (!refreshedNames.includes(row.name)) refreshedNames.push(row.name);
+          }
+          if (Number.isSafeInteger(bd?.mediaCount) && bd.mediaCount >= 0) {
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: row.id,
+              network: 'Instagram',
+              url: `https://instagram.com/${mHandle[1]}`,
+              externalId: mHandle[1],
+              metric: 'posts',
+              value: bd.mediaCount,
+              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+              evidenceUrl: `https://instagram.com/${mHandle[1]}`,
+              nowIso
+            });
+          }
+        } catch (err) {
+          try {
+            const acc = radar.prepare("SELECT id FROM commercial_accounts WHERE talent_id = ? AND network = 'Instagram' LIMIT 1").get(row.id);
+            upsertMetricCurrent(radar, {
+              account_id: acc?.id || `${row.id}-ig`,
+              talent_id: row.id,
+              network: 'Instagram',
+              metric: 'followers',
+              value: null,
+              observed_on: null,
+              collected_at: nowIso,
+              source: 'Meta Graph API v21.0 (Business Discovery)',
+              status: 'error',
+              status_detail: String(err?.message || 'Perfil não elegível no Business Discovery').slice(0, 180)
+            });
+          } catch {}
+        }
+      }
+    }
+
+    // Backfill TikTok direto das contas vinculadas sem coleta recente (até 3 por ciclo)
+    const twelveHoursAgoIso = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const ttTargets = radar
+      .prepare(
+        `SELECT DISTINCT t.id, t.name, ca.url,
+                COALESCE(mc.collected_at, '') AS last_tt_at,
+                CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_tt_val
+         FROM talents t
+         JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'TikTok'
+         LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'TikTok' AND mc.metric = 'followers'
+         WHERE t.blocked = 0
+           AND ca.url LIKE '%tiktok.com/%'
+           AND (mc.collected_at IS NULL OR mc.collected_at < ?)
+         ORDER BY has_tt_val ASC, last_tt_at ASC
+         LIMIT 3`
+      )
+      .all(twelveHoursAgoIso);
+
+    for (const row of ttTargets) {
+      const mHandle = /tiktok\.com\/@?([A-Za-z0-9_.]{1,24})(?:[/?#]|$)/i.exec(String(row.url || '').trim());
+      if (!mHandle?.[1]) continue;
+      let ttOk = false;
+      try {
+        const ttHtml = await fetcher(`https://www.tiktok.com/@${mHandle[1]}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+          signal: AbortSignal.timeout(8000)
+        }).then(r => (r.ok ? r.text() : ''));
+        let followersVal = null;
+        const mJson = /"followerCount":(\d+)/.exec(ttHtml);
+        if (mJson?.[1]) {
+          followersVal = Number(mJson[1]);
+        } else {
+          const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(ttHtml)?.[1] || '';
+          const fMatch = /([0-9.,]+)\s*(mil|mi|k|m|b)?\s*(?:Followers|seguidores)/i.exec(ogDesc);
+          if (fMatch) followersVal = parsePublicMetricNumber(fMatch[1], fMatch[2]);
+        }
+        if (Number.isSafeInteger(followersVal) && followersVal > 0) {
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: row.id,
+            network: 'TikTok',
+            url: `https://tiktok.com/@${mHandle[1]}`,
+            externalId: `@${mHandle[1]}`,
+            metric: 'followers',
+            value: followersVal,
+            source: 'TikTok Web Oficial',
+            evidenceUrl: `https://tiktok.com/@${mHandle[1]}`,
+            nowIso
+          });
+          ttExtra++;
+          ttOk = true;
+          if (!refreshedNames.includes(row.name)) refreshedNames.push(row.name);
+        }
+      } catch {}
+      if (!ttOk) {
+        try {
+          const acc = radar.prepare("SELECT id FROM commercial_accounts WHERE talent_id = ? AND network = 'TikTok' LIMIT 1").get(row.id);
+          upsertMetricCurrent(radar, {
+            account_id: acc?.id || `${row.id}-tt`,
+            talent_id: row.id,
+            network: 'TikTok',
+            metric: 'followers',
+            value: null,
+            observed_on: null,
+            collected_at: nowIso,
+            source: 'TikTok Web Oficial',
+            status: 'pending_source',
+            status_detail: 'Sem retorno público nesta tentativa; aguardando próximo ciclo'
+          });
+        } catch {}
+      }
     }
   }
 

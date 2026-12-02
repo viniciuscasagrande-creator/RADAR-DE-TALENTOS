@@ -392,17 +392,18 @@ export function resolveSessionContext(db, req) {
     }
   }
 
-  const requireSession = process.env.RADAR_REQUIRE_SESSION === '1';
+  const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
+  const isLocalHost = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+  const requireSession = process.env.RADAR_REQUIRE_SESSION === '1' || !isLocalHost;
   const defaultAdmin = requireSession
     ? null
     : formatUserRow(
         db.prepare("SELECT * FROM radar_users WHERE lower(username) = 'vinicius.casagrande' AND active = 1 LIMIT 1").get() ||
           db.prepare("SELECT * FROM radar_users WHERE role IN ('admin','superadmin') ORDER BY created_at ASC LIMIT 1").get()
       );
-  const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
   const isLocalBrowser =
     !requireSession &&
-    (rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]') &&
+    isLocalHost &&
     /Mozilla\//i.test(String(req.headers?.['user-agent'] || ''));
   return {
     authenticated: Boolean(isLocalBrowser && defaultAdmin),
@@ -565,16 +566,28 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
       }
 
       const attemptKey = `${clientIp}|${identifier}`;
+      const ipAttemptKey = `ip|${clientIp}`;
+      const nowMs = Date.now();
+      const lockoutWindowMs = 15 * 60000;
       const attempt = loginAttempts.get(attemptKey);
-      if (attempt && attempt.count >= 6 && Date.now() - attempt.lastAt < 5 * 60000) {
+      const ipAttempt = loginAttempts.get(ipAttemptKey);
+      if (
+        (attempt && attempt.count >= 6 && nowMs - attempt.lastAt < lockoutWindowMs) ||
+        (ipAttempt && ipAttempt.count >= 20 && nowMs - ipAttempt.lastAt < lockoutWindowMs)
+      ) {
         recordAccessLog(database, {
           username: identifier,
           action: 'login_blocked',
           ip: clientIp,
           status: 'blocked',
-          detail: 'Bloqueio temporário por excesso de tentativas (5 min)'
+          detail: 'Bloqueio temporário por excesso de tentativas (15 min)'
         });
-        send(res, 429, { error: 'Tentativas excessivas detectadas. Aguarde 5 minutos ou solicite o reset de senha ao Administrador.' });
+        send(
+          res,
+          429,
+          { error: 'Tentativas excessivas detectadas. Aguarde 15 minutos ou solicite o reset de senha ao Administrador.' },
+          { 'Retry-After': '900' }
+        );
         return true;
       }
 
@@ -597,8 +610,11 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
       }
 
       if (!userRow || !userRow.active || !verifyPassword(password, userRow.password_hash, userRow.password_salt)) {
-        const prevCount = attempt ? attempt.count : 0;
-        loginAttempts.set(attemptKey, { count: prevCount + 1, lastAt: Date.now() });
+        const prevCount = attempt && nowMs - attempt.lastAt < lockoutWindowMs ? attempt.count : 0;
+        const prevIpCount = ipAttempt && nowMs - ipAttempt.lastAt < lockoutWindowMs ? ipAttempt.count : 0;
+        if (loginAttempts.size > 5000) loginAttempts.clear();
+        loginAttempts.set(attemptKey, { count: prevCount + 1, lastAt: nowMs });
+        loginAttempts.set(ipAttemptKey, { count: prevIpCount + 1, lastAt: nowMs });
         recordAccessLog(database, {
           username: identifier,
           userId: userRow?.id || null,

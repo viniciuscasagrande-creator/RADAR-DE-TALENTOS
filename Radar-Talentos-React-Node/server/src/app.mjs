@@ -47,7 +47,7 @@ import {
 import { buildReportsHub, buildCsvDocument, runEngineExtractionForReports } from './reports.mjs';
 import { handleDiscovery, triggerSingleApiConnector } from './discovery/http.mjs';
 import { searchDeezerSimpleApi, DEEZER_API_SPEC } from './discovery/global-search.mjs';
-import { handleUsersApi } from './users.mjs';
+import { handleUsersApi, resolveSessionContext, isAdminRole, hasUsersAdminPower } from './users.mjs';
 import { openDiscovery, listCandidates } from './discovery/engine.mjs';
 import { discoveryStatus } from './discovery.mjs';
 import { commercialCompatibility } from './commercial-compatibility.mjs';
@@ -160,6 +160,7 @@ export function createRadarServer({
     }
   };
   const requests = new Map();
+  const authRateRequests = new Map();
   let syncing = false;
   let lastSync = null;
   let socketHub = null;
@@ -255,6 +256,40 @@ export function createRadarServer({
 
     const now = Date.now();
     const ip = resolveClientIp(req);
+    let rawPath = '/';
+    try {
+      rawPath = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname);
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    const rawHostEarly = String(req.headers?.host || '').toLowerCase().split(':')[0];
+    const isLocalRequestEarly =
+      !rawHostEarly || rawHostEarly === 'localhost' || rawHostEarly === '127.0.0.1' || rawHostEarly === '[::1]' || rawHostEarly === '::1';
+
+    // Rate-limit rigoroso específico para rotas públicas de autenticação (anti brute-force)
+    if (
+      req.method === 'POST' &&
+      (rawPath === '/api/auth/login' || rawPath === '/api/auth/register-request' || rawPath === '/api/auth/request-access')
+    ) {
+      if (authRateRequests.size > 5000) {
+        for (const [k, v] of authRateRequests) {
+          if (now - v.start >= 60000) authRateRequests.delete(k);
+        }
+      }
+      let aRate = authRateRequests.get(ip);
+      if (!aRate || now - aRate.start >= 60000) {
+        aRate = { start: now, count: 0 };
+        authRateRequests.set(ip, aRate);
+      }
+      if (++aRate.count > 25) {
+        res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '60' }).end(
+          JSON.stringify({ error: 'Muitas tentativas de autenticação deste endereço. Aguarde 1 minuto.' })
+        );
+        return;
+      }
+    }
+
     if (requests.size > 10000) {
       for (const [k, v] of requests) {
         if (now - v.start >= 60000) requests.delete(k);
@@ -270,9 +305,87 @@ export function createRadarServer({
         return;
       }
     }
-    if (++rate.count > 300) {
+    const hasSessionCookie = /(?:^|;\s*)radar_session=/.test(String(req.headers?.cookie || ''));
+    const maxReqPerMin = hasSessionCookie && (req.method === 'GET' || req.method === 'HEAD') ? 600 : 300;
+    if (++rate.count > maxReqPerMin) {
       res.writeHead(429, { 'Retry-After': '60' }).end();
       return;
+    }
+
+    // Proteção CSRF em requisições de escrita externas: valida cabeçalho Origin quando presente
+    if (
+      !isLocalRequestEarly &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+      req.headers?.origin
+    ) {
+      let originHost = '';
+      try {
+        originHost = new URL(String(req.headers.origin)).hostname.toLowerCase();
+      } catch {}
+      const allowedOriginHosts = new Set([
+        rawHostEarly,
+        'radardetalentos.net.br',
+        'www.radardetalentos.net.br',
+        'radar.34.70.140.94.sslip.io'
+      ]);
+      if (!originHost || !allowedOriginHosts.has(originHost)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          JSON.stringify({ error: 'Origem não autorizada (proteção CSRF).' })
+        );
+        return;
+      }
+    }
+
+    // Blindagem Nível 1: em acesso externo (ou RADAR_REQUIRE_SESSION=1), TODAS as rotas /api/* exigem sessão válida (+ RBAC admin nas rotas administrativas)
+    const enforceApiSession = (!isLocalRequestEarly || process.env.RADAR_REQUIRE_SESSION === '1') && rawPath.startsWith('/api/') && Boolean(database);
+    if (enforceApiSession) {
+      const publicApiPaths = new Set([
+        '/api/health',
+        '/api/auth/login',
+        '/api/auth/logout',
+        '/api/auth/me',
+        '/api/auth/register-request',
+        '/api/auth/request-access',
+        '/api/instagram-oauth/callback'
+      ]);
+      if (!publicApiPaths.has(rawPath)) {
+        const sessionCtx = resolveSessionContext(database, req);
+        if (!sessionCtx?.authenticated || !sessionCtx?.effectiveUser) {
+          res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            req.method === 'HEAD'
+              ? undefined
+              : JSON.stringify({ error: 'Sessão obrigatória. Faça login para acessar a API do Radar.' })
+          );
+          return;
+        }
+        const isUsersAdminRoute = rawPath === '/api/users' || rawPath.startsWith('/api/users/');
+        if (isUsersAdminRoute && !hasUsersAdminPower(sessionCtx.user)) {
+          res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            req.method === 'HEAD'
+              ? undefined
+              : JSON.stringify({ error: 'Acesso restrito a administradores de usuários.' })
+          );
+          return;
+        }
+        const isAdminOnlyApiRoute =
+          rawPath === '/api/acquisition/auto-sync-config' ||
+          rawPath === '/api/acquisition/trigger-connector' ||
+          rawPath === '/api/acquisition/test-connector' ||
+          rawPath.startsWith('/api/incubator/') ||
+          (rawPath.startsWith('/api/instagram-oauth/') && rawPath !== '/api/instagram-oauth/callback') ||
+          rawPath === '/api/operations/sync' ||
+          rawPath === '/api/realtime/publish' ||
+          rawPath === '/api/reports/extract-now' ||
+          (rawPath.startsWith('/api/discovery/') && req.method !== 'GET' && req.method !== 'HEAD' && rawPath !== '/api/discovery/global-search');
+        if (isAdminOnlyApiRoute && !isAdminRole(sessionCtx.user?.role)) {
+          res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            req.method === 'HEAD'
+              ? undefined
+              : JSON.stringify({ error: 'Operação administrativa restrita ao perfil Administrador.' })
+          );
+          return;
+        }
+      }
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {

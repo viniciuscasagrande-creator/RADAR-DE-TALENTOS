@@ -351,6 +351,23 @@ export function attachEdgeToEdgeSocketHub(server, { database, security = null, r
         return;
       }
 
+      const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
+      const isLocalWs = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+      if ((!isLocalWs || process.env.RADAR_REQUIRE_SESSION === '1') && database) {
+        const wsSession = resolveSessionContext(database, req);
+        if (!wsSession?.authenticated || !wsSession?.effectiveUser) {
+          socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+      }
+
+      if (clients.size >= 1000) {
+        socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+
       const key = req.headers['sec-websocket-key'];
       const upgrade = String(req.headers['upgrade'] || '').toLowerCase();
       if (!key || upgrade !== 'websocket') {

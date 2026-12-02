@@ -4710,10 +4710,7 @@
         }
         track.append(fill);
 
-        const rightCol = el('div');
-        rightCol.style.display = 'flex';
-        rightCol.style.alignItems = 'center';
-        rightCol.style.gap = '8px';
+        const rightCol = el('div', 'studio-bar-right');
         rightCol.append(el('b', 'studio-amount', formatCompact(meta.relevantReach)), createArtistActionButtons(a, true));
 
         row.append(label, track, rightCol);

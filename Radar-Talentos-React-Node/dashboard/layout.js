@@ -178,6 +178,21 @@
     const zoom=base?base[2]/view[2]:1;
     current.dataset.zoom=zoom>=1.3?'municipios':'nacional';
     current.style.setProperty('--map-zoom',zoom.toFixed(2));
+    // Mantém os cards flutuantes e marcadores das cidades compactos e proporcionais em qualquer nível de zoom
+    const calloutScale=Math.max(0.14,Math.min(1,1/Math.max(1,zoom*0.95)));
+    for(const badge of current.querySelectorAll('.map-callout-badge[data-anchor-x]')){
+      const ax=Number(badge.dataset.anchorX),ay=Number(badge.dataset.anchorY);
+      if(Number.isFinite(ax)&&Number.isFinite(ay)){
+        badge.setAttribute('transform',`translate(${ax} ${ay}) scale(${calloutScale.toFixed(3)}) translate(${-ax} ${-ay})`);
+      }
+    }
+    const markerScale=Math.max(0.28,Math.min(1,1/Math.pow(Math.max(1,zoom),0.72)));
+    for(const mk of current.querySelectorAll('.map-index-marker[data-anchor-x]')){
+      const ax=Number(mk.dataset.anchorX),ay=Number(mk.dataset.anchorY);
+      if(Number.isFinite(ax)&&Number.isFinite(ay)){
+        mk.setAttribute('transform',`translate(${ax} ${ay}) scale(${markerScale.toFixed(3)}) translate(${-ax} ${-ay})`);
+      }
+    }
   }
   function zoomAt(factor,clientX,clientY){
     if(!current||!view||!base)return;

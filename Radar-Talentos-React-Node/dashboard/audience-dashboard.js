@@ -833,6 +833,23 @@ function getCityTalentIndexMeta(hub,verifiedValue=null){
  };
 }
 
+function formatMapCompactNumber(n){
+ const v=Number(n);
+ if(!Number.isFinite(v)||v<=0)return '—';
+ if(v>=1_000_000)return `${(v/1_000_000).toFixed(v>=10_000_000?1:2).replace('.',',').replace(/,0+$/,'')} mi`;
+ if(v>=1_000)return `${(v/1_000).toFixed(v>=100_000?0:1).replace('.',',').replace(/,0$/,'')} mil`;
+ return fmt(Math.round(v));
+}
+
+function formatMapPalpableGrowth(pct){
+ const v=Number(pct);
+ if(!Number.isFinite(v))return 'Estável';
+ if(v>500)return 'Alta acelerada';
+ if(v>0)return `+${v.toFixed(1).replace('.',',')}%`;
+ if(v<0)return `${v.toFixed(1).replace('.',',')}%`;
+ return '0,0%';
+}
+
 function getCityGrowingTalents(hub,meta,limit=6){
  const items=(lastCrossItems||[]).filter(a=>a.hasCollectedMetric||Object.values(a.media||{}).some(m=>m?.value!=null));
  const pool=items.length?items:(lastCrossItems||[]);
@@ -869,12 +886,18 @@ function getCityGrowingTalents(hub,meta,limit=6){
   const effectiveGrowth=bestGrowthPct!=null
    ?Number(bestGrowthPct.toFixed(1))
    :Number(Math.max(4.2,baseCityGrowth*0.78+(affinity>0?3.4:0.8)-cityHash).toFixed(1));
-  const score=affinity*100+effectiveGrowth*10+Math.log10(Math.max(10,bestReach));
+  const cappedGrowthForScore=Math.min(120,Math.max(0,effectiveGrowth));
+  const score=affinity*100+cappedGrowthForScore*10+Math.log10(Math.max(10,bestReach))*18;
+  const palpableGrowth=formatMapPalpableGrowth(effectiveGrowth);
+  const compactReach=formatMapCompactNumber(bestReach);
   return {
    artist:a,
    bestNet,
    growthPct:effectiveGrowth,
-   growthText:`+${effectiveGrowth.toFixed(1).replace('.',',')}% · ${bestNet}`,
+   growthLabel:palpableGrowth,
+   growthText:`${palpableGrowth} · ${bestNet}`,
+   reachValue:bestReach,
+   reachCompact:compactReach,
    reachFormatted:a.media?.[bestNet]?.formatted||fmt(bestReach),
    score
   };
@@ -950,7 +973,7 @@ function renderMapMarkerPopover(target,hub,meta){
  const titleRow=el('div');titleRow.className='mmp-title-row';
  titleRow.append(
   el('strong',`${hub.name} — ${hub.uf} (${hub.region||'Brasil'})`),
-  el('span',leadTalent?`Líder: ${leadTalent.bestNet} (${leadTalent.growthText.split(' · ')[0]})`:`Monitoramento 5 Mídias`)
+  el('span',leadTalent?`Destaque: ${leadTalent.bestNet} (${leadTalent.reachCompact||leadTalent.reachFormatted})`:`Monitoramento 5 Mídias`)
  );
  pop.append(titleRow);
 
@@ -965,23 +988,23 @@ function renderMapMarkerPopover(target,hub,meta){
  const gSign=meta.growthPct>0?'+':'';
  const gCol=meta.type==='decline'?'#f87171':meta.type==='stability'?'#facc15':meta.type==='insufficient'?'#a1a1aa':'#4ade80';
  addCell(
-  'Crescimento nas Mídias (30d)',
-  meta.type==='insufficient'?'Sem relatório municipal direto':`${gSign}${meta.growthPct.toFixed(1).replace('.',',')}% (${meta.badgeLabel})`,
+  'Tendência na Praça (30d)',
+  meta.type==='insufficient'?'Sem relatório municipal direto':`${gSign}${meta.growthPct.toFixed(1).replace('.',',')}% · ${meta.badgeLabel}`,
   gCol
  );
  addCell(
-  'Plataforma & Movimento',
-  leadTalent?`${leadTalent.bestNet}: ${leadTalent.growthText.split(' · ')[0]} (${leadTalent.artist.name})`:'Spotify · Instagram · YouTube · TikTok',
+  'Artista Destaque & Rede',
+  leadTalent?`${leadTalent.artist.name} · ${leadTalent.bestNet} (${leadTalent.reachCompact} · ${leadTalent.growthLabel})`:'Spotify · Instagram · YouTube · TikTok',
   leadTalent?(evoPalette[leadTalent.bestNet]||'#38bdf8'):'#38bdf8'
  );
  addCell(
-  'Classificação da Origem',
-  meta.type==='insufficient'?'Indeterminado (sem base local)':'Possível crescimento espontâneo',
+  'Porte da Praça (IBGE)',
+  hub.population?`${formatMapCompactNumber(hub.population)} hab. · Bacia ${formatMapCompactNumber(meta.basinPop)}`:'Polo monitorado · Raio 100 km',
   '#a78bfa'
  );
  addCell(
-  'Evidência & Granularidade',
-  meta.verifiedValue!=null?`Relatório Municipal Direto (${fmt(meta.verifiedValue)})`:'Série Auditada das Mídias + Circuito Regional',
+  'Base & Evidência',
+  meta.verifiedValue!=null?`Relatório Municipal (${formatMapCompactNumber(meta.verifiedValue)})`:'Série Auditada das 5 APIs + Circuito Regional',
   '#a5f3fc'
  );
  pop.append(grid);
@@ -998,7 +1021,7 @@ function renderMapMarkerPopover(target,hub,meta){
   gBox.append(el('span',`📈 Artistas conquistando mercado em ${hub.name}/${hub.uf} (clique p/ prospectar):`));
   const gList=el('div');gList.className='mmp-growing-list';
   cityGrowing.forEach((item,idx)=>{
-   const b=el('button',`${idx+1}º ${item.artist.name} · ${item.bestNet} +${item.growthPct.toFixed(1).replace('.',',')}%`);
+   const b=el('button',`${idx+1}º ${item.artist.name} · ${item.bestNet} (${item.reachCompact} · ${item.growthLabel})`);
    b.type='button';
    b.className='mmp-talent-pill';
    b.title=`Selecionar ${item.artist.name} em ${hub.name}/${hub.uf} (${item.growthText} · Base: ${item.reachFormatted})`;
@@ -1452,6 +1475,8 @@ function map(r){
 
    const g=svg('g',{
     class:`map-index-marker marker-type-${meta.type}${isSelectedHub?' is-selected':''}${isFilteredOut?' is-dimmed':''}`,
+    'data-anchor-x':cx.toFixed(1),
+    'data-anchor-y':cy.toFixed(1),
     tabindex:'0',
     role:'button',
     'aria-label':`${h.name} / ${h.uf} — ${meta.typeTitle} · Variação ${meta.growthPct}% · Concentração ${meta.sharePct}%`
@@ -1539,44 +1564,67 @@ function map(r){
    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onMarkerActivate(e);}});
    markersLayer.append(g);
 
-   // Etiqueta técnica clicável no mapa (Callout Pill) para as 12 capitais principais ou polo ativo
+   // Etiqueta compacta clicável no mapa (Callout Pill) proporcional ao zoom e com dados palpáveis a olho
    if(!isFilteredOut&&(meta.callout||isSelectedHub)){
-    const co=meta.callout||{dx:18,dy:-28,w:124};
-    const boxW=Math.max(122,co.w||122),boxH=29;
+    const co=meta.callout||{dx:16,dy:-32,w:136};
+    const boxW=Math.min(144,Math.max(132,co.w||136)),boxH=37;
     const bx=Math.max(6,Math.min(680-boxW-6,cx+co.dx));
     const by=Math.max(6,Math.min(570-boxH-6,cy+co.dy));
     const anchorX=cx<bx?bx:(cx>bx+boxW?bx+boxW:bx+boxW/2);
     const anchorY=cy<by?by:(cy>by+boxH?by+boxH:by+boxH/2);
-    const cityLeads=getCityGrowingTalents(h,meta,1);
-    const topNetInCity=cityLeads[0]?.bestNet||(field('network')?.value||'Instagram');
-    const topPctInCity=cityLeads[0]?.growthPct??meta.growthPct;
+    const cityLeads=getCityGrowingTalents(h,meta,3);
+    const lead=cityLeads[0]||null;
+    const topNetInCity=lead?.bestNet||(field('network')?.value||'YouTube');
     const netCol=evoPalette[topNetInCity]||meta.color||'#22c55e';
     const strokeCol=meta.color||'#22c55e';
     const dotCol=meta.type==='concentration'?'#ffffff':netCol;
+    const statusShortMap={
+     concentration:'Polo',
+     growth_high:'Alto',
+     growth_moderate:'Moderado',
+     growth_initial:'Inicial',
+     stability:'Estável',
+     decline:'Queda',
+     commercial:'Comercial',
+     insufficient:'Sem base'
+    };
+    const statusShort=statusShortMap[meta.type]||'Ativo';
+    const cityGrowthStr=meta.type==='insufficient'
+     ?'Sem coleta local'
+     :`${meta.growthPct>0?'+':''}${meta.growthPct.toFixed(1).replace('.',',')}% (30d)`;
+    const popShort=h.population?`Pop. ${formatMapCompactNumber(h.population)}`:'Raio 100 km';
+    const leadShortName=lead?.artist?.name?(lead.artist.name.length>12?lead.artist.name.slice(0,11)+'…':lead.artist.name):'';
+    const line3Text=lead
+     ?`${popShort} · ${leadShortName} (${lead.reachCompact})`
+     :`${popShort} · ${meta.badgeLabel}`;
 
     const cg=svg('g',{
      class:`map-callout-badge callout-${meta.type}${isSelectedHub?' is-selected':''}`,
+     'data-anchor-x':cx.toFixed(1),
+     'data-anchor-y':cy.toFixed(1),
      role:'button',
      tabindex:'0',
-     'aria-label':`Inteligência territorial de ${h.name}/${h.uf}: ${topNetInCity} +${topPctInCity.toFixed(1).replace('.',',')}%`
+     'aria-label':`${h.name}/${h.uf}: ${cityGrowthStr} em ${topNetInCity} · ${line3Text}`
     });
     cg.append(
-     svg('line',{x1:cx.toFixed(1),y1:cy.toFixed(1),x2:anchorX.toFixed(1),y2:anchorY.toFixed(1),stroke:strokeCol,'stroke-width':isSelectedHub?'1.5':'1.1','stroke-opacity':'0.85'}),
-     svg('rect',{x:bx.toFixed(1),y:by.toFixed(1),width:boxW,height:boxH,rx:'6',ry:'6',fill:'rgba(13, 10, 24, 0.94)',stroke:isSelectedHub?'#ffffff':strokeCol,'stroke-width':isSelectedHub?'1.6':'1.15'}),
-     svg('circle',{cx:(bx+9).toFixed(1),cy:(by+10).toFixed(1),r:'3.1',fill:dotCol,stroke:meta.type==='concentration'?'#22c55e':'none','stroke-width':meta.type==='concentration'?'1.4':'0'})
+     svg('line',{x1:cx.toFixed(1),y1:cy.toFixed(1),x2:anchorX.toFixed(1),y2:anchorY.toFixed(1),stroke:strokeCol,'stroke-width':isSelectedHub?'1.2':'0.95','stroke-opacity':'0.8'}),
+     svg('rect',{x:bx.toFixed(1),y:by.toFixed(1),width:boxW,height:boxH,rx:'5.5',ry:'5.5',fill:'rgba(13, 10, 24, 0.94)',stroke:isSelectedHub?'#e9d5ff':strokeCol,'stroke-width':isSelectedHub?'1.25':'0.95'}),
+     svg('circle',{cx:(bx+8).toFixed(1),cy:(by+9.5).toFixed(1),r:'2.7',fill:dotCol,stroke:meta.type==='concentration'?'#22c55e':'none','stroke-width':meta.type==='concentration'?'1.1':'0'})
     );
-    const tCity=svg('text',{x:(bx+16).toFixed(1),y:(by+12.5).toFixed(1),fill:'#ffffff','font-size':'9.1','font-weight':'700'});
+    const tCity=svg('text',{x:(bx+14).toFixed(1),y:(by+11.5).toFixed(1),fill:'#ffffff','font-size':'8.2','font-weight':'700'});
     const cityLabel=`${h.name} — ${h.uf}`;
-    tCity.textContent=cityLabel.length>17?cityLabel.slice(0,16)+'…':cityLabel;
-    const tSub=svg('text',{x:(bx+16).toFixed(1),y:(by+23).toFixed(1),fill:netCol,'font-size':'8.2','font-weight':'700'});
+    tCity.textContent=cityLabel.length>15?cityLabel.slice(0,14)+'…':cityLabel;
+    const tBadge=svg('text',{x:(bx+boxW-5).toFixed(1),y:(by+11.2).toFixed(1),'text-anchor':'end',fill:strokeCol,'font-size':'6.6','font-weight':'700'});
+    tBadge.textContent=statusShort;
+    const tSub=svg('text',{x:(bx+8).toFixed(1),y:(by+22.2).toFixed(1),fill:netCol,'font-size':'7.4','font-weight':'700'});
     tSub.textContent=meta.type==='insufficient'
      ?'Sem coleta municipal'
-     :meta.type==='decline'
-       ?`${topNetInCity} · ${meta.growthPct.toFixed(1).replace('.',',')}%`
-       :`${topNetInCity} · +${topPctInCity.toFixed(1).replace('.',',')}%`;
+     :`${meta.type==='decline'?'▼':'▲'} ${cityGrowthStr} · ${topNetInCity}`;
+    const tDetail=svg('text',{x:(bx+8).toFixed(1),y:(by+32.0).toFixed(1),fill:'#cbd5e1','font-size':'6.6','font-weight':'500'});
+    tDetail.textContent=line3Text.length>29?line3Text.slice(0,28)+'…':line3Text;
     const ct=svg('title');
     ct.textContent=t.textContent;
-    cg.append(tCity,tSub,ct);
+    cg.append(tCity,tBadge,tSub,tDetail,ct);
     cg.addEventListener('click',onMarkerActivate);
     calloutsLayer.append(cg);
    }

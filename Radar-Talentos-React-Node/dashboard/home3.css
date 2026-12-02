@@ -83,6 +83,58 @@
 .studio-adv-svg-growth{max-height:240px}
 .studio-adv-bar-group:hover rect:first-child{fill:rgba(168,85,247,.16)}
 
+/* Painel Top 10 nas Cidades + Radar de Tendência por Artista (exclusivo do Mapa de Inteligência Territorial) */
+.map-top10-panel{margin:10px 0 8px;padding:12px 14px;border-radius:12px;background:linear-gradient(160deg,rgba(22,16,38,.94),rgba(13,10,24,.97));border:1px solid rgba(139,92,246,.38);display:flex;flex-direction:column;gap:10px}
+.map-top10-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.map-top10-title h3{margin:0;font-size:13.5px;font-weight:800;color:#f8fafc;line-height:1.25}
+.map-top10-title small{display:block;font-size:11px;color:#a5b4fc;margin-top:2px}
+.map-top10-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.map-top10-tab{padding:4px 9px;border-radius:8px;border:1px solid rgba(148,163,184,.28);background:rgba(15,23,42,.7);color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+.map-top10-tab[aria-pressed="true"]{background:linear-gradient(135deg,#7c3aed,#6d28d9);border-color:#a78bfa;color:#fff}
+.map-top10-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.map-top10-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(15,11,26,.86);border:1px solid rgba(148,163,184,.18);cursor:pointer;text-align:left;transition:border-color .15s,background .15s;color:#f8fafc;width:100%}
+.map-top10-item:hover,.map-top10-item.is-active{border-color:#a855f7;background:rgba(124,58,237,.16)}
+.map-top10-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.map-top10-rank{width:22px;height:22px;border-radius:6px;background:rgba(139,92,246,.22);border:1px solid rgba(167,139,250,.35);color:#e9d5ff;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.map-top10-rank.is-top3{background:linear-gradient(135deg,#9333ea,#6d28d9);color:#fff;border-color:#c4b5fd}
+.map-top10-info{min-width:0;flex:1}
+.map-top10-info strong{display:block;font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-top10-info small{display:block;font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-top10-right{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.map-top10-cities{padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#7dd3fc;font-size:10px;font-weight:700;white-space:nowrap}
+.map-trend-pill{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}
+.map-trend-pill.is-rising{background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.42);color:#4ade80}
+.map-trend-pill.is-stable{background:rgba(234,179,8,.16);border:1px solid rgba(234,179,8,.42);color:#facc15}
+.map-trend-pill.is-declining{background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.42);color:#f87171}
+.map-artist-trend-box{padding:10px 12px;border-radius:10px;background:rgba(15,11,28,.9);border:1px solid rgba(168,85,247,.45);display:flex;flex-direction:column;gap:8px}
+.map-artist-trend-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.map-artist-trend-head strong{font-size:12.5px;color:#f8fafc}
+.map-artist-trend-head small{font-size:11px;color:#c4b5fd}
+.map-artist-trend-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.map-artist-bucket{padding:8px 10px;border-radius:8px;background:rgba(10,7,20,.78);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:5px}
+.map-artist-bucket.is-rising{border-color:rgba(34,197,94,.42)}
+.map-artist-bucket.is-stable{border-color:rgba(234,179,8,.42)}
+.map-artist-bucket.is-declining{border-color:rgba(239,68,68,.42)}
+.map-artist-bucket-head{display:flex;align-items:center;justify-content:space-between;gap:6px;background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:left;width:100%}
+.map-artist-bucket-head strong{font-size:11px;font-weight:800}
+.map-artist-bucket-head span{font-size:10.5px;font-weight:700;opacity:.9}
+.map-artist-city-chips{display:flex;flex-wrap:wrap;gap:4px}
+.map-artist-city-chip{padding:2px 6px;border-radius:6px;background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.24);color:#e2e8f0;font-size:10px;cursor:pointer}
+.map-artist-city-chip:hover{border-color:#c084fc;color:#fff}
+.map-5media-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.map-5media-card{padding:7px 9px;border-radius:8px;background:rgba(12,9,24,.88);border:1px solid rgba(148,163,184,.2);border-top-width:2.5px;display:flex;flex-direction:column;gap:2px;cursor:pointer;text-align:left;color:#f8fafc;transition:border-color .15s,background .15s}
+.map-5media-card:hover,.map-5media-card.is-active{background:rgba(124,58,237,.16);border-color:#a855f7}
+.map-5media-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px;font-weight:800}
+.map-5media-val{font-size:13px;font-weight:800;color:#f8fafc;line-height:1.2}
+.map-5media-delta{font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-5media-delta.is-up{color:#4ade80}
+.map-5media-delta.is-down{color:#f87171}
+.map-5media-delta.is-flat{color:#facc15}
+.map-5media-delta.is-none{color:#94a3b8}
+.map-5media-sub{font-size:9.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1100px){.map-5media-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.map-top10-grid{grid-template-columns:1fr}.map-artist-trend-cols{grid-template-columns:1fr}.map-5media-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media(max-width:1100px){.home3-enabled .home3-categories-bar #kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.studio-advanced-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:950px){.home3-enabled .dashboard-main{padding:12px}.home3-enabled .studio-content{grid-template-columns:1fr}.home3-enabled #executive-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.home3-enabled #overview .topline{padding:12px}.home3-enabled .home3-categories-bar #kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.home3-enabled .radar-studio{padding:12px}.studio-advanced-metrics{grid-template-columns:1fr}}

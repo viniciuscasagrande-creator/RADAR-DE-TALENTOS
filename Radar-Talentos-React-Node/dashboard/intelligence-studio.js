@@ -1100,12 +1100,12 @@
   const advChartSub = el('span', 'studio-source', 'Espelha 100% os mesmos artistas e números das APIs do Modo Simples · Clique em qualquer barra para abrir a Ficha 360°.');
   advChartTitleWrap.append(advChartTitle, advChartSub);
 
-  let activeAdvChartMode = 'bars'; // 'bars' | 'lines' | 'growth'
+  let activeAdvChartMode = 'lines'; // 'lines' | 'bars' | 'growth'
   const advChartModeGroup = el('div', 'studio-adv-chart-tabs');
   const advChartModeBtns = [];
   for (const [mId, mLbl] of [
-    ['bars', '📊 Comparativo 5 APIs'],
     ['lines', '📈 Evolução Histórica'],
+    ['bars', '📊 Comparativo 5 APIs'],
     ['growth', '🚀 Crescimento %']
   ]) {
     const b = el('button', 'studio-adv-jump-btn', mLbl);
@@ -1126,6 +1126,22 @@
   const advChartLegend = el('div', 'studio-adv-chart-legend');
   const advChartHost = el('div', 'studio-adv-chart-host');
   advVisualChartPanel.append(advChartHead, advChartLegend, advChartHost);
+
+  let advChartResizeTimer = null;
+  let advChartLastWidth = 0;
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => {
+      const cw = Math.round(advChartHost.clientWidth || 0);
+      if (cw > 200 && Math.abs(cw - advChartLastWidth) > 24) {
+        advChartLastWidth = cw;
+        clearTimeout(advChartResizeTimer);
+        advChartResizeTimer = setTimeout(() => {
+          if (lastRenderedRows.length || lastLoadedFichaStats) renderAdvancedVisualChart(lastRenderedRows);
+        }, 120);
+      }
+    });
+    ro.observe(advChartHost);
+  }
 
   bottomSplit.append(chartCard, emergingPanel);
   content.append(advVisualChartPanel, mediaComparePanel, tableCard, bottomSplit);
@@ -3323,15 +3339,16 @@
         }
       }
 
-      const W = 1120;
-      const H = 195;
+      const W = Math.max(640, Math.round(advChartHost.clientWidth || advVisualChartPanel.clientWidth - 32 || 1240));
+      advChartLastWidth = W;
+      const H = 205;
       const padL = 62;
       const padR = 16;
-      const padT = 10;
-      const padB = 34;
+      const padT = 12;
+      const padB = 36;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet', class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico comparativo das 5 APIs por artista' });
+      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': 'Gráfico comparativo das 5 APIs por artista' });
 
       // Grade horizontal Y
       for (let i = 0; i <= 4; i++) {
@@ -3443,21 +3460,34 @@
         return;
       }
 
-      const W = 1120;
-      const H = 190;
+      const W = Math.max(640, Math.round(advChartHost.clientWidth || advVisualChartPanel.clientWidth - 32 || 1240));
+      advChartLastWidth = W;
+      const H = 205;
       const padL = 62;
-      const padR = 20;
-      const padT = 12;
-      const padB = 26;
+      const padR = 22;
+      const padT = 14;
+      const padB = 28;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet', class: 'studio-adv-svg', role: 'img', 'aria-label': `Evolução histórica de ${artistName}` });
+      const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg', role: 'img', 'aria-label': `Evolução histórica de ${artistName}` });
+
+      const defs = makeSvg('defs');
+      for (const { net } of seriesList) {
+        const col = palette[net] || '#a78bfa';
+        const lg = makeSvg('linearGradient', { id: `adv-area-${net.toLowerCase()}`, x1: '0', y1: '0', x2: '0', y2: '1' });
+        lg.append(
+          makeSvg('stop', { offset: '0%', 'stop-color': col, 'stop-opacity': '0.22' }),
+          makeSvg('stop', { offset: '100%', 'stop-color': col, 'stop-opacity': '0.01' })
+        );
+        defs.append(lg);
+      }
+      s.append(defs);
 
       for (let i = 0; i <= 4; i++) {
         const ratio = i / 4;
         const y = padT + plotH - ratio * plotH;
         s.append(makeSvg('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'rgba(148,163,184,0.16)', 'stroke-dasharray': i === 0 ? '' : '3 3' }));
-        const lbl = makeSvg('text', { x: padL - 8, y: y + 3.5, 'text-anchor': 'end', fill: '#94a3b8', 'font-size': '10' });
+        const lbl = makeSvg('text', { x: padL - 8, y: y + 3.5, 'text-anchor': 'end', fill: '#94a3b8', 'font-size': '10.5' });
         lbl.textContent = formatCompact(Math.round(maxVal * ratio));
         s.append(lbl);
       }
@@ -3469,24 +3499,34 @@
       };
       const yForVal = v => padT + plotH - (Math.max(0, Number(v)) / maxVal) * plotH;
 
-      const maxXTicks = Math.min(dates.length, 8);
+      const maxXTicks = Math.min(dates.length, Math.max(6, Math.min(12, Math.floor(plotW / 95))));
       for (let i = 0; i < maxXTicks; i++) {
         const dIdx = maxXTicks === 1 ? 0 : Math.round((i / (maxXTicks - 1)) * (dates.length - 1));
         const dStr = dates[dIdx];
         const x = xForDate(dStr);
-        const xLbl = makeSvg('text', { x, y: padT + plotH + 18, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '10' });
+        const xLbl = makeSvg('text', { x, y: padT + plotH + 18, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '10.5' });
         xLbl.textContent = shortDate(dStr);
         s.append(xLbl);
       }
 
+      const baseY = (padT + plotH).toFixed(1);
       for (const { net, pts } of seriesList) {
         const color = palette[net] || '#a78bfa';
         if (pts.length >= 2) {
-          const dPath = pts.map((pt, idx) => `${idx === 0 ? 'M' : 'L'}${xForDate(pt.date).toFixed(1)},${yForVal(pt.value).toFixed(1)}`).join(' ');
-          s.append(makeSvg('path', { d: dPath, fill: 'none', stroke: color, 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+          const coords = pts.map(pt => ({ x: xForDate(pt.date), y: yForVal(pt.value) }));
+          let dPath = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+          for (let i = 1; i < coords.length; i++) {
+            const prev = coords[i - 1];
+            const curr = coords[i];
+            const mx = ((prev.x + curr.x) / 2).toFixed(1);
+            dPath += ` C${mx},${prev.y.toFixed(1)} ${mx},${curr.y.toFixed(1)} ${curr.x.toFixed(1)},${curr.y.toFixed(1)}`;
+          }
+          const areaPath = `${dPath} L${coords.at(-1).x.toFixed(1)},${baseY} L${coords[0].x.toFixed(1)},${baseY} Z`;
+          s.append(makeSvg('path', { d: areaPath, fill: `url(#adv-area-${net.toLowerCase()})` }));
+          s.append(makeSvg('path', { d: dPath, fill: 'none', stroke: color, 'stroke-width': '2.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
         }
         for (const pt of pts) {
-          const c = makeSvg('circle', { cx: xForDate(pt.date).toFixed(1), cy: yForVal(pt.value).toFixed(1), r: '4', fill: color, stroke: '#0f172a', 'stroke-width': '1.4' });
+          const c = makeSvg('circle', { cx: xForDate(pt.date).toFixed(1), cy: yForVal(pt.value).toFixed(1), r: '4', fill: color, stroke: '#0f172a', 'stroke-width': '1.5' });
           const tt = makeSvg('title');
           tt.textContent = `${artistName} · ${net}\nData: ${formatBrDate(pt.date)}\nValor: ${format(pt.value)}`;
           c.append(tt);
@@ -3509,12 +3549,13 @@
     }
     const maxAbsPct = Math.max(1, ...growthItems.map(x => Math.abs(x.meta.relevantGrowthPct)));
     const rowH = 24;
-    const W = 1120;
+    const W = Math.max(640, Math.round(advChartHost.clientWidth || advVisualChartPanel.clientWidth - 32 || 1240));
+    advChartLastWidth = W;
     const H = Math.max(110, growthItems.length * rowH + 16);
     const labelW = 190;
     const valW = 155;
     const barMaxW = W - labelW - valW - 24;
-    const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMid meet', class: 'studio-adv-svg studio-adv-svg-growth', role: 'img', 'aria-label': 'Gráfico de crescimento percentual por artista' });
+    const s = makeSvg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'studio-adv-svg studio-adv-svg-growth', role: 'img', 'aria-label': 'Gráfico de crescimento percentual por artista' });
 
     growthItems.forEach(({ artist: a, meta }, idx) => {
       const y = 8 + idx * rowH;

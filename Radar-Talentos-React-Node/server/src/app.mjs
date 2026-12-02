@@ -24,7 +24,12 @@ import {
   refreshStoredInstagramToken,
   fetchInstagramBusinessDiscovery
 } from './instagram-oauth.mjs';
-import { acquisitionStatus, getEngineAutoSyncConfig, updateEngineAutoSyncConfig } from './acquisition.mjs';
+import {
+  acquisitionStatus,
+  getEngineAutoSyncConfig,
+  updateEngineAutoSyncConfig,
+  testApiConnectorLive
+} from './acquisition.mjs';
 import {
   getCrossMenuSummary,
   getDemographicsSummary,
@@ -40,7 +45,7 @@ import {
   createTerritorialOpportunity
 } from './territorial-intelligence.mjs';
 import { buildReportsHub, buildCsvDocument, runEngineExtractionForReports } from './reports.mjs';
-import { handleDiscovery } from './discovery/http.mjs';
+import { handleDiscovery, triggerSingleApiConnector } from './discovery/http.mjs';
 import { searchDeezerSimpleApi, DEEZER_API_SPEC } from './discovery/global-search.mjs';
 import { handleUsersApi } from './users.mjs';
 import { openDiscovery, listCandidates } from './discovery/engine.mjs';
@@ -216,6 +221,7 @@ export function createRadarServer({
       !(req.method === 'POST' && req.url === '/api/realtime/publish') &&
       !(req.method === 'POST' && req.url === '/api/reports/extract-now') &&
       !(req.method === 'POST' && req.url === '/api/acquisition/auto-sync-config') &&
+      !(req.method === 'POST' && (req.url === '/api/acquisition/test-connector' || req.url === '/api/acquisition/trigger-connector')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/radar/watchlist')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/incubator/')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/instagram-oauth/')) &&
@@ -524,6 +530,75 @@ export function createRadarServer({
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
           req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, config: cfg })
         );
+        return;
+      }
+
+      if (path === '/api/acquisition/test-connector' && req.method === 'POST') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 16384) {
+            res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Payload muito grande' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
+          return;
+        }
+        const result = await testApiConnectorLive(database, body.connectorId || 'all');
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          JSON.stringify(result)
+        );
+        return;
+      }
+
+      if (path === '/api/acquisition/trigger-connector' && req.method === 'POST') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 16384) {
+            res.writeHead(413, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Payload muito grande' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
+          return;
+        }
+        const ddb = openDiscovery();
+        try {
+          const result = await triggerSingleApiConnector(ddb, database, body.connectorId || 'all');
+          invalidateReadCache();
+          socketHub?.broadcastEvent('discovery.updated', { source: `manual-trigger:${body.connectorId || 'all'}`, ...result }, { sourceEdge: 'motor-de-dados' });
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify(result)
+          );
+        } catch (err) {
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' }).end(
+            JSON.stringify({ ok: false, error: err?.message || 'Falha ao acionar conector' })
+          );
+        } finally {
+          ddb.close();
+        }
         return;
       }
 

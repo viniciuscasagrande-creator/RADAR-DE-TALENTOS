@@ -2339,3 +2339,327 @@ export async function handleDiscovery(req, res, { radar, security } = {}) {
     db?.close();
   }
 }
+
+export async function triggerSingleApiConnector(db, radar, connectorId = 'all', { fetcher = fetch } = {}) {
+  const id = String(connectorId || 'all').toLowerCase().trim();
+  const nowIso = new Date().toISOString();
+  if (!radar) throw Error('Banco Radar indisponível');
+
+  if (id === 'all' || id === 'wikidata') {
+    const res = await autoDiscoverApproveAndSyncCycle(db, radar, { limit: 6, force: true, fetcher });
+    return {
+      ok: true,
+      connectorId: id,
+      collected: res.collected || 0,
+      processed: res.processed || 0,
+      detail: `Ciclo completo executado: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0}`,
+      updatedAt: nowIso
+    };
+  }
+
+  if (id === 'instagram') {
+    const igOAuth = getInstagramOAuthPublicStatus();
+    if (!igOAuth.readyForCollection) {
+      return { ok: false, connectorId: id, collected: 0, processed: 0, detail: 'Token Instagram OAuth (60d) não está conectado.', updatedAt: nowIso };
+    }
+    const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    const targets = radar
+      .prepare(
+        `SELECT DISTINCT t.id, t.name, ca.url,
+                COALESCE(mc.collected_at, '') AS last_at,
+                CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_val,
+                CASE WHEN wl.talent_id IS NOT NULL THEN 0 ELSE 1 END AS wl_prio
+         FROM talents t
+         JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'Instagram'
+         LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'Instagram' AND mc.metric = 'followers'
+         LEFT JOIN monitored_watchlist wl ON wl.talent_id = t.id
+         WHERE t.blocked = 0 AND ca.url LIKE '%instagram.com/%'
+           AND (mc.collected_at IS NULL OR mc.status IN ('pending_source', 'pending_auth') OR mc.collected_at < ?)
+         ORDER BY has_val ASC, wl_prio ASC, last_at ASC
+         LIMIT 2`
+      )
+      .all(sixHoursAgoIso);
+    let collected = 0;
+    const names = [];
+    for (const row of targets) {
+      if (!canConsumeInstagramBackgroundQuota().allowed) break;
+      const mHandle = /instagram\.com\/([A-Za-z0-9_.]{1,30})(?:[/?#]|$)/i.exec(String(row.url || '').trim());
+      if (!mHandle?.[1]) continue;
+      try {
+        const bd = await fetchInstagramBusinessDiscovery(mHandle[1], { fetcher, trackQuota: true });
+        if (Number.isSafeInteger(bd?.followersCount) && bd.followersCount > 0) {
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: row.id,
+            network: 'Instagram',
+            url: `https://instagram.com/${mHandle[1]}`,
+            externalId: mHandle[1],
+            metric: 'followers',
+            value: bd.followersCount,
+            source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+            evidenceUrl: `https://instagram.com/${mHandle[1]}`,
+            nowIso
+          });
+          if (Number.isSafeInteger(bd?.mediaCount) && bd.mediaCount >= 0) {
+            storeVerifiedPublicMetricInRadar(radar, {
+              talentId: row.id,
+              network: 'Instagram',
+              url: `https://instagram.com/${mHandle[1]}`,
+              externalId: mHandle[1],
+              metric: 'posts',
+              value: bd.mediaCount,
+              source: bd.source || 'Meta Graph API v21.0 (Business Discovery)',
+              evidenceUrl: `https://instagram.com/${mHandle[1]}`,
+              nowIso
+            });
+          }
+          collected++;
+          names.push(`${row.name} (${bd.followersCount.toLocaleString('pt-BR')})`);
+        }
+      } catch (err) {
+        try {
+          const acc = radar.prepare("SELECT id FROM commercial_accounts WHERE talent_id = ? AND network = 'Instagram' LIMIT 1").get(row.id);
+          upsertMetricCurrent(radar, {
+            account_id: acc?.id || `${row.id}-ig`,
+            talent_id: row.id,
+            network: 'Instagram',
+            metric: 'followers',
+            value: null,
+            observed_on: null,
+            collected_at: nowIso,
+            source: 'Meta Graph API v21.0 (Business Discovery)',
+            status: 'error',
+            status_detail: String(err?.message || 'Perfil não elegível no Business Discovery').slice(0, 180)
+          });
+        } catch {}
+      }
+    }
+    return {
+      ok: true,
+      connectorId: id,
+      collected,
+      processed: targets.length,
+      detail: collected > 0 ? `Instagram atualizado (${collected}): ${names.join(', ')}` : 'Cota da janela respeitada ou perfis já atualizados.',
+      updatedAt: nowIso
+    };
+  }
+
+  if (id === 'deezer') {
+    const normDz = s =>
+      String(s ?? '').replace(/\s*\([^)]*\)\s*/g, ' ').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, ' ').trim();
+    const matchDz = (a, b) => {
+      const na = normDz(a), nb = normDz(b);
+      if (!na || !nb) return false;
+      return na === nb || na.replace(/\s+/g, '') === nb.replace(/\s+/g, '') || (nb.length >= 5 && (na.includes(nb) || nb.includes(na)));
+    };
+    const targets = radar
+      .prepare(
+        `SELECT DISTINCT t.id, t.name, ca.id AS acc_id, ca.url AS dz_url, mc.observed_on AS last_obs,
+                COALESCE(mc.collected_at, '') AS last_at,
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM talent_categories tc JOIN categories c ON c.id = tc.category_id
+                  WHERE tc.talent_id = t.id AND c.name IN ('Cantores', 'Infantil e família')
+                ) THEN 0 ELSE 1 END AS music_prio,
+                CASE WHEN mc.value IS NULL THEN 0 WHEN mc.observed_on IS NULL OR mc.observed_on <= '2026-11-18' THEN 1 ELSE 2 END AS heal_prio
+         FROM talents t
+         LEFT JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'Deezer'
+         LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'Deezer' AND mc.metric = 'followers'
+         WHERE t.blocked = 0
+         ORDER BY music_prio ASC, heal_prio ASC, last_at ASC
+         LIMIT 8`
+      )
+      .all();
+    let collected = 0;
+    const names = [];
+    for (const row of targets) {
+      if (!checkDeezerQuota().allowed) break;
+      let dzArtist = null;
+      try {
+        const cleanName = String(row.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+        const dzSearch = await searchDeezerSimpleApi(cleanName, { index: 0, limit: 8, output: 'json', fetcher });
+        const qN = normDz(cleanName);
+        const exact = (dzSearch?.artists || []).filter(a => normDz(a.name) === qN).sort((x, y) => (y.nb_fan || 0) - (x.nb_fan || 0));
+        const close = (dzSearch?.artists || []).filter(a => matchDz(a.name, cleanName) && (a.nb_fan || 0) >= 20).sort((x, y) => (y.nb_fan || 0) - (x.nb_fan || 0));
+        dzArtist = exact[0] || close[0] || null;
+      } catch {}
+      if (dzArtist?.id && Number.isSafeInteger(Number(dzArtist.nb_fan)) && Number(dzArtist.nb_fan) > 0) {
+        const realId = String(dzArtist.id);
+        const cleanUrl = `https://deezer.com/artist/${realId}`;
+        const evUrl = `https://api.deezer.com/artist/${realId}`;
+        const fansVal = Number(dzArtist.nb_fan);
+        const albumsVal = Number.isSafeInteger(Number(dzArtist.nb_album)) ? Number(dzArtist.nb_album) : null;
+        try {
+          if (row.acc_id && row.dz_url !== cleanUrl) {
+            radar.prepare('UPDATE commercial_accounts SET url = ?, identity_source = ? WHERE id = ?').run(cleanUrl, evUrl, row.acc_id);
+          }
+        } catch {}
+        storeVerifiedPublicMetricInRadar(radar, {
+          talentId: row.id,
+          network: 'Deezer',
+          url: cleanUrl,
+          externalId: realId,
+          metric: 'followers',
+          value: fansVal,
+          source: 'Deezer Simple API Oficial (nb_fan)',
+          evidenceUrl: evUrl,
+          nowIso
+        });
+        if (albumsVal != null && albumsVal >= 0) {
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: row.id,
+            network: 'Deezer',
+            url: cleanUrl,
+            externalId: realId,
+            metric: 'albums_count',
+            value: albumsVal,
+            source: 'Deezer Simple API Oficial (nb_album)',
+            evidenceUrl: evUrl,
+            nowIso
+          });
+        }
+        let topTracks = [];
+        if (checkDeezerQuota().allowed) {
+          try {
+            const rTop = await fetcher(`https://api.deezer.com/artist/${realId}/top?limit=5`, {
+              headers: { Accept: 'application/json; charset=utf-8' },
+              signal: AbortSignal.timeout(8000)
+            });
+            if (rTop?.ok) {
+              const dTop = await rTop.json().catch(() => null);
+              if (Array.isArray(dTop?.data)) {
+                topTracks = dTop.data.slice(0, 5).map(t => ({
+                  id: t.id || null,
+                  title: t.title_short || t.title || 'Faixa',
+                  rank: Number.isSafeInteger(Number(t.rank)) ? Number(t.rank) : null,
+                  duration: Number.isSafeInteger(Number(t.duration)) ? Number(t.duration) : null,
+                  album: t.album?.title || null
+                }));
+              }
+            }
+          } catch {}
+        }
+        try {
+          radar
+            .prepare(
+              "INSERT INTO deezer_repertoire(talent_id,deezer_id,albums_count,fans_count,radio_enabled,top_tracks_json,picture_url,source,source_type,evidence_url,observed_on,collected_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(talent_id) DO UPDATE SET deezer_id=excluded.deezer_id,albums_count=COALESCE(excluded.albums_count,deezer_repertoire.albums_count),fans_count=COALESCE(excluded.fans_count,deezer_repertoire.fans_count),radio_enabled=excluded.radio_enabled,top_tracks_json=CASE WHEN excluded.top_tracks_json != '[]' THEN excluded.top_tracks_json ELSE deezer_repertoire.top_tracks_json END,picture_url=COALESCE(excluded.picture_url,deezer_repertoire.picture_url),source=excluded.source,source_type=excluded.source_type,evidence_url=excluded.evidence_url,observed_on=excluded.observed_on,collected_at=excluded.collected_at"
+            )
+            .run(row.id, realId, albumsVal, fansVal, dzArtist?.radio ? 1 : 0, JSON.stringify(topTracks), dzArtist?.picture_medium || null, 'Deezer Simple API Oficial', 'oficial', evUrl, nowIso.slice(0, 10), nowIso);
+        } catch {}
+        collected++;
+        names.push(`${row.name} (${fansVal.toLocaleString('pt-BR')})`);
+      }
+    }
+    return {
+      ok: true,
+      connectorId: id,
+      collected,
+      processed: targets.length,
+      detail: collected > 0 ? `Deezer coletado (${collected}): ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''}` : 'Nenhum novo perfil musical pendente no lote.',
+      updatedAt: nowIso
+    };
+  }
+
+  if (id === 'youtube') {
+    const ytR = await collectYoutube(db, { limit: 8, force: true, fetcher }).catch(() => ({ collected: 0 }));
+    const dist = distributeVerifiedDiscoveryToRadar(radar, db);
+    return {
+      ok: true,
+      connectorId: id,
+      collected: ytR.collected || 0,
+      processed: ytR.processed || ytR.collected || 0,
+      detail: `YouTube sincronizado: ${ytR.collected || 0} canal(is) coletado(s) · ${dist.distributed || 0} registro(s) distribuído(s).`,
+      updatedAt: nowIso
+    };
+  }
+
+  if (id === 'spotify') {
+    const targets = radar
+      .prepare(
+        `SELECT DISTINCT t.id, t.name, ca.url, ca.identity_source, COALESCE(mc.collected_at, '') AS last_at,
+                CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_val
+         FROM talents t
+         JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'Spotify'
+         LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'Spotify' AND mc.metric = 'monthly_listeners'
+         WHERE t.blocked = 0 AND ca.url LIKE '%open.spotify.com/artist/%'
+         ORDER BY has_val ASC, last_at ASC
+         LIMIT 5`
+      )
+      .all();
+    let collected = 0;
+    const names = [];
+    for (const row of targets) {
+      const n = await autoCollectSpotifyForCandidate(radar, row.id, [{ network: 'Spotify', url: row.url }], row.identity_source || row.url, fetcher).catch(() => 0);
+      if (n > 0) {
+        collected += n;
+        names.push(row.name);
+      }
+    }
+    return {
+      ok: true,
+      connectorId: id,
+      collected,
+      processed: targets.length,
+      detail: collected > 0 ? `Spotify atualizado (${collected}): ${names.join(', ')}` : 'Perfis Spotify consultados sem nova variação disponível neste lote.',
+      updatedAt: nowIso
+    };
+  }
+
+  if (id === 'tiktok') {
+    const targets = radar
+      .prepare(
+        `SELECT DISTINCT t.id, t.name, ca.url, COALESCE(mc.collected_at, '') AS last_at,
+                CASE WHEN mc.value IS NULL THEN 0 ELSE 1 END AS has_val
+         FROM talents t
+         JOIN commercial_accounts ca ON ca.talent_id = t.id AND ca.network = 'TikTok'
+         LEFT JOIN metric_current mc ON mc.talent_id = t.id AND mc.network = 'TikTok' AND mc.metric = 'followers'
+         WHERE t.blocked = 0 AND ca.url LIKE '%tiktok.com/%'
+         ORDER BY has_val ASC, last_at ASC
+         LIMIT 4`
+      )
+      .all();
+    let collected = 0;
+    const names = [];
+    for (const row of targets) {
+      const mHandle = /tiktok\.com\/@?([A-Za-z0-9_.]{1,24})(?:[/?#]|$)/i.exec(String(row.url || '').trim());
+      if (!mHandle?.[1]) continue;
+      try {
+        const ttHtml = await fetcher(`https://www.tiktok.com/@${mHandle[1]}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+          signal: AbortSignal.timeout(8000)
+        }).then(r => (r.ok ? r.text() : ''));
+        let val = null;
+        const mJson = /"followerCount":(\d+)/.exec(ttHtml);
+        if (mJson?.[1]) val = Number(mJson[1]);
+        else {
+          const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(ttHtml)?.[1] || '';
+          const fm = /([0-9.,]+)\s*(mil|mi|k|m|b)?\s*(?:Followers|seguidores)/i.exec(ogDesc);
+          if (fm) val = parsePublicMetricNumber(fm[1], fm[2]);
+        }
+        if (Number.isSafeInteger(val) && val > 0) {
+          storeVerifiedPublicMetricInRadar(radar, {
+            talentId: row.id,
+            network: 'TikTok',
+            url: `https://tiktok.com/@${mHandle[1]}`,
+            externalId: `@${mHandle[1]}`,
+            metric: 'followers',
+            value: val,
+            source: 'TikTok Web Oficial',
+            evidenceUrl: `https://tiktok.com/@${mHandle[1]}`,
+            nowIso
+          });
+          collected++;
+          names.push(`${row.name} (${val.toLocaleString('pt-BR')})`);
+        }
+      } catch {}
+    }
+    return {
+      ok: true,
+      connectorId: id,
+      collected,
+      processed: targets.length,
+      detail: collected > 0 ? `TikTok atualizado (${collected}): ${names.join(', ')}` : 'Nenhum perfil TikTok retornou contagem pública neste lote.',
+      updatedAt: nowIso
+    };
+  }
+
+  return { ok: false, connectorId: id, collected: 0, processed: 0, detail: 'Conector não suporta acionamento individual.', updatedAt: nowIso };
+}

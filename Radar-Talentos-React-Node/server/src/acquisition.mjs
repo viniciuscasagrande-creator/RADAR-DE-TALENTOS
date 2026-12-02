@@ -1,6 +1,8 @@
 import { operationsStatus } from './operations.mjs';
 import { EXECUTION_PLAN_8_STEPS } from './menu-integration.mjs';
 import { openDiscovery } from './discovery/engine.mjs';
+import { getInstagramOAuthPublicStatus, fetchInstagramBusinessDiscovery } from './instagram-oauth.mjs';
+import { searchDeezerSimpleApi } from './discovery/global-search.mjs';
 
 export function getEngineAutoSyncConfig(db) {
   if (!db) {
@@ -73,6 +75,439 @@ export function updateEngineAutoSyncConfig(db, patch = {}) {
   ).run(enabled, intervalSeconds, batchLimit, autoDistributeMenus, JSON.stringify(platforms), nowIso);
 
   return getEngineAutoSyncConfig(db);
+}
+
+export function buildConnectedApisStatus(db, autoSyncConfig = null) {
+  const cfg = autoSyncConfig || getEngineAutoSyncConfig(db);
+  const autoLabel = cfg.enabled ? `Automático a cada ${cfg.intervalSeconds || 60}s` : 'Pausado manualmente (acionamento sob demanda)';
+  const safeCount = (sql, ...args) => {
+    try {
+      return Number(db.prepare(sql).get(...args)?.n || 0);
+    } catch {
+      return 0;
+    }
+  };
+  const netStats = (network, primaryMetric) => {
+    let linked = 0;
+    let collected = 0;
+    let pending = 0;
+    let errors = 0;
+    let lastCollectedAt = null;
+    try {
+      const row = db
+        .prepare(
+          `SELECT
+             COUNT(DISTINCT ca.talent_id) AS linked,
+             COUNT(DISTINCT CASE WHEN mc.value IS NOT NULL THEN mc.talent_id END) AS collected,
+             COUNT(DISTINCT CASE WHEN mc.value IS NULL AND mc.status IN ('pending_source','pending_auth') THEN mc.talent_id END) AS pending,
+             COUNT(DISTINCT CASE WHEN mc.value IS NULL AND mc.status = 'error' THEN mc.talent_id END) AS errors,
+             MAX(CASE WHEN mc.value IS NOT NULL THEN mc.collected_at END) AS last_at
+           FROM commercial_accounts ca
+           JOIN talents t ON t.id = ca.talent_id AND t.blocked = 0
+           LEFT JOIN metric_current mc ON mc.talent_id = ca.talent_id AND mc.network = ca.network AND mc.metric = ?
+           WHERE ca.network = ?`
+        )
+        .get(primaryMetric, network);
+      linked = Number(row?.linked || 0);
+      collected = Number(row?.collected || 0);
+      pending = Number(row?.pending || 0);
+      errors = Number(row?.errors || 0);
+      lastCollectedAt = row?.last_at || null;
+    } catch {}
+    const seriesCount = safeCount('SELECT count(*) n FROM media_metric_series WHERE network = ?', network);
+    return { linked, collected, pending, errors, seriesCount, lastCollectedAt };
+  };
+
+  const igOAuth = (() => {
+    try {
+      return getInstagramOAuthPublicStatus();
+    } catch {
+      return { readyForCollection: false, connected: false, quota: {} };
+    }
+  })();
+  const igStats = netStats('Instagram', 'followers');
+  const ytStats = netStats('YouTube', 'subscribers');
+  const dzStats = netStats('Deezer', 'followers');
+  const spStats = netStats('Spotify', 'monthly_listeners');
+  const ttStats = netStats('TikTok', 'followers');
+
+  const ytConfigured = Boolean(process.env.YOUTUBE_API_KEY && String(process.env.YOUTUBE_API_KEY).trim());
+  const spConfigured = Boolean(
+    process.env.SPOTIFY_CLIENT_ID && String(process.env.SPOTIFY_CLIENT_ID).trim() &&
+    process.env.SPOTIFY_CLIENT_SECRET && String(process.env.SPOTIFY_CLIENT_SECRET).trim()
+  );
+  const dzRepertoireCount = safeCount('SELECT count(*) n FROM deezer_repertoire');
+  const spRepertoireCount = safeCount('SELECT count(*) n FROM spotify_repertoire');
+  const wikidataCount = safeCount("SELECT count(*) n FROM talent_metadata WHERE wikidata_id IS NOT NULL AND wikidata_id != ''");
+  const mbCount = safeCount("SELECT count(*) n FROM talent_metadata WHERE musicbrainz_id IS NOT NULL AND musicbrainz_id != ''");
+  const totalTalents = safeCount('SELECT count(*) n FROM talents WHERE blocked = 0');
+  const ibgeMunis = safeCount('SELECT count(*) n FROM municipalities');
+  const ibgeDemo = safeCount('SELECT count(*) n FROM municipality_demographics');
+
+  const igDaysLeft = Number.isFinite(igOAuth.daysRemaining) ? `${igOAuth.daysRemaining}d restantes` : null;
+  const igQuotaTxt = igOAuth.quota
+    ? `${igOAuth.quota.callsLastHour ?? 0}/${igOAuth.quota.hourlyLimit ?? 120} req/h · Uso Meta ${igOAuth.quota.metaAppUsagePct ?? 0}%${igOAuth.quota.cooldownActive ? ' (Em pausa protetiva)' : ''}`
+    : '120 req/h · máx. 2/min';
+
+  return [
+    {
+      id: 'instagram',
+      network: 'Instagram',
+      name: 'Instagram · Meta Graph API v21.0',
+      category: 'Mídia Social',
+      mode: igOAuth.readyForCollection ? 'API Oficial OAuth (60d)' : 'Aguardando Token OAuth',
+      status: igOAuth.readyForCollection ? (igOAuth.quota?.cooldownActive ? 'warning' : 'online') : 'warning',
+      statusLabel: igOAuth.readyForCollection
+        ? (igOAuth.quota?.cooldownActive
+          ? 'Pausa protetiva de cota'
+          : `Operacional · Token válido${igDaysLeft ? ` (${igDaysLeft})` : ''}`)
+        : 'Conectar token OAuth (60d)',
+      autoEnabled: Boolean(cfg.enabled && igOAuth.readyForCollection),
+      autoRule: `${autoLabel} · Máx. 2 perfis/min (120/h) · Revalida a cada 6h · Auto-renovação ≤ 10d`,
+      quotaSummary: igQuotaTxt,
+      linkedCount: igStats.linked,
+      collectedCount: igStats.collected,
+      pendingCount: igStats.pending,
+      errorCount: igStats.errors,
+      seriesCount: igStats.seriesCount,
+      repertoireCount: null,
+      lastCollectedAt: igStats.lastCollectedAt,
+      canTest: true,
+      canTrigger: Boolean(igOAuth.readyForCollection),
+      accent: '#f472b6'
+    },
+    {
+      id: 'youtube',
+      network: 'YouTube',
+      name: 'YouTube Data API v3',
+      category: 'Vídeo & Streaming',
+      mode: ytConfigured ? 'API Oficial (Chave Google)' : 'Coleta Web Oficial',
+      status: 'online',
+      statusLabel: ytConfigured ? 'Operacional · API Oficial v3' : 'Operacional · Coleta Web Oficial',
+      autoEnabled: Boolean(cfg.enabled),
+      autoRule: `${autoLabel} · Inscritos, visualizações e vídeos · Revalida a cada 2h`,
+      quotaSummary: ytConfigured ? '10.000 unid./dia · Cache 24h' : 'Modo Web Oficial sem chave',
+      linkedCount: ytStats.linked,
+      collectedCount: ytStats.collected,
+      pendingCount: ytStats.pending,
+      errorCount: ytStats.errors,
+      seriesCount: ytStats.seriesCount,
+      repertoireCount: null,
+      lastCollectedAt: ytStats.lastCollectedAt,
+      canTest: true,
+      canTrigger: true,
+      accent: '#ef4444'
+    },
+    {
+      id: 'deezer',
+      network: 'Deezer',
+      name: 'Deezer Simple API (api.deezer.com)',
+      category: 'Streaming Musical',
+      mode: 'API Oficial Aberta (UTF-8 JSON/XML)',
+      status: 'online',
+      statusLabel: `Operacional · ${dzRepertoireCount} repertórios`,
+      autoEnabled: Boolean(cfg.enabled),
+      autoRule: `${autoLabel} · Até 8 artistas/ciclo · Autocura de IDs, fãs, álbuns e Top 5 faixas`,
+      quotaSummary: '50 req / 5s · Sem chave necessária',
+      linkedCount: dzStats.linked,
+      collectedCount: dzStats.collected,
+      pendingCount: dzStats.pending,
+      errorCount: dzStats.errors,
+      seriesCount: dzStats.seriesCount,
+      repertoireCount: dzRepertoireCount,
+      lastCollectedAt: dzStats.lastCollectedAt,
+      canTest: true,
+      canTrigger: true,
+      accent: '#c084fc'
+    },
+    {
+      id: 'spotify',
+      network: 'Spotify',
+      name: 'Spotify Web API & Player',
+      category: 'Streaming Musical',
+      mode: spConfigured ? 'OAuth Client Credentials + Web' : 'Web Player Oficial',
+      status: 'online',
+      statusLabel: spConfigured ? 'Operacional · OAuth + Web' : 'Operacional · Web Oficial',
+      autoEnabled: Boolean(cfg.enabled),
+      autoRule: `${autoLabel} · Ouvintes mensais, seguidores e discografia · Revalida a cada 2h`,
+      quotaSummary: spConfigured ? 'OAuth ativo · Backoff 429' : 'Coleta pública via página oficial',
+      linkedCount: spStats.linked,
+      collectedCount: spStats.collected,
+      pendingCount: spStats.pending,
+      errorCount: spStats.errors,
+      seriesCount: spStats.seriesCount,
+      repertoireCount: spRepertoireCount,
+      lastCollectedAt: spStats.lastCollectedAt,
+      canTest: true,
+      canTrigger: true,
+      accent: '#4ade80'
+    },
+    {
+      id: 'tiktok',
+      network: 'TikTok',
+      name: 'TikTok Web Oficial',
+      category: 'Mídia Social',
+      mode: 'Coleta Pública Verificada',
+      status: 'online',
+      statusLabel: 'Operacional · Backfill Ativo',
+      autoEnabled: Boolean(cfg.enabled),
+      autoRule: `${autoLabel} · Até 3 perfis/ciclo · Cooldown 12h em perfis indisponíveis`,
+      quotaSummary: 'Janela controlada (3 perfis/ciclo)',
+      linkedCount: ttStats.linked,
+      collectedCount: ttStats.collected,
+      pendingCount: ttStats.pending,
+      errorCount: ttStats.errors,
+      seriesCount: ttStats.seriesCount,
+      repertoireCount: null,
+      lastCollectedAt: ttStats.lastCollectedAt,
+      canTest: true,
+      canTrigger: true,
+      accent: '#38bdf8'
+    },
+    {
+      id: 'wikidata',
+      network: 'Wikidata',
+      name: 'Wikidata CC0 (Identidades)',
+      category: 'Catálogo & Identidade',
+      mode: 'API Aberta CC0',
+      status: 'online',
+      statusLabel: `Operacional · ${wikidataCount} QIDs`,
+      autoEnabled: Boolean(cfg.enabled),
+      autoRule: `${autoLabel} · Descoberta de novos artistas, QIDs e links oficiais verificados`,
+      quotaSummary: 'Aberto CC0 · User-Agent identificado',
+      linkedCount: totalTalents,
+      collectedCount: wikidataCount,
+      pendingCount: Math.max(0, totalTalents - wikidataCount),
+      errorCount: 0,
+      seriesCount: wikidataCount,
+      repertoireCount: null,
+      lastCollectedAt: cfg.lastCycleAt,
+      canTest: true,
+      canTrigger: true,
+      accent: '#a78bfa'
+    },
+    {
+      id: 'musicbrainz',
+      network: 'MusicBrainz',
+      name: 'MusicBrainz WS/2 (Catálogo)',
+      category: 'Catálogo & Identidade',
+      mode: 'API Aberta CC0 (1 req/s)',
+      status: 'online',
+      statusLabel: `Operacional · ${mbCount} MBIDs`,
+      autoEnabled: Boolean(cfg.enabled),
+      autoRule: 'Enriquecimento automático na prospecção e busca de alta precisão (1 req/s)',
+      quotaSummary: '1 req/s · Licença CC0',
+      linkedCount: totalTalents,
+      collectedCount: mbCount,
+      pendingCount: Math.max(0, totalTalents - mbCount),
+      errorCount: 0,
+      seriesCount: mbCount,
+      repertoireCount: null,
+      lastCollectedAt: cfg.lastCycleAt,
+      canTest: true,
+      canTrigger: false,
+      accent: '#facc15'
+    },
+    {
+      id: 'ibge',
+      network: 'IBGE',
+      name: 'IBGE · Malha & Demografia Nacional',
+      category: 'Base Geográfica',
+      mode: 'Base Local Sincronizada',
+      status: ibgeMunis > 5000 ? 'online' : 'warning',
+      statusLabel: ibgeMunis > 5000 ? `Operacional · ${ibgeMunis.toLocaleString('pt-BR')} municípios` : 'Sincronização pendente',
+      autoEnabled: true,
+      autoRule: 'Sincronizado automaticamente na inicialização · Isolado de audiência artística',
+      quotaSummary: `${ibgeDemo} polos socioeconômicos ativos`,
+      linkedCount: ibgeMunis,
+      collectedCount: ibgeMunis,
+      pendingCount: 0,
+      errorCount: 0,
+      seriesCount: ibgeDemo,
+      repertoireCount: null,
+      lastCollectedAt: null,
+      canTest: true,
+      canTrigger: false,
+      accent: '#2dd4bf'
+    }
+  ];
+}
+
+export async function testApiConnectorLive(db, connectorId = 'all', { fetcher = fetch } = {}) {
+  const id = String(connectorId || 'all').toLowerCase().trim();
+  const validIds = ['instagram', 'youtube', 'deezer', 'spotify', 'tiktok', 'wikidata', 'musicbrainz', 'ibge'];
+  if (id === 'all') {
+    const results = await Promise.all(validIds.map(cid => testApiConnectorLive(db, cid, { fetcher })));
+    return {
+      ok: results.every(r => r.ok),
+      connectorId: 'all',
+      checkedAt: new Date().toISOString(),
+      results
+    };
+  }
+  const t0 = performance.now();
+  const checkedAt = new Date().toISOString();
+  try {
+    if (id === 'instagram') {
+      const st = getInstagramOAuthPublicStatus();
+      if (!st.readyForCollection) {
+        return { id, ok: false, latencyMs: Math.round(performance.now() - t0), httpStatus: 401, detail: 'Token OAuth 60d não conectado ou expirado', checkedAt };
+      }
+      const bd = await fetchInstagramBusinessDiscovery('gusttavolima', { fetcher, trackQuota: false });
+      return {
+        id,
+        ok: true,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: 200,
+        detail: `Meta Graph API OK · @${bd.username}: ${Number(bd.followersCount || 0).toLocaleString('pt-BR')} seg.`,
+        checkedAt
+      };
+    }
+    if (id === 'deezer') {
+      const r = await fetcher('https://api.deezer.com/artist/1541592', {
+        headers: { Accept: 'application/json; charset=utf-8' },
+        signal: AbortSignal.timeout(8000)
+      });
+      const data = r.ok ? await r.json().catch(() => null) : null;
+      const ok = Boolean(r.ok && data?.id && !data?.error);
+      return {
+        id,
+        ok,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: r.status,
+        detail: ok ? `Deezer API OK · ${data.name}: ${Number(data.nb_fan || 0).toLocaleString('pt-BR')} fãs · ${data.nb_album} álbuns` : `HTTP ${r.status}`,
+        checkedAt
+      };
+    }
+    if (id === 'youtube') {
+      const apiKey = String(process.env.YOUTUBE_API_KEY || '').trim();
+      if (apiKey) {
+        const u = `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=UCXooz9whNJZBRTHi9AqdjPw&key=${encodeURIComponent(apiKey)}`;
+        const r = await fetcher(u, { signal: AbortSignal.timeout(8000) });
+        const d = r.ok ? await r.json().catch(() => null) : null;
+        const subs = d?.items?.[0]?.statistics?.subscriberCount;
+        return {
+          id,
+          ok: Boolean(r.ok && subs),
+          latencyMs: Math.round(performance.now() - t0),
+          httpStatus: r.status,
+          detail: r.ok && subs ? `YouTube API v3 OK · Canal teste: ${Number(subs).toLocaleString('pt-BR')} inscritos` : `YouTube API HTTP ${r.status}`,
+          checkedAt
+        };
+      }
+      const r = await fetcher('https://www.youtube.com/channel/UCXooz9whNJZBRTHi9AqdjPw', {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(8000)
+      });
+      return {
+        id,
+        ok: r.ok,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: r.status,
+        detail: r.ok ? 'YouTube Web Oficial acessível (sem chave v3 configurada)' : `HTTP ${r.status}`,
+        checkedAt
+      };
+    }
+    if (id === 'spotify') {
+      const cid = String(process.env.SPOTIFY_CLIENT_ID || '').trim();
+      const csec = String(process.env.SPOTIFY_CLIENT_SECRET || '').trim();
+      if (cid && csec) {
+        const auth = Buffer.from(`${cid}:${csec}`).toString('base64');
+        const r = await fetcher('https://accounts.spotify.com/api/token', {
+          method: 'POST',
+          headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'grant_type=client_credentials',
+          signal: AbortSignal.timeout(8000)
+        });
+        return {
+          id,
+          ok: r.ok,
+          latencyMs: Math.round(performance.now() - t0),
+          httpStatus: r.status,
+          detail: r.ok ? 'Spotify OAuth Client Credentials autenticado (200 OK)' : `Spotify OAuth HTTP ${r.status}`,
+          checkedAt
+        };
+      }
+      const r = await fetcher('https://open.spotify.com/artist/7MiDcPa6yzV3Lev0lSq71I', {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(8000)
+      });
+      return {
+        id,
+        ok: r.ok,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: r.status,
+        detail: r.ok ? 'Spotify Web Oficial acessível (200 OK)' : `HTTP ${r.status}`,
+        checkedAt
+      };
+    }
+    if (id === 'tiktok') {
+      const r = await fetcher('https://www.tiktok.com/@seujorge', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+        signal: AbortSignal.timeout(8000)
+      });
+      const txt = r.ok ? await r.text().catch(() => '') : '';
+      const m = /"followerCount":(\d+)/.exec(txt);
+      return {
+        id,
+        ok: r.ok,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: r.status,
+        detail: r.ok ? (m?.[1] ? `TikTok Web OK · @seujorge: ${Number(m[1]).toLocaleString('pt-BR')} seg.` : 'TikTok Web acessível (200 OK)') : `HTTP ${r.status}`,
+        checkedAt
+      };
+    }
+    if (id === 'wikidata') {
+      const r = await fetcher('https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q10293152&format=json&props=labels&languages=pt', {
+        headers: { 'User-Agent': process.env.RADAR_WIKIDATA_USER_AGENT || 'RadarDeTalentos/1.0' },
+        signal: AbortSignal.timeout(8000)
+      });
+      return {
+        id,
+        ok: r.ok,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: r.status,
+        detail: r.ok ? 'Wikidata API CC0 respondendo normalmente (200 OK)' : `HTTP ${r.status}`,
+        checkedAt
+      };
+    }
+    if (id === 'musicbrainz') {
+      const r = await fetcher('https://musicbrainz.org/ws/2/artist/7b6b289c-80e6-4918-b592-21899a4a9573?fmt=json', {
+        headers: { 'User-Agent': process.env.RADAR_WIKIDATA_USER_AGENT || 'RadarDeTalentos/1.0 (https://radardetalentos.net.br)' },
+        signal: AbortSignal.timeout(8000)
+      });
+      return {
+        id,
+        ok: r.ok,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: r.status,
+        detail: r.ok ? 'MusicBrainz WS/2 respondendo normalmente (200 OK)' : `HTTP ${r.status}`,
+        checkedAt
+      };
+    }
+    if (id === 'ibge') {
+      const munis = Number(db?.prepare('SELECT count(*) n FROM municipalities').get()?.n || 0);
+      const demo = Number(db?.prepare('SELECT count(*) n FROM municipality_demographics').get()?.n || 0);
+      return {
+        id,
+        ok: munis > 5000,
+        latencyMs: Math.round(performance.now() - t0),
+        httpStatus: 200,
+        detail: `Base IBGE íntegra · ${munis.toLocaleString('pt-BR')} municípios e ${demo} polos ativos`,
+        checkedAt
+      };
+    }
+    return { id, ok: false, latencyMs: 0, httpStatus: 400, detail: 'Conector desconhecido', checkedAt };
+  } catch (err) {
+    return {
+      id,
+      ok: false,
+      latencyMs: Math.round(performance.now() - t0),
+      httpStatus: 502,
+      detail: String(err?.message || 'Falha de conexão').slice(0, 140),
+      checkedAt
+    };
+  }
 }
 
 export function recordEngineAutoSyncCycle(db, summaryText = '') {
@@ -204,11 +639,13 @@ export async function acquisitionStatus(db, readConfig) {
   {indicator:'Cobertura do catálogo com coleta ativa',target:'Medida por fonte',measured:`${talentsWithMetricsCount} de ${talentsCount} talentos (${talentsCount>0?Math.round((talentsWithMetricsCount/talentsCount)*100):100}%)`,status:'ok'}
  ];
  const autoSyncConfig=getEngineAutoSyncConfig(db);
+ const apiConnectors=buildConnectedApisStatus(db,autoSyncConfig);
  return {
   configAvailable:!!config,
   canSync:jobs.some(j=>j.enabled),
   automatedServiceActive:autoSyncConfig.enabled,
   autoSyncConfig,
+  apiConnectors,
   operationalProof,
   homologationChecklist,
   operationalExcellenceKpis,

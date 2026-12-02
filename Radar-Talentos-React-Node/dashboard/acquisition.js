@@ -32,35 +32,247 @@ function renderVisualPipeline(d,disc){
 
   const host=$('ac-connectors-grid');
   if(!host)return;
+  renderConnectedApisPanel(host,d,disc);
+  renderAutoSync60sConfigPanel(d?.autoSyncConfig);
+}
+
+const apiProbeResults=new Map();
+
+function formatRelativeBr(isoStr){
+  if(!isoStr)return 'Aguardando 1ª coleta';
+  const ts=Date.parse(isoStr);
+  if(!Number.isFinite(ts))return String(isoStr).slice(0,16);
+  const diffSec=Math.max(0,Math.floor((Date.now()-ts)/1000));
+  if(diffSec<60)return `há ${diffSec}s`;
+  const diffMin=Math.floor(diffSec/60);
+  if(diffMin<60)return `há ${diffMin} min`;
+  const diffH=Math.floor(diffMin/60);
+  if(diffH<24)return `há ${diffH}h`;
+  return new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+
+function renderConnectedApisPanel(host,d,disc){
+  const list=Array.isArray(d?.apiConnectors)&&d.apiConnectors.length?d.apiConnectors:[];
+  const autoCfg=d?.autoSyncConfig||{enabled:true,intervalSeconds:60};
+
+  // Cabeçalho da Central de APIs Conectadas dentro de "Fluxo Operacional & Camada Central de Indicadores"
+  let headerBar=$('ac-apis-hub-header');
+  if(!headerBar){
+    headerBar=document.createElement('div');
+    headerBar.id='ac-apis-hub-header';
+    headerBar.className='ac-apis-hub-header';
+    host.before(headerBar);
+  }
+  const onlineCount=list.filter(x=>x.status==='online').length;
+  headerBar.replaceChildren();
+
+  const hLeft=document.createElement('div');
+  hLeft.className='ac-apis-hub-title';
+  const hTitle=document.createElement('h3');
+  hTitle.textContent='🔌 Painel de APIs Conectadas & Status de Funcionamento';
+  const hSub=document.createElement('p');
+  hSub.innerHTML=autoCfg.enabled
+    ?`<strong>Regra principal ativa:</strong> todas as APIs funcionam <strong>automaticamente em segundo plano a cada ${fmt(autoCfg.intervalSeconds||60)}s</strong> (Worker 24/7). Use os botões abaixo apenas para testar conectividade ou acionar uma coleta imediata sob demanda.`
+    :`<strong>Atenção:</strong> o ciclo automático está pausado manualmente. Reative acima para manter a operação automática 24/7 ou acione individualmente abaixo.`;
+  hLeft.append(hTitle,hSub);
+
+  const hRight=document.createElement('div');
+  hRight.className='ac-apis-hub-actions';
+  const summaryPill=document.createElement('span');
+  summaryPill.className='ac-apis-summary-pill'+(onlineCount===list.length?' is-all-ok':'');
+  summaryPill.textContent=`🟢 ${onlineCount}/${list.length} APIs Operacionais`;
+
+  const testAllBtn=document.createElement('button');
+  testAllBtn.type='button';
+  testAllBtn.className='ac-api-btn ac-api-btn-test';
+  testAllBtn.textContent='🩺 Testar todas as APIs';
+  testAllBtn.addEventListener('click',async()=>{
+    testAllBtn.disabled=true;
+    testAllBtn.textContent='⏳ Testando 8 APIs...';
+    try{
+      const r=await fetch('/api/acquisition/test-connector',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({connectorId:'all'})
+      });
+      const data=await r.json().catch(()=>({}));
+      if(Array.isArray(data.results)){
+        for(const item of data.results)apiProbeResults.set(item.id,{type:'test',...item});
+      }
+      renderConnectedApisPanel(host,d,disc);
+    }finally{
+      testAllBtn.disabled=false;
+      testAllBtn.textContent='🩺 Testar todas as APIs';
+    }
+  });
+
+  const triggerAllBtn=document.createElement('button');
+  triggerAllBtn.type='button';
+  triggerAllBtn.className='ac-api-btn ac-api-btn-run';
+  triggerAllBtn.textContent='⚡ Acionar todas agora';
+  triggerAllBtn.addEventListener('click',async()=>{
+    triggerAllBtn.disabled=true;
+    triggerAllBtn.textContent='⚙ Executando ciclo...';
+    if($('ac-status'))$('ac-status').textContent='⚡ Acionando coleta imediata em todas as APIs conectadas (mantendo a regra automática 24/7 ativa)...';
+    try{
+      const r=await fetch('/api/acquisition/trigger-connector',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({connectorId:'all'})
+      });
+      const data=await r.json().catch(()=>({}));
+      if($('ac-status'))$('ac-status').textContent=data.detail||'Ciclo completo executado.';
+      await load();
+    }finally{
+      triggerAllBtn.disabled=false;
+      triggerAllBtn.textContent='⚡ Acionar todas agora';
+    }
+  });
+
+  hRight.append(summaryPill,testAllBtn,triggerAllBtn);
+  headerBar.append(hLeft,hRight);
+
   host.replaceChildren();
-  const ytConfigured=Boolean(d?.providers?.youtube?.configured||disc?.providers?.youtube?.configured);
-  const openObs=c.open_social_observations??disc?.counts?.open_social_observations??0;
-  const dzObs=c.deezer_observations??0;
-  const dzRep=c.deezerRepertoireCount??0;
-  const connectors=[
-    {name:'YouTube Data API v3 & Canal Oficial',state:ytConfigured?'Conectado (API Oficial)':'Coleta Web Oficial Ativa',detail:`${fmt(ytObs)} registros de YouTube coletados pelo Motor`,ok:true},
-    {name:'Deezer Simple API (api.deezer.com)',state:'Conectado (50 req/5s UTF-8)',detail:`${fmt(dzObs)} séries de fãs/álbuns · ${fmt(dzRep)} repertórios JSON/XML`,ok:true},
-    {name:'Instagram · Spotify · TikTok (APIs)',state:c.commercialAccounts>0?'Coleta Automática Ativa':'Pronto para coleta',detail:`${fmt(c.commercialAccounts)} contas comerciais nas 5 mídias · ${fmt(openObs)} observações Discovery`,ok:Boolean(c.commercialAccounts>0||openObs>0)},
-    {name:'Wikidata & MusicBrainz (CC0 / WS-2)',state:c.catalogedTalents>0?'Catálogo sincronizado':'Pronto para consulta',detail:`${fmt(c.catalogedTalents??0)} artistas enriquecidos · ${fmt(c.discovery_candidates??0)} candidatos`,ok:true},
-    {name:'Base Geográfica Nacional (IBGE)',state:'Isolada de audiência',detail:`${fmt(c.demographicsMunicipalities??0)} polos socioeconômicos · ${fmt(c.regionalRecords??0)} reg. audiência`,ok:true}
-  ];
-  for(const conn of connectors){
-    const card=document.createElement('div');
-    card.className='ac-conn-card'+(conn.ok?' is-ok':'');
+  for(const conn of list){
+    const card=document.createElement('article');
+    card.className=`ac-conn-card ac-api-card is-${conn.status||'online'}`;
+    card.style.borderTopColor=conn.accent||'#8b5cf6';
+
     const top=document.createElement('div');
     top.className='ac-conn-head';
+    const titleBox=document.createElement('div');
+    titleBox.className='ac-api-name-wrap';
+    const catSpan=document.createElement('span');
+    catSpan.className='ac-api-cat';
+    catSpan.textContent=`${conn.category} · ${conn.mode}`;
     const title=document.createElement('strong');
     title.textContent=conn.name;
-    const dot=document.createElement('span');
-    dot.className='ac-conn-pill';
-    dot.textContent=conn.state;
-    top.append(title,dot);
-    const sub=document.createElement('small');
-    sub.textContent=conn.detail;
-    card.append(top,sub);
+    titleBox.append(catSpan,title);
+
+    const statusBadge=document.createElement('span');
+    statusBadge.className=`ac-conn-pill is-${conn.status||'online'}`;
+    statusBadge.textContent=conn.status==='online'?'🟢 Online':conn.status==='warning'?'🟡 Atenção':'🔴 Offline';
+    top.append(titleBox,statusBadge);
+
+    const subStatus=document.createElement('div');
+    subStatus.className='ac-api-status-line';
+    subStatus.textContent=conn.statusLabel;
+
+    // Cobertura real
+    const linked=Number(conn.linkedCount||0);
+    const collected=Number(conn.collectedCount||0);
+    const pct=linked>0?Math.min(100,Math.round((collected/linked)*100)):0;
+    const covBox=document.createElement('div');
+    covBox.className='ac-api-cov';
+    const covRow=document.createElement('div');
+    covRow.className='ac-api-cov-row';
+    const covLeft=document.createElement('span');
+    covLeft.textContent=conn.id==='ibge'
+      ?`${fmt(collected)} municípios · ${fmt(conn.seriesCount)} polos`
+      :`Cobertura: ${fmt(collected)} / ${fmt(linked)} (${pct}%)`;
+    const covRight=document.createElement('small');
+    covRight.textContent=conn.lastCollectedAt?`Última: ${formatRelativeBr(conn.lastCollectedAt)}`:conn.quotaSummary;
+    covRow.append(covLeft,covRight);
+    const track=document.createElement('div');
+    track.className='ac-api-cov-track';
+    const fill=document.createElement('span');
+    fill.className='ac-api-cov-fill';
+    fill.style.width=`${pct}%`;
+    fill.style.background=conn.accent||'#34d399';
+    track.append(fill);
+    covBox.append(covRow,track);
+
+    const metaRow=document.createElement('div');
+    metaRow.className='ac-api-meta-line';
+    const metaParts=[];
+    if(conn.seriesCount!=null&&conn.id!=='ibge')metaParts.push(`${fmt(conn.seriesCount)} séries`);
+    if(conn.repertoireCount!=null)metaParts.push(`${fmt(conn.repertoireCount)} repertórios`);
+    if(conn.pendingCount>0&&['instagram','youtube','deezer','spotify','tiktok'].includes(conn.id))metaParts.push(`${fmt(conn.pendingCount)} na fila`);
+    metaParts.push(conn.quotaSummary);
+    metaRow.textContent=metaParts.filter(Boolean).join(' · ');
+
+    // Regra Automática
+    const ruleBox=document.createElement('div');
+    ruleBox.className='ac-api-rule'+(conn.autoEnabled?' is-auto-on':' is-auto-off');
+    ruleBox.textContent=`⚙️ ${conn.autoRule}`;
+
+    // Feedback ao vivo (teste ou acionamento)
+    const liveBox=document.createElement('div');
+    liveBox.className='ac-api-live-msg';
+    const prevProbe=apiProbeResults.get(conn.id);
+    if(prevProbe){
+      liveBox.hidden=false;
+      liveBox.classList.add(prevProbe.ok?'is-ok':'is-err');
+      liveBox.textContent=prevProbe.type==='test'
+        ?`${prevProbe.ok?'✓':'✗'} ${prevProbe.detail}${prevProbe.latencyMs!=null?` (${prevProbe.latencyMs} ms)`:''}`
+        :`${prevProbe.ok?'⚡':'✗'} ${prevProbe.detail}`;
+    }else{
+      liveBox.hidden=true;
+    }
+
+    // Botões na mesma linha: Testar + Acionar agora
+    const foot=document.createElement('div');
+    foot.className='ac-api-foot';
+
+    const btnTest=document.createElement('button');
+    btnTest.type='button';
+    btnTest.className='ac-api-btn ac-api-btn-test';
+    btnTest.textContent=conn.id==='ibge'?'🩺 Verificar base':'🩺 Testar API';
+    btnTest.addEventListener('click',async()=>{
+      btnTest.disabled=true;
+      const orig=btnTest.textContent;
+      btnTest.textContent='⏳ Testando...';
+      try{
+        const r=await fetch('/api/acquisition/test-connector',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({connectorId:conn.id})
+        });
+        const res=await r.json().catch(()=>({ok:false,detail:'Erro na resposta'}));
+        apiProbeResults.set(conn.id,{type:'test',...res});
+        liveBox.hidden=false;
+        liveBox.className='ac-api-live-msg '+(res.ok?'is-ok':'is-err');
+        liveBox.textContent=`${res.ok?'✓':'✗'} ${res.detail}${res.latencyMs!=null?` (${res.latencyMs} ms)`:''}`;
+      }finally{
+        btnTest.disabled=false;
+        btnTest.textContent=orig;
+      }
+    });
+    foot.append(btnTest);
+
+    if(conn.canTrigger){
+      const btnRun=document.createElement('button');
+      btnRun.type='button';
+      btnRun.className='ac-api-btn ac-api-btn-run';
+      btnRun.textContent='▶ Acionar agora';
+      btnRun.title='Dispara coleta imediata sob demanda desta API sem alterar a regra automática de 60s';
+      btnRun.addEventListener('click',async()=>{
+        btnRun.disabled=true;
+        btnRun.textContent='⚙ Coletando...';
+        try{
+          const r=await fetch('/api/acquisition/trigger-connector',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({connectorId:conn.id})
+          });
+          const res=await r.json().catch(()=>({ok:false,detail:'Falha ao acionar'}));
+          apiProbeResults.set(conn.id,{type:'trigger',...res});
+          liveBox.hidden=false;
+          liveBox.className='ac-api-live-msg '+(res.ok?'is-ok':'is-err');
+          liveBox.textContent=`${res.ok?'⚡':'✗'} ${res.detail||res.error||'Concluído'}`;
+          if($('ac-status')&&res.detail)$('ac-status').textContent=`⚡ ${conn.name}: ${res.detail}`;
+          await load();
+        }finally{
+          btnRun.disabled=false;
+          btnRun.textContent='▶ Acionar agora';
+        }
+      });
+      foot.append(btnRun);
+    }
+
+    card.append(top,subStatus,covBox,metaRow,ruleBox,liveBox,foot);
     host.append(card);
   }
-  renderAutoSync60sConfigPanel(d?.autoSyncConfig);
 }
 
 function renderAutoSync60sConfigPanel(cfg){

@@ -303,8 +303,8 @@ export function openDatabase(filename = databasePath()) {
     CREATE TABLE IF NOT EXISTS engine_auto_sync_config (
       id INTEGER PRIMARY KEY CHECK(id = 1),
       enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
-      interval_seconds INTEGER NOT NULL DEFAULT 60 CHECK(interval_seconds >= 15 AND interval_seconds <= 86400),
-      batch_limit INTEGER NOT NULL DEFAULT 6 CHECK(batch_limit >= 1 AND batch_limit <= 50),
+      interval_seconds INTEGER NOT NULL DEFAULT 21600 CHECK(interval_seconds >= 15 AND interval_seconds <= 86400),
+      batch_limit INTEGER NOT NULL DEFAULT 40 CHECK(batch_limit >= 1 AND batch_limit <= 50),
       auto_distribute_menus INTEGER NOT NULL DEFAULT 1 CHECK(auto_distribute_menus IN (0,1)),
       platforms_json TEXT NOT NULL DEFAULT '["Instagram","Spotify","YouTube","TikTok","Deezer","Wikidata","MusicBrainz"]',
       last_cycle_at TEXT,
@@ -320,10 +320,22 @@ export function openDatabase(filename = databasePath()) {
       added_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     ) STRICT;`);
+    const nowIso = new Date().toISOString();
     db.prepare(
       `INSERT OR IGNORE INTO engine_auto_sync_config(id, enabled, interval_seconds, batch_limit, auto_distribute_menus, updated_at)
-       VALUES (1, 1, 60, 6, 1, ?)`
-    ).run(new Date().toISOString());
+       VALUES (1, 1, 21600, 40, 1, ?)`
+    ).run(nowIso);
+    const uv = Number(db.prepare('PRAGMA user_version').get()?.user_version || 0);
+    if (uv < 1) {
+      db.prepare(
+        `UPDATE engine_auto_sync_config
+         SET interval_seconds = 21600,
+             batch_limit = 40,
+             updated_at = ?
+         WHERE id = 1 AND interval_seconds <= 300`
+      ).run(nowIso);
+      db.exec('PRAGMA user_version = 1');
+    }
     return db;
   } catch (error) {
     db.close();

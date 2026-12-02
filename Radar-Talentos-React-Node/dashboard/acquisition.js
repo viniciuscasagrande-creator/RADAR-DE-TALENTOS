@@ -51,9 +51,25 @@ function formatRelativeBr(isoStr){
   return new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 }
 
+function formatScheduleLabel(secRaw){
+  const sec=Math.max(15,Number(secRaw)||21600);
+  if(sec%3600===0){
+    const h=sec/3600;
+    const perDay=Math.round(24/h);
+    return perDay>=1&&24%h===0?`a cada ${h} horas (${perDay} coletas/dia)`:`a cada ${h} horas`;
+  }
+  if(sec>=3600)return `a cada ${(sec/3600).toFixed(1).replace('.0','')} horas`;
+  if(sec>=60&&sec%60===0)return `a cada ${sec/60} min`;
+  return `a cada ${sec}s`;
+}
+
 function renderConnectedApisPanel(host,d,disc){
   const list=Array.isArray(d?.apiConnectors)&&d.apiConnectors.length?d.apiConnectors:[];
-  const autoCfg=d?.autoSyncConfig||{enabled:true,intervalSeconds:60};
+  const autoCfg=d?.autoSyncConfig||{enabled:true,intervalSeconds:21600};
+  const schedLabel=formatScheduleLabel(autoCfg.intervalSeconds||21600);
+  const nextCycleTxt=autoCfg.nextCycleAt
+    ?` · próxima coleta prevista: <strong>${new Date(autoCfg.nextCycleAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</strong>`
+    :'';
 
   // Cabeçalho da Central de APIs Conectadas dentro de "Fluxo Operacional & Camada Central de Indicadores"
   let headerBar=$('ac-apis-hub-header');
@@ -72,8 +88,8 @@ function renderConnectedApisPanel(host,d,disc){
   hTitle.textContent='🔌 Painel de APIs Conectadas & Status de Funcionamento';
   const hSub=document.createElement('p');
   hSub.innerHTML=autoCfg.enabled
-    ?`<strong>Regra principal ativa:</strong> todas as APIs funcionam <strong>automaticamente em segundo plano a cada ${fmt(autoCfg.intervalSeconds||60)}s</strong> (Worker 24/7). Use os botões abaixo apenas para testar conectividade ou acionar uma coleta imediata sob demanda.`
-    :`<strong>Atenção:</strong> o ciclo automático está pausado manualmente. Reative acima para manter a operação automática 24/7 ou acione individualmente abaixo.`;
+    ?`<strong>Regra principal ativa:</strong> todas as APIs funcionam <strong>automaticamente em segundo plano ${schedLabel}</strong>${nextCycleTxt}. Use os botões abaixo apenas para testar conectividade ou acionar uma coleta imediata sob demanda.`
+    :`<strong>Atenção:</strong> o ciclo automático está pausado manualmente. Reative acima para manter a operação automática (${schedLabel}) ou acione individualmente abaixo.`;
   hLeft.append(hTitle,hSub);
 
   const hRight=document.createElement('div');
@@ -245,7 +261,7 @@ function renderConnectedApisPanel(host,d,disc){
       btnRun.type='button';
       btnRun.className='ac-api-btn ac-api-btn-run';
       btnRun.textContent='▶ Acionar agora';
-      btnRun.title='Dispara coleta imediata sob demanda desta API sem alterar a regra automática de 60s';
+      btnRun.title='Dispara coleta imediata sob demanda desta API sem alterar a agenda automática';
       btnRun.addEventListener('click',async()=>{
         btnRun.disabled=true;
         btnRun.textContent='⚙ Coletando...';
@@ -287,16 +303,17 @@ function renderAutoSync60sConfigPanel(cfg){
     panel.style.background='linear-gradient(160deg, rgba(16, 24, 42, 0.92) 0%, rgba(18, 12, 34, 0.95) 100%)';
     pipeSec.before(panel);
   }
-  const activeCfg=cfg||{enabled:true,intervalSeconds:60,batchLimit:6,autoDistributeMenus:true,totalCycles:0,lastCycleAt:null,lastCycleSummary:''};
+  const activeCfg=cfg||{enabled:true,intervalSeconds:21600,batchLimit:40,autoDistributeMenus:true,totalCycles:0,lastCycleAt:null,nextCycleAt:null,lastCycleSummary:''};
+  const schedLabel=formatScheduleLabel(activeCfg.intervalSeconds||21600);
   panel.replaceChildren();
 
   const head=document.createElement('div');
   head.className='ac-sec-head';
   const headLeft=document.createElement('div');
   const h2=document.createElement('h2');
-  h2.textContent='⚡ Configuração de Coleta Automática das 5 APIs & Distribuição nos Menus (Ciclo 60s)';
+  h2.textContent='⚡ Agenda de Coleta Automática das 5 APIs & Distribuição nos Menus (6 em 6h · 4×/dia)';
   const p=document.createElement('p');
-  p.textContent='Consulta automaticamente YouTube Data API v3, Spotify Web API, Deezer Simple API, Instagram, TikTok, Wikidata e MusicBrainz a cada 60 segundos e distribui os novos indicadores em todos os menus em tempo real.';
+  p.textContent='Consulta automaticamente YouTube Data API v3, Spotify Web API, Deezer Simple API, Instagram, TikTok, Wikidata e MusicBrainz de forma programada (padrão a cada 6 horas = 4 coletas por dia) e distribui os novos indicadores em todos os menus sem sobrecarregar o servidor.';
   headLeft.append(h2,p);
 
   const badge=document.createElement('span');
@@ -304,7 +321,7 @@ function renderAutoSync60sConfigPanel(cfg){
   badge.style.color=activeCfg.enabled?'#4ade80':'#facc15';
   badge.style.borderColor=activeCfg.enabled?'#22c55e':'#eab308';
   badge.textContent=activeCfg.enabled
-    ?`🟢 Ativo · A cada ${activeCfg.intervalSeconds||60}s (${fmt(activeCfg.totalCycles||0)} ciclos executados)`
+    ?`🟢 Ativo · ${schedLabel} (${fmt(activeCfg.totalCycles||0)} ciclos executados)`
     :'⏸ Pausado manualmente';
   head.append(headLeft,badge);
   panel.append(head);
@@ -333,21 +350,28 @@ function renderAutoSync60sConfigPanel(cfg){
 
   const enSel=document.createElement('select');
   enSel.append(
-    new Option('🟢 Ativado (Coleta & Distribuição Contínua)','1'),
+    new Option('🟢 Ativado (Coleta & Distribuição Programada)','1'),
     new Option('⏸ Pausado (Somente Acionamento Manual)','0')
   );
   enSel.value=activeCfg.enabled?'1':'0';
 
   const intSel=document.createElement('select');
-  for(const [sec,txt] of [
-    ['30','A cada 30 segundos (Ultra-Rápido)'],
-    ['60','A cada 60 segundos (Padrão Recomendado)'],
-    ['120','A cada 120 segundos (2 minutos)'],
-    ['300','A cada 300 segundos (5 minutos)']
-  ]){
+  const intervalOpts=[
+    ['21600','A cada 6 horas — 4 coletas/dia (Padrão Recomendado)'],
+    ['14400','A cada 4 horas — 6 coletas/dia'],
+    ['43200','A cada 12 horas — 2 coletas/dia'],
+    ['86400','A cada 24 horas — 1 coleta/dia'],
+    ['3600','A cada 1 hora — 24 coletas/dia'],
+    ['300','A cada 5 minutos (Modo Intensivo)']
+  ];
+  const curIntStr=String(activeCfg.intervalSeconds||21600);
+  if(!intervalOpts.some(([v])=>v===curIntStr)){
+    intervalOpts.push([curIntStr,`Personalizado (${formatScheduleLabel(curIntStr)})`]);
+  }
+  for(const [sec,txt] of intervalOpts){
     intSel.append(new Option(txt,sec));
   }
-  intSel.value=String(activeCfg.intervalSeconds||60);
+  intSel.value=curIntStr;
 
   const distSel=document.createElement('select');
   distSel.append(
@@ -357,15 +381,20 @@ function renderAutoSync60sConfigPanel(cfg){
   distSel.value=activeCfg.autoDistributeMenus?'1':'0';
 
   const batchSel=document.createElement('select');
-  for(const [bVal,bTxt] of [
-    ['4','4 artistas por ciclo de 60s'],
-    ['6','6 artistas por ciclo de 60s (Padrão)'],
-    ['10','10 artistas por ciclo de 60s'],
-    ['15','15 artistas por ciclo de 60s']
-  ]){
+  const batchOpts=[
+    ['15','15 artistas por janela'],
+    ['25','25 artistas por janela'],
+    ['40','40 artistas por janela (Padrão · cobre o catálogo nas 4×/dia)'],
+    ['50','50 artistas por janela (Máximo por ciclo)']
+  ];
+  const curBatchStr=String(activeCfg.batchLimit||40);
+  if(!batchOpts.some(([v])=>v===curBatchStr)){
+    batchOpts.push([curBatchStr,`${curBatchStr} artistas por janela`]);
+  }
+  for(const [bVal,bTxt] of batchOpts){
     batchSel.append(new Option(bTxt,bVal));
   }
-  batchSel.value=String(activeCfg.batchLimit||6);
+  batchSel.value=curBatchStr;
 
   const btnWrap=document.createElement('div');
   btnWrap.style.display='flex';
@@ -374,7 +403,7 @@ function renderAutoSync60sConfigPanel(cfg){
 
   const saveBtn=document.createElement('button');
   saveBtn.type='button';
-  saveBtn.textContent='💾 Salvar Configuração (60s)';
+  saveBtn.textContent='💾 Salvar Agenda de Coleta';
   saveBtn.addEventListener('click',async()=>{
     saveBtn.disabled=true;
     try{
@@ -383,14 +412,14 @@ function renderAutoSync60sConfigPanel(cfg){
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
           enabled:enSel.value==='1',
-          intervalSeconds:Number(intSel.value)||60,
+          intervalSeconds:Number(intSel.value)||21600,
           autoDistributeMenus:distSel.value==='1',
-          batchLimit:Number(batchSel.value)||6
+          batchLimit:Number(batchSel.value)||40
         })
       });
       const res=await r.json().catch(()=>({}));
       if(!r.ok)throw Error(res.error||'HTTP '+r.status);
-      $('ac-status').textContent=`✓ Configuração salva: Motor de Dados coletando todas as APIs a cada ${res.config?.intervalSeconds||60} segundos com distribuição automática nos menus.`;
+      $('ac-status').textContent=`✓ Agenda salva: Motor de Dados coletando todas as APIs ${formatScheduleLabel(res.config?.intervalSeconds||21600)} (lote de ${res.config?.batchLimit||40} artistas/janela) com distribuição automática nos menus.`;
       await refresh();
     }catch(err){
       $('ac-status').textContent='Erro ao salvar configuração: '+err.message;
@@ -408,9 +437,9 @@ function renderAutoSync60sConfigPanel(cfg){
 
   formRow.append(
     mkCtrl('1. Status da Automação',enSel),
-    mkCtrl('2. Intervalo entre Coletas (Segundos)',intSel),
+    mkCtrl('2. Periodicidade das Coletas',intSel),
     mkCtrl('3. Distribuição nos Menus',distSel),
-    mkCtrl('4. Lote por Ciclo',batchSel),
+    mkCtrl('4. Lote por Janela',batchSel),
     btnWrap
   );
   panel.append(formRow);
@@ -420,8 +449,9 @@ function renderAutoSync60sConfigPanel(cfg){
   foot.style.marginBottom='0';
   foot.style.fontSize='11.5px';
   foot.style.color='#cbd5e1';
-  const lastTime=activeCfg.lastCycleAt?new Date(activeCfg.lastCycleAt).toLocaleTimeString('pt-BR'):'Aguardando próximo ciclo de 60s';
-  foot.textContent=`Última sincronização automática: ${lastTime} · ${activeCfg.lastCycleSummary||'Pronto para coletar todas as 5 APIs e distribuir nos menus (Descobrir Talentos, Artistas Monitorados, Rankings, Ficha 360° e Mapa).'}`;
+  const lastTime=activeCfg.lastCycleAt?new Date(activeCfg.lastCycleAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Aguardando primeira janela';
+  const nextTime=activeCfg.enabled&&activeCfg.nextCycleAt?` · Próxima coleta automática: ${new Date(activeCfg.nextCycleAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'';
+  foot.textContent=`Última sincronização automática: ${lastTime}${nextTime} · ${activeCfg.lastCycleSummary||'Pronto para coletar todas as 5 APIs e distribuir nos menus (Descobrir Talentos, Artistas Monitorados, Rankings, Ficha 360° e Mapa).'}`;
   panel.append(foot);
 }
 

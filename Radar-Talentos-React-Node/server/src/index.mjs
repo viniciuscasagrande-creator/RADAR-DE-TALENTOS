@@ -56,9 +56,10 @@ try {
 }
 const server = createRadarServer({ database,security,eventsOnly:true,combinedDashboard:true,syncConfig:readDashboardConfig });
 
-// Motor de Dados em segundo plano (traz continuamente dados de todas as APIs externas a cada 60 segundos e distribui nos menus automaticamente)
+// Motor de Dados em segundo plano (coleta automática programada das APIs externas — padrão a cada 6 horas / 4 coletas por dia)
 let engineCycling = false;
 let engineInterval = null;
+let initialTimer = null;
 
 async function runBackgroundDataEngineCycle() {
   if (engineCycling || process.env.RADAR_DISABLE_AUTO_ENGINE === '1') return;
@@ -69,17 +70,17 @@ async function runBackgroundDataEngineCycle() {
   try {
     ddb = openDiscovery();
     const res = await autoDiscoverApproveAndSyncCycle(ddb, database, {
-      limit: cfg.batchLimit || 6,
+      limit: cfg.batchLimit || 40,
       force: false
     });
     // Nota: syncAllMenusData já executa na inicialização e autoDiscoverApproveAndSyncCycle já chama distributeVerifiedDiscoveryToRadar;
-    // evitar reexecutar seed/IBGE síncrono a cada 60s mantém o event loop HTTP responsivo (< 50ms).
+    // evitar reexecutar seed/IBGE síncrono durante o ciclo mantém o event loop HTTP responsivo (< 50ms).
     let incSummary = '';
     let incDb = null;
     try {
       incDb = openIncubatorDatabase();
       const sw = sweepSubThresholdFromProduction(database, incDb);
-      const chk = await runSilentIncubatorCheckCycle(database, incDb, { limit: 8, force: false });
+      const chk = await runSilentIncubatorCheckCycle(database, incDb, { limit: 15, force: false });
       const promotedNum = Number(chk.promotedCount || 0);
       if (sw.archivedCount > 0 || promotedNum > 0) {
         incSummary = ` · Incubadora: +${sw.archivedCount} arquiv. / ↑${promotedNum} promov.`;
@@ -91,13 +92,14 @@ async function runBackgroundDataEngineCycle() {
     try {
       await maybeAutoRenewInstagramToken();
     } catch {}
-    const summary = `Ciclo 60s concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}${incSummary}`;
+    const cycleTag = cfg.intervalLabel || `a cada ${cfg.intervalSeconds || 21600}s`;
+    const summary = `Ciclo automático (${cycleTag}) concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}${incSummary}`;
     recordEngineAutoSyncCycle(database, summary);
     server.invalidateReadCache?.();
     server.socketHub?.broadcastEvent(
       'discovery.updated',
-      { source: 'auto-engine-60s', summary, updatedAt: new Date().toISOString() },
-      { sourceEdge: 'motor-60s' }
+      { source: 'auto-engine-scheduled', summary, updatedAt: new Date().toISOString() },
+      { sourceEdge: 'motor-auto' }
     );
   } catch {
   } finally {
@@ -107,24 +109,35 @@ async function runBackgroundDataEngineCycle() {
 }
 
 function setupAutoSyncTimer(customCfg = null) {
+  if (initialTimer) {
+    clearTimeout(initialTimer);
+    initialTimer = null;
+  }
   if (engineInterval) {
     clearInterval(engineInterval);
     engineInterval = null;
   }
   const cfg = customCfg || getEngineAutoSyncConfig(database);
-  const intervalMs = Math.max(15000, Number(cfg.intervalSeconds || 60) * 1000);
-  engineInterval = setInterval(runBackgroundDataEngineCycle, intervalMs);
-  engineInterval.unref?.();
+  if (!cfg.enabled) return;
+  const intervalMs = Math.max(15000, Number(cfg.intervalSeconds || 21600) * 1000);
+  const lastMs = cfg.lastCycleAt ? Date.parse(cfg.lastCycleAt) : NaN;
+  const elapsedMs = Number.isFinite(lastMs) ? Math.max(0, Date.now() - lastMs) : intervalMs;
+  const firstDelayMs = elapsedMs >= intervalMs ? 20000 : Math.max(20000, intervalMs - elapsedMs);
+
+  initialTimer = setTimeout(() => {
+    initialTimer = null;
+    runBackgroundDataEngineCycle();
+    engineInterval = setInterval(runBackgroundDataEngineCycle, intervalMs);
+    engineInterval.unref?.();
+  }, firstDelayMs);
+  initialTimer.unref?.();
 }
 
 server.reconfigureAutoSyncTimer = setupAutoSyncTimer;
-
-const initialTimer = setTimeout(runBackgroundDataEngineCycle, 10000);
-initialTimer.unref?.();
 setupAutoSyncTimer();
 
 server.once('close', () => {
-  clearTimeout(initialTimer);
+  if (initialTimer) clearTimeout(initialTimer);
   if (engineInterval) clearInterval(engineInterval);
   database.close();
 });

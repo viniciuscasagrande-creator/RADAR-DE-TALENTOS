@@ -4,15 +4,40 @@ import { openDiscovery } from './discovery/engine.mjs';
 import { getInstagramOAuthPublicStatus, fetchInstagramBusinessDiscovery } from './instagram-oauth.mjs';
 import { searchDeezerSimpleApi } from './discovery/global-search.mjs';
 
+const DEFAULT_INTERVAL_SECONDS = 21600; // 6 horas (4 coletas por dia)
+const DEFAULT_BATCH_LIMIT = 40;
+
+export function formatAutoSyncIntervalLabel(intervalSeconds = DEFAULT_INTERVAL_SECONDS) {
+  const sec = Math.max(15, Number(intervalSeconds) || DEFAULT_INTERVAL_SECONDS);
+  if (sec % 3600 === 0) {
+    const h = sec / 3600;
+    const perDay = Math.round(24 / h);
+    return perDay >= 1 && 24 % h === 0
+      ? `a cada ${h}h (${perDay}×/dia)`
+      : `a cada ${h}h`;
+  }
+  if (sec >= 3600) {
+    const h = (sec / 3600).toFixed(1).replace('.0', '');
+    return `a cada ${h}h`;
+  }
+  if (sec >= 60 && sec % 60 === 0) {
+    return `a cada ${sec / 60} min`;
+  }
+  return `a cada ${sec}s`;
+}
+
 export function getEngineAutoSyncConfig(db) {
   if (!db) {
     return {
       enabled: true,
-      intervalSeconds: 60,
-      batchLimit: 6,
+      intervalSeconds: DEFAULT_INTERVAL_SECONDS,
+      intervalLabel: formatAutoSyncIntervalLabel(DEFAULT_INTERVAL_SECONDS),
+      cyclesPerDay: 4,
+      batchLimit: DEFAULT_BATCH_LIMIT,
       autoDistributeMenus: true,
       platforms: ['Instagram', 'Spotify', 'YouTube', 'TikTok', 'Deezer', 'Wikidata', 'MusicBrainz'],
       lastCycleAt: null,
+      nextCycleAt: null,
       lastCycleSummary: '',
       totalCycles: 0,
       updatedAt: new Date().toISOString()
@@ -27,8 +52,8 @@ export function getEngineAutoSyncConfig(db) {
     try {
       db.prepare(
         `INSERT OR IGNORE INTO engine_auto_sync_config(id, enabled, interval_seconds, batch_limit, auto_distribute_menus, updated_at)
-         VALUES (1, 1, 60, 6, 1, ?)`
-      ).run(nowIso);
+         VALUES (1, 1, ?, ?, 1, ?)`
+      ).run(DEFAULT_INTERVAL_SECONDS, DEFAULT_BATCH_LIMIT, nowIso);
       row = db.prepare('SELECT * FROM engine_auto_sync_config WHERE id = 1').get();
     } catch {}
   }
@@ -37,14 +62,25 @@ export function getEngineAutoSyncConfig(db) {
     const parsed = JSON.parse(row?.platforms_json || '[]');
     if (Array.isArray(parsed) && parsed.length) platforms = parsed;
   } catch {}
+  const intervalSeconds = Number(row?.interval_seconds || DEFAULT_INTERVAL_SECONDS);
+  const lastCycleAt = row?.last_cycle_at || null;
+  const lastMs = lastCycleAt ? Date.parse(lastCycleAt) : NaN;
+  const nextCycleAt = Number.isFinite(lastMs)
+    ? new Date(lastMs + intervalSeconds * 1000).toISOString()
+    : new Date(Date.now() + intervalSeconds * 1000).toISOString();
   return {
     enabled: row ? Boolean(row.enabled) : true,
-    intervalSeconds: Number(row?.interval_seconds || 60),
-    batchLimit: Number(row?.batch_limit || 6),
+    intervalSeconds,
+    intervalLabel: formatAutoSyncIntervalLabel(intervalSeconds),
+    cyclesPerDay: Number((86400 / Math.max(15, intervalSeconds)).toFixed(1)),
+    batchLimit: Number(row?.batch_limit || DEFAULT_BATCH_LIMIT),
     autoDistributeMenus: row ? Boolean(row.auto_distribute_menus) : true,
     platforms,
-    lastCycleAt: row?.last_cycle_at || null,
-    lastCycleSummary: row?.last_cycle_summary || 'Ciclo automático de 60s configurado para as 5 mídias + distribuição nos menus',
+    lastCycleAt,
+    nextCycleAt,
+    lastCycleSummary:
+      row?.last_cycle_summary ||
+      `Ciclo automático ${formatAutoSyncIntervalLabel(intervalSeconds)} configurado para as 5 mídias + distribuição nos menus`,
     totalCycles: Number(row?.total_cycles || 0),
     updatedAt: row?.updated_at || new Date().toISOString()
   };
@@ -54,8 +90,14 @@ export function updateEngineAutoSyncConfig(db, patch = {}) {
   if (!db) throw new Error('Banco Radar obrigatório');
   const current = getEngineAutoSyncConfig(db);
   const enabled = patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : (current.enabled ? 1 : 0);
-  const intervalSeconds = Math.max(15, Math.min(86400, Number(patch.intervalSeconds ?? patch.interval_seconds ?? current.intervalSeconds) || 60));
-  const batchLimit = Math.max(1, Math.min(50, Number(patch.batchLimit ?? patch.batch_limit ?? current.batchLimit) || 6));
+  const intervalSeconds = Math.max(
+    15,
+    Math.min(86400, Number(patch.intervalSeconds ?? patch.interval_seconds ?? current.intervalSeconds) || DEFAULT_INTERVAL_SECONDS)
+  );
+  const batchLimit = Math.max(
+    1,
+    Math.min(50, Number(patch.batchLimit ?? patch.batch_limit ?? current.batchLimit) || DEFAULT_BATCH_LIMIT)
+  );
   const autoDistributeMenus = patch.autoDistributeMenus !== undefined
     ? (patch.autoDistributeMenus ? 1 : 0)
     : (current.autoDistributeMenus ? 1 : 0);
@@ -79,7 +121,9 @@ export function updateEngineAutoSyncConfig(db, patch = {}) {
 
 export function buildConnectedApisStatus(db, autoSyncConfig = null) {
   const cfg = autoSyncConfig || getEngineAutoSyncConfig(db);
-  const autoLabel = cfg.enabled ? `Automático a cada ${cfg.intervalSeconds || 60}s` : 'Pausado manualmente (acionamento sob demanda)';
+  const autoLabel = cfg.enabled
+    ? `Automático ${formatAutoSyncIntervalLabel(cfg.intervalSeconds)}`
+    : 'Pausado manualmente (acionamento sob demanda)';
   const safeCount = (sql, ...args) => {
     try {
       return Number(db.prepare(sql).get(...args)?.n || 0);
@@ -185,7 +229,7 @@ export function buildConnectedApisStatus(db, autoSyncConfig = null) {
       status: 'online',
       statusLabel: ytConfigured ? 'Operacional · API Oficial v3' : 'Operacional · Coleta Web Oficial',
       autoEnabled: Boolean(cfg.enabled),
-      autoRule: `${autoLabel} · Inscritos, visualizações e vídeos · Revalida a cada 2h`,
+      autoRule: `${autoLabel} · Inscritos, visualizações e vídeos · Revalida a cada 6h`,
       quotaSummary: ytConfigured ? '10.000 unid./dia · Cache 24h' : 'Modo Web Oficial sem chave',
       linkedCount: ytStats.linked,
       collectedCount: ytStats.collected,
@@ -207,7 +251,7 @@ export function buildConnectedApisStatus(db, autoSyncConfig = null) {
       status: 'online',
       statusLabel: `Operacional · ${dzRepertoireCount} repertórios`,
       autoEnabled: Boolean(cfg.enabled),
-      autoRule: `${autoLabel} · Até 8 artistas/ciclo · Autocura de IDs, fãs, álbuns e Top 5 faixas`,
+      autoRule: `${autoLabel} · Revalida a cada 6h · Autocura de IDs, fãs, álbuns e Top 5 faixas`,
       quotaSummary: '50 req / 5s · Sem chave necessária',
       linkedCount: dzStats.linked,
       collectedCount: dzStats.collected,
@@ -229,7 +273,7 @@ export function buildConnectedApisStatus(db, autoSyncConfig = null) {
       status: 'online',
       statusLabel: spConfigured ? 'Operacional · OAuth + Web' : 'Operacional · Web Oficial',
       autoEnabled: Boolean(cfg.enabled),
-      autoRule: `${autoLabel} · Ouvintes mensais, seguidores e discografia · Revalida a cada 2h`,
+      autoRule: `${autoLabel} · Ouvintes mensais, seguidores e discografia · Revalida a cada 6h`,
       quotaSummary: spConfigured ? 'OAuth ativo · Backoff 429' : 'Coleta pública via página oficial',
       linkedCount: spStats.linked,
       collectedCount: spStats.collected,
@@ -251,8 +295,8 @@ export function buildConnectedApisStatus(db, autoSyncConfig = null) {
       status: 'online',
       statusLabel: 'Operacional · Backfill Ativo',
       autoEnabled: Boolean(cfg.enabled),
-      autoRule: `${autoLabel} · Até 3 perfis/ciclo · Cooldown 12h em perfis indisponíveis`,
-      quotaSummary: 'Janela controlada (3 perfis/ciclo)',
+      autoRule: `${autoLabel} · Revalida a cada 6h · Coleta pública verificada`,
+      quotaSummary: 'Janela controlada (4 coletas/dia)',
       linkedCount: ttStats.linked,
       collectedCount: ttStats.collected,
       pendingCount: ttStats.pending,

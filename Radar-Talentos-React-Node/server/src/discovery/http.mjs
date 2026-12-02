@@ -1645,9 +1645,10 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
     }
   }
 
-  // Etapa 4: Atualização intradiária contínua nas 5 APIs (YouTube, Spotify, Deezer, Instagram, TikTok)
+  // Etapa 4: Atualização intradiária nas 5 APIs (janela de 6h = 4 coletas/dia)
+  const effectiveBatch = Math.max(6, Math.min(50, Number(limit) || 40));
   if (!talentFilter) {
-    const twoHoursAgoIso = new Date(Date.now() - 2 * 3600000).toISOString();
+    const sixHoursAgoIntradayIso = new Date(Date.now() - 6 * 3600000).toISOString();
     const staleTalents = radar
       .prepare(
         `SELECT t.id, t.name, MIN(mc.collected_at) AS oldest_collected
@@ -1662,7 +1663,7 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
            oldest_collected ASC
          LIMIT ?`
       )
-      .all(twoHoursAgoIso, Math.min(4, Math.max(2, Math.floor((Number(limit) || 6) / 2))));
+      .all(sixHoursAgoIntradayIso, effectiveBatch);
 
     for (const st of staleTalents) {
       try {
@@ -1726,9 +1727,9 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
                OR mc.collected_at < ?
              )
            ORDER BY has_ig_val ASC, wl_prio ASC, last_ig_at ASC
-           LIMIT 4`
+           LIMIT ?`
         )
-        .all(sixHoursAgoIso);
+        .all(sixHoursAgoIso, Math.min(20, Math.max(4, Math.ceil(effectiveBatch / 2))));
 
       for (const row of igTargets) {
         if (!canConsumeInstagramBackgroundQuota().allowed) break;
@@ -1784,8 +1785,8 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
       }
     }
 
-    // Backfill TikTok direto das contas vinculadas sem coleta recente (até 3 por ciclo)
-    const twelveHoursAgoIso = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    // Backfill TikTok direto das contas vinculadas (revalidação a cada 6h — 4 coletas/dia)
+    const sixHoursAgoTtIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
     const ttTargets = radar
       .prepare(
         `SELECT DISTINCT t.id, t.name, ca.url,
@@ -1804,9 +1805,9 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
              OR mc.collected_at < ?
            )
          ORDER BY has_tt_val ASC, wl_prio ASC, last_tt_at ASC
-         LIMIT 3`
+         LIMIT ?`
       )
-      .all(twelveHoursAgoIso);
+      .all(sixHoursAgoTtIso, Math.min(25, Math.max(3, Math.ceil(effectiveBatch / 2))));
 
     for (const row of ttTargets) {
       const mHandle = /tiktok\.com\/@?([A-Za-z0-9_.]{1,24})(?:[/?#]|$)/i.exec(String(row.url || '').trim());
@@ -1882,7 +1883,7 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
       if (b.length >= 5 && (a.includes(b) || b.includes(a))) return true;
       return false;
     };
-    const dzStaleIso = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const dzStaleIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
     const dzTargets = radar
       .prepare(
         `SELECT DISTINCT t.id, t.name,
@@ -1913,9 +1914,9 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
              OR mc.collected_at < ?
            )
          ORDER BY music_prio ASC, heal_prio ASC, wl_prio ASC, last_dz_at ASC
-         LIMIT 8`
+         LIMIT ?`
       )
-      .all(dzStaleIso);
+      .all(dzStaleIso, Math.min(40, Math.max(8, effectiveBatch)));
 
     for (const row of dzTargets) {
       if (!checkDeezerQuota().allowed) break;

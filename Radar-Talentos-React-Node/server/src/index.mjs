@@ -14,6 +14,7 @@ import {
   exportIncubatorJsonBackup
 } from './incubator.mjs';
 import { maybeAutoRenewInstagramToken } from './instagram-oauth.mjs';
+import { runScheduledEventConnectorsCycle } from './events-connectors-store.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -91,6 +92,16 @@ async function runBackgroundDataEngineCycle() {
     }
     try {
       await maybeAutoRenewInstagramToken();
+    } catch {}
+    try {
+      const evCycle = await runScheduledEventConnectorsCycle(database);
+      if (evCycle.ran && evCycle.results?.some(r => r.imported > 0)) {
+        server.socketHub?.broadcastEvent(
+          'events.updated',
+          { source: 'scheduled-event-connectors', results: evCycle.results, updatedAt: new Date().toISOString() },
+          { sourceEdge: 'motor-auto' }
+        );
+      }
     } catch {}
     const cycleTag = cfg.intervalLabel || `a cada ${cfg.intervalSeconds || 21600}s`;
     const summary = `Ciclo automático (${cycleTag}) concluído: YT=${res.youtubeCollected || 0} · SP=${res.spotifyCollected || 0} · DZ=${res.deezerCollected || 0} · IG=${res.instagramCollected || 0} · TT=${res.tiktokCollected || 0} · Distribuídos=${res.distributed || 0}${incSummary}`;

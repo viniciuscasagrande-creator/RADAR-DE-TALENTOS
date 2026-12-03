@@ -253,6 +253,32 @@
         </div>
       </section>
 
+      <section class="ev-connectors-wrap" id="ev-connectors-section" hidden>
+        <div class="ev-connectors-head">
+          <div>
+            <h2 style="margin:0 0 4px">⚡ Conectores Automáticos de Eventos (Cofre Seguro)</h2>
+            <p style="margin:0;color:#cbd5e1;font-size:0.84rem">Configure chaves oficiais uma única vez (salvas com permissão 600 no servidor, nunca expostas no navegador), teste a conexão e colete eventos reais do Brasil em 1 clique.</p>
+          </div>
+          <div class="ev-autosync-bar">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+              <input id="ev-conn-autosync" type="checkbox"/> Coleta automática ativa
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px">
+              Ciclo:
+              <select id="ev-conn-interval">
+                <option value="12">12h</option>
+                <option value="24" selected>24h (Diário)</option>
+                <option value="48">48h</option>
+                <option value="72">72h</option>
+              </select>
+            </label>
+            <button class="ev-mini-btn" id="ev-conn-save-schedule" type="button">Salvar ciclo</button>
+            <span id="ev-conn-schedule-msg" role="status" style="font-size:0.78rem;color:#38bdf8"></span>
+          </div>
+        </div>
+        <div class="ev-connectors-grid" id="ev-connectors-grid"></div>
+      </section>
+
       <section class="ev-importer-box" id="ev-importer-section" style="margin-top:18px">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
           <div>

@@ -61,6 +61,11 @@ import { authenticate } from './security.mjs';
 import { opportunityQuery } from './opportunities.mjs';
 import { audienceStatus } from './audience.mjs';
 import { eventQuery, importEvents, parseCsvEvents, resolveEventConflict } from './events.mjs';
+import {
+  getEventsConnectorsPublicStatus,
+  saveEventsConnectorsStore,
+  runSingleEventConnector
+} from './events-connectors-store.mjs';
 import { radarQuery, FilterError } from './radar.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -140,6 +145,8 @@ export function createRadarServer({
   incubatorDatabase = null,
   instagramSecretsPath = null,
   instagramFetcher = fetch,
+  eventsConnectorsPath = null,
+  eventsConnectorFetcher = fetch,
   security = null,
   eventsOnly = false,
   combinedDashboard = false,
@@ -386,6 +393,7 @@ export function createRadarServer({
           rawPath === '/api/reports/extract-now' ||
           rawPath === '/api/events/import-batch' ||
           rawPath === '/api/events/conflicts/resolve' ||
+          rawPath.startsWith('/api/events/connectors/') ||
           (rawPath.startsWith('/api/discovery/') && req.method !== 'GET' && req.method !== 'HEAD' && rawPath !== '/api/discovery/global-search');
         if (isAdminOnlyApiRoute && !isAdminRole(sessionCtx.user?.role)) {
           res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
@@ -451,7 +459,7 @@ export function createRadarServer({
       !(req.method === 'POST' && req.url?.startsWith('/api/radar/watchlist')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/incubator/')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/instagram-oauth/')) &&
-      !(req.method === 'POST' && (req.url === '/api/events/import-batch' || req.url === '/api/events/conflicts/resolve')) &&
+      !(req.method === 'POST' && (req.url === '/api/events/import-batch' || req.url === '/api/events/conflicts/resolve' || req.url?.startsWith('/api/events/connectors/'))) &&
       !(req.method === 'POST' && (req.url?.startsWith('/api/radar/territorial-opportunities') || req.url?.startsWith('/api/radar/alerts/')))
     ) {
       res.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
@@ -1590,6 +1598,81 @@ export function createRadarServer({
         if (result !== undefined) {
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
             req.method === 'HEAD' ? undefined : JSON.stringify(result)
+          );
+          return;
+        }
+      }
+
+      if (path === '/api/events/connectors/status' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const st = getEventsConnectorsPublicStatus(eventsConnectorsPath);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          req.method === 'HEAD' ? undefined : JSON.stringify(st)
+        );
+        return;
+      }
+
+      if (
+        req.method === 'POST' &&
+        ['/api/events/connectors/config', '/api/events/connectors/test', '/api/events/connectors/run'].includes(path)
+      ) {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 65536) {
+            res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'Payload muito grande.' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'JSON inválido.' }));
+          return;
+        }
+        try {
+          if (path === '/api/events/connectors/config') {
+            saveEventsConnectorsStore(body, eventsConnectorsPath);
+            const st = getEventsConnectorsPublicStatus(eventsConnectorsPath);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(st));
+            return;
+          }
+          const connectorId = String(body.connectorId || '').trim();
+          if (!connectorId) throw new FilterError('Informe o connectorId.');
+          const testOnly = path === '/api/events/connectors/test';
+          const result = await runSingleEventConnector(database, connectorId, {
+            customPath: eventsConnectorsPath,
+            fetcher: eventsConnectorFetcher,
+            testOnly
+          });
+          if (!testOnly) {
+            invalidateReadCache();
+            socketHub?.broadcastEvent(
+              'events.updated',
+              { connectorId, imported: result.imported || 0, summary: result.summary, updatedAt: new Date().toISOString() },
+              { sourceEdge: `events-connector:${connectorId}` }
+            );
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify({
+              ...result,
+              status: getEventsConnectorsPublicStatus(eventsConnectorsPath)
+            })
+          );
+          return;
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify({
+              ok: false,
+              error: err?.message || 'Erro no conector de ticketeiras',
+              status: getEventsConnectorsPublicStatus(eventsConnectorsPath)
+            })
           );
           return;
         }

@@ -775,6 +775,248 @@
     }
   });
 
+  // Central de Conectores Automáticos (SerpAPI Google Events, Ticketmaster, Setlist.fm, Disk Ingressos, Sympla)
+  async function loadConnectorsPanel() {
+    const section = $('ev-connectors-section');
+    const grid = $('ev-connectors-grid');
+    if (!section || !grid) return;
+    try {
+      const data = await get('/api/events/connectors/status');
+      section.hidden = false;
+      if ($('ev-conn-autosync')) $('ev-conn-autosync').checked = Boolean(data.autoSyncEnabled);
+      if ($('ev-conn-interval')) $('ev-conn-interval').value = String(data.intervalHours || 24);
+      renderConnectorsGrid(data.connectors || []);
+    } catch {
+      section.hidden = true;
+    }
+  }
+
+  function renderConnectorsGrid(list) {
+    const grid = $('ev-connectors-grid');
+    if (!grid) return;
+    grid.replaceChildren();
+    for (const c of list) {
+      const card = el('div', undefined, `ev-conn-card ${c.configured ? 'is-configured' : ''}`.trim());
+      const top = el('div', undefined, 'ev-conn-top');
+      const titleBox = el('div');
+      titleBox.append(el('h3', c.name), el('span', c.badge, 'ev-tab-badge'));
+      const stateBadge = el(
+        'span',
+        c.configured ? (c.enabled ? '● Ativo' : '● Configurado') : '○ Pendente',
+        c.configured ? 'ev-badge ev-badge-green' : 'ev-badge ev-badge-yellow'
+      );
+      top.append(titleBox, stateBadge);
+      card.append(top);
+      card.append(el('p', c.description, 'ev-conn-desc'));
+
+      const fields = el('div', undefined, 'ev-conn-fields');
+      const enableLbl = el('label');
+      enableLbl.style.flexDirection = 'row';
+      enableLbl.style.alignItems = 'center';
+      enableLbl.style.gap = '6px';
+      const enableChk = el('input');
+      enableChk.type = 'checkbox';
+      enableChk.checked = Boolean(c.enabled);
+      enableLbl.append(enableChk, document.createTextNode('Incluir na coleta automática agendada'));
+      fields.append(enableLbl);
+
+      let keyInp = null;
+      let urlInp = null;
+      let citiesInp = null;
+      let limitInp = null;
+
+      if (c.id === 'diskingressos') {
+        const uLbl = el('label', 'URL HTTPS oficial do Feed JSON');
+        urlInp = el('input');
+        urlInp.type = 'url';
+        urlInp.placeholder = 'https://api.diskingressos.com.br/feeds/events.json';
+        urlInp.value = c.feedUrl || '';
+        uLbl.append(urlInp);
+        fields.append(uLbl);
+
+        const tLbl = el('label', c.keyMasked ? `Bearer Token (atual: ${c.keyMasked})` : 'Bearer Token (opcional)');
+        keyInp = el('input');
+        keyInp.type = 'password';
+        keyInp.autocomplete = 'off';
+        keyInp.placeholder = 'Cole novo token se o feed exigir autenticação';
+        tLbl.append(keyInp);
+        fields.append(tLbl);
+      } else {
+        const kLbl = el('label', c.keyMasked ? `Chave / Token API (atual: ${c.keyMasked})` : 'Chave / Token API');
+        keyInp = el('input');
+        keyInp.type = 'password';
+        keyInp.autocomplete = 'off';
+        keyInp.placeholder = c.configured ? 'Deixe vazio para manter a chave atual' : 'Cole a chave oficial aqui...';
+        kLbl.append(keyInp);
+        fields.append(kLbl);
+      }
+
+      if (c.id === 'serpapi') {
+        const cLbl = el('label', 'Praças monitoradas (Cidade/UF separadas por vírgula)');
+        citiesInp = el('textarea');
+        citiesInp.rows = 2;
+        citiesInp.value = (c.cities || []).join(', ');
+        cLbl.append(citiesInp);
+        fields.append(cLbl);
+      }
+
+      if (c.id === 'setlistfm') {
+        const lLbl = el('label', 'Artistas do Radar consultados por ciclo (1–30)');
+        limitInp = el('input');
+        limitInp.type = 'number';
+        limitInp.min = '1';
+        limitInp.max = '30';
+        limitInp.value = String(c.artistLimit || 12);
+        lLbl.append(limitInp);
+        fields.append(lLbl);
+      }
+
+      card.append(fields);
+
+      const statusLine = el('div', undefined, 'ev-conn-status');
+      const setStatus = (txt, color = '#cbd5e1') => {
+        statusLine.textContent = txt;
+        statusLine.style.color = color;
+      };
+      if (c.lastSummary) {
+        const dt = c.lastRunAt ? new Date(c.lastRunAt).toLocaleString('pt-BR') : '';
+        setStatus(`${dt ? dt + ' · ' : ''}${c.lastSummary}`, c.lastStatus === 'error' ? '#fca5a5' : '#86efac');
+      } else {
+        setStatus('Nenhuma execução registrada ainda.');
+      }
+
+      const actions = el('div', undefined, 'ev-conn-actions');
+      const saveBtn = el('button', 'Salvar', 'ev-mini-btn');
+      saveBtn.type = 'button';
+      const testBtn = el('button', 'Testar', 'ev-mini-btn');
+      testBtn.type = 'button';
+      const runBtn = el('button', '⚡ Coletar Agora', 'ev-mini-btn');
+      runBtn.type = 'button';
+
+      const buildPatch = () => {
+        const patch = { enabled: enableChk.checked };
+        if (c.id === 'diskingressos') {
+          patch.feedUrl = urlInp.value.trim();
+          if (keyInp.value.trim()) patch.bearerToken = keyInp.value.trim();
+        } else if (c.id === 'sympla') {
+          if (keyInp.value.trim()) patch.apiToken = keyInp.value.trim();
+        } else {
+          if (keyInp.value.trim()) patch.apiKey = keyInp.value.trim();
+        }
+        if (citiesInp) patch.cities = citiesInp.value;
+        if (limitInp) patch.artistLimit = Number(limitInp.value) || 12;
+        return { connectors: { [c.id]: patch } };
+      };
+
+      const saveConfig = async () => {
+        const r = await fetch('/api/events/connectors/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildPatch())
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw Error(d.error || `HTTP ${r.status}`);
+        return d;
+      };
+
+      saveBtn.addEventListener('click', async () => {
+        saveBtn.disabled = true;
+        setStatus('Salvando configuração segura…', '#38bdf8');
+        try {
+          const d = await saveConfig();
+          setStatus('✓ Configuração salva no cofre seguro.', '#4ade80');
+          renderConnectorsGrid(d.connectors || []);
+        } catch (err) {
+          setStatus(err.message, '#fca5a5');
+          saveBtn.disabled = false;
+        }
+      });
+
+      testBtn.addEventListener('click', async () => {
+        testBtn.disabled = true;
+        runBtn.disabled = true;
+        setStatus('Salvando e testando conexão oficial…', '#38bdf8');
+        try {
+          await saveConfig();
+          const r = await fetch('/api/events/connectors/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ connectorId: c.id })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw Error(d.error || `HTTP ${r.status}`);
+          setStatus('✓ ' + (d.summary || 'Conexão OK'), '#4ade80');
+          if (d.status?.connectors) renderConnectorsGrid(d.status.connectors);
+        } catch (err) {
+          setStatus('✕ ' + err.message, '#fca5a5');
+          testBtn.disabled = false;
+          runBtn.disabled = false;
+        }
+      });
+
+      runBtn.addEventListener('click', async () => {
+        runBtn.disabled = true;
+        testBtn.disabled = true;
+        setStatus('Coletando eventos reais e deduplicando…', '#38bdf8');
+        try {
+          await saveConfig();
+          const r = await fetch('/api/events/connectors/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ connectorId: c.id })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw Error(d.error || `HTTP ${r.status}`);
+          setStatus('✓ ' + (d.summary || `${d.imported} evento(s) coletado(s)`), '#4ade80');
+          if (d.status?.connectors) renderConnectorsGrid(d.status.connectors);
+          await Promise.all([search(), status(), conflicts()]);
+        } catch (err) {
+          setStatus('✕ ' + err.message, '#fca5a5');
+          runBtn.disabled = false;
+          testBtn.disabled = false;
+        }
+      });
+
+      actions.append(saveBtn, testBtn, runBtn);
+      if (c.docsUrl) {
+        const docA = el('a', 'Obter chave ↗', 'ev-mini-btn');
+        docA.href = c.docsUrl;
+        docA.target = '_blank';
+        docA.rel = 'noopener noreferrer';
+        docA.style.textDecoration = 'none';
+        actions.append(docA);
+      }
+      card.append(actions, statusLine);
+      grid.append(card);
+    }
+  }
+
+  $('ev-conn-save-schedule')?.addEventListener('click', async () => {
+    const msg = $('ev-conn-schedule-msg');
+    if (msg) msg.textContent = 'Salvando…';
+    try {
+      const r = await fetch('/api/events/connectors/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          autoSyncEnabled: Boolean($('ev-conn-autosync')?.checked),
+          intervalHours: Number($('ev-conn-interval')?.value || 24)
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw Error(d.error || `HTTP ${r.status}`);
+      if (msg) {
+        msg.style.color = '#4ade80';
+        msg.textContent = d.autoSyncEnabled ? `✓ Ciclo automático ativo (${d.intervalHours}h)` : '✓ Ciclo automático pausado';
+      }
+    } catch (err) {
+      if (msg) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = err.message;
+      }
+    }
+  });
+
   // Central de Sincronização & Conflitos com ação real
   async function status() {
     try {
@@ -954,6 +1196,6 @@
     } catch (e) {
       $('message').textContent = e.message;
     }
-    await status();
+    await Promise.all([status(), loadConnectorsPanel()]);
   })();
 })();

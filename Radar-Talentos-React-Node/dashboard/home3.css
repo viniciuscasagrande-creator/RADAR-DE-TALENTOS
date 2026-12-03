@@ -121,8 +121,11 @@
 .map-artist-city-chips{display:flex;flex-wrap:wrap;gap:4px}
 .map-artist-city-chip{height:auto!important;min-height:22px!important;padding:3px 7px!important;border-radius:6px;background:rgba(148,163,184,.12)!important;border:1px solid rgba(148,163,184,.24)!important;color:#e2e8f0!important;font-size:10px!important;cursor:pointer;line-height:1.2}
 .map-artist-city-chip:hover{border-color:#c084fc!important;color:#fff!important}
+.map-5media-caption{display:block;font-size:11px;font-weight:700;color:#c4b5fd;margin:2px 0 -2px}
 .map-5media-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.map-5media-card{height:auto!important;min-height:76px!important;padding:9px 11px!important;border-radius:9px;background:rgba(12,9,24,.9)!important;border:1px solid rgba(148,163,184,.22)!important;border-top-width:3px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:space-between!important;gap:4px!important;cursor:pointer;text-align:left;color:#f8fafc!important;transition:border-color .15s,background .15s;white-space:normal!important;line-height:1.25!important;overflow:visible!important}
+.map-5media-card{height:auto!important;min-height:92px!important;padding:9px 11px!important;border-radius:9px;background:rgba(12,9,24,.9)!important;border:1px solid rgba(148,163,184,.22)!important;border-top-width:3px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:space-between!important;gap:3px!important;cursor:pointer;text-align:left;color:#f8fafc!important;transition:border-color .15s,background .15s;white-space:normal!important;line-height:1.25!important;overflow:visible!important}
+.map-5media-leader{display:block;font-size:11.5px;font-weight:700;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.map-5media-leader.has-leader:hover{text-decoration:underline;color:#fff}
 .map-5media-card:hover,.map-5media-card.is-active{background:rgba(124,58,237,.18)!important;border-color:#a855f7!important}
 .map-5media-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;font-weight:800;width:100%}
 .map-5media-val{display:block;font-size:15px;font-weight:800;color:#f8fafc;line-height:1.2}

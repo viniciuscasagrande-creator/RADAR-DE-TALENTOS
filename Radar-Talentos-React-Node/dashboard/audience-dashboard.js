@@ -2495,58 +2495,82 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  head.append(titleWrap,ctrlWrap);
  panel.append(head);
 
- // Quando não há artista único focado, exibe o Termômetro de Crescimento e Baixa das 5 Mídias Monitoradas no recorte
+ // Quando não há artista único focado, exibe o Top #1 (líder) em cada uma das 5 mídias dentro dos filtros aplicados + termômetro de alta/baixa
  if(!focusedArtist){
+  const stripLbl=el('small','🏆 Top #1 de cada mídia nos filtros aplicados — clique no nome do artista para ver no mapa ou no card para filtrar pela mídia');
+  stripLbl.className='map-5media-caption';
+  panel.append(stripLbl);
+
   const strip=el('div');
   strip.className='map-5media-strip';
   const pool=effectiveItems;
   for(const net of ['Instagram','YouTube','Spotify','TikTok','Deezer']){
-   let up=0,flat=0,down=0,sumReach=0,pctSum=0,pctCount=0,activeCnt=0;
+   let up=0,flat=0,down=0,activeCnt=0;
+   let leader=null,leaderVal=0,leaderGrowth=null;
    for(const a of pool){
     const m=a.media?.[net];
     if(!m||m.value==null)continue;
+    const v=Number(m.value)||0;
+    if(v<=0)continue;
     activeCnt++;
-    sumReach+=Number(m.value)||0;
-    if(m.growth_pct!=null&&Number.isFinite(Number(m.growth_pct))){
-     const gp=Number(m.growth_pct);
+    const gp=m.growth_pct!=null&&Number.isFinite(Number(m.growth_pct))?Number(m.growth_pct):null;
+    if(gp!=null){
      if(gp>0.5)up++;
      else if(gp<-0.5)down++;
      else flat++;
-     // Cap individual outliers so average reflects real market movement
-     pctSum+=Math.max(-50,Math.min(150,gp));
-     pctCount++;
     }else{
      flat++;
     }
+    if(v>leaderVal){
+     leaderVal=v;
+     leader=a;
+     leaderGrowth=gp;
+    }
    }
-   const avgPct=pctCount>0?pctSum/pctCount:null;
    const netColor=evoPalette[net]||'#a855f7';
    const card=el('button');
    card.type='button';
    card.className=`map-5media-card${filterPlat===net?' is-active':''}`;
    card.style.borderTopColor=netColor;
-   card.title=`Filtrar o Mapa e o Top 10 por ${net} (clique novamente para ver todas)`;
+   card.title=leader
+    ?`Top #1 em ${net} no filtro atual: ${leader.name} (${formatMapCompactNumber(leaderVal)}) · Clique no card para filtrar por ${net}`
+    :`Nenhum perfil com dados em ${net} no filtro atual`;
 
    const top=el('div');
    top.className='map-5media-top';
    const nSpan=el('span',net);
    nSpan.style.color=netColor;
-   const dirTag=el('span',avgPct==null?'Ativa':avgPct>0.5?'▲ Em alta':avgPct<-0.5?'▼ Em baixa':'● Estável');
-   dirTag.style.color=avgPct==null?'#94a3b8':avgPct>0.5?'#4ade80':avgPct<-0.5?'#f87171':'#facc15';
+   const dirTag=el('span',!leader?'Sem dados':leaderGrowth==null?'#1 Ativo':leaderGrowth>0.5?'▲ Em alta':leaderGrowth<-0.5?'▼ Em baixa':'● Estável');
+   dirTag.style.color=!leader?'#94a3b8':leaderGrowth==null?'#cbd5e1':leaderGrowth>0.5?'#4ade80':leaderGrowth<-0.5?'#f87171':'#facc15';
    top.append(nSpan,dirTag);
 
-   const valEl=el('strong',sumReach>0?formatMapCompactNumber(sumReach):'—');
+   const leaderRow=el('span',leader?`🏆 #1 ${leader.name}`:'Nenhum artista neste filtro');
+   leaderRow.className=`map-5media-leader${leader?' has-leader':''}`;
+   if(leader){
+    leaderRow.title=`Clique para abrir ${leader.name} no mapa`;
+    leaderRow.addEventListener('click',e=>{
+     e.stopPropagation();
+     activeMapIndexFilter='all';
+     selectMapArtistByObj(leader,{recordHistory:true,notifyStudio:true});
+    });
+   }
+
+   const valEl=el('strong',leaderVal>0?formatMapCompactNumber(leaderVal):'—');
    valEl.className='map-5media-val';
 
-   const dCls=avgPct==null?'is-none':avgPct>0.5?'is-up':avgPct<-0.5?'is-down':'is-flat';
-   const avgTxt=avgPct!=null?`${avgPct>0?'▲ +':avgPct<0?'▼ ':'● '}${avgPct.toFixed(1).replace('.',',')}% média`:`${activeCnt} perfis ativos`;
-   const deltaEl=el('span',avgTxt);
+   const dCls=!leader||leaderGrowth==null?'is-none':leaderGrowth>0.5?'is-up':leaderGrowth<-0.5?'is-down':'is-flat';
+   const growthTxt=!leader
+    ?'0 perfis nesta faixa'
+    :leaderGrowth!=null
+     ?formatMapPalpableGrowth(leaderGrowth)
+     :'Base verificada (aguard. 2ª coleta)';
+   const deltaEl=el('span',growthTxt);
    deltaEl.className=`map-5media-delta ${dCls}`;
 
-   const subEl=el('small',`▲ ${up} alta · ● ${flat} est. · ▼ ${down} baixa`);
+   const subEl=el('small',`Filtro: ${activeCnt} perfis (▲ ${up} · ● ${flat} · ▼ ${down})`);
    subEl.className='map-5media-sub';
 
-   card.append(top,valEl,deltaEl,subEl);
+   card.append(top,leaderRow,valEl,deltaEl,subEl);
    card.addEventListener('click',()=>{
     const platSel=$('map-direct-platform');
     if(platSel){

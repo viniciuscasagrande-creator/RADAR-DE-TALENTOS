@@ -60,7 +60,7 @@ import { readEventConfig } from './event-config.mjs';
 import { authenticate } from './security.mjs';
 import { opportunityQuery } from './opportunities.mjs';
 import { audienceStatus } from './audience.mjs';
-import { eventQuery } from './events.mjs';
+import { eventQuery, importEvents, parseCsvEvents, resolveEventConflict } from './events.mjs';
 import { radarQuery, FilterError } from './radar.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -384,6 +384,8 @@ export function createRadarServer({
           rawPath === '/api/operations/sync' ||
           rawPath === '/api/realtime/publish' ||
           rawPath === '/api/reports/extract-now' ||
+          rawPath === '/api/events/import-batch' ||
+          rawPath === '/api/events/conflicts/resolve' ||
           (rawPath.startsWith('/api/discovery/') && req.method !== 'GET' && req.method !== 'HEAD' && rawPath !== '/api/discovery/global-search');
         if (isAdminOnlyApiRoute && !isAdminRole(sessionCtx.user?.role)) {
           res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
@@ -449,6 +451,7 @@ export function createRadarServer({
       !(req.method === 'POST' && req.url?.startsWith('/api/radar/watchlist')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/incubator/')) &&
       !(req.method === 'POST' && req.url?.startsWith('/api/instagram-oauth/')) &&
+      !(req.method === 'POST' && (req.url === '/api/events/import-batch' || req.url === '/api/events/conflicts/resolve')) &&
       !(req.method === 'POST' && (req.url?.startsWith('/api/radar/territorial-opportunities') || req.url?.startsWith('/api/radar/alerts/')))
     ) {
       res.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
@@ -1590,6 +1593,117 @@ export function createRadarServer({
           );
           return;
         }
+      }
+
+      if (path === '/api/events/template.csv' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const csvTemplate =
+          '\uFEFFplatform,external_id,title,venue,city,uf,event_date,url,modality_id,artists,status,price_info\r\n' +
+          'diskingressos,di-2026-001,Show Exemplo em Curitiba,Teatro Positivo,Curitiba,PR,2026-12-20,https://www.diskingressos.com.br/evento/exemplo,shows,Artista Exemplo,listed,A partir de R$ 90\r\n';
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="modelo-ticketeiras-radar.csv"',
+          'Cache-Control': 'no-store'
+        }).end(req.method === 'HEAD' ? undefined : csvTemplate);
+        return;
+      }
+
+      if (path === '/api/events/import-batch' && req.method === 'POST') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 2 * 1024 * 1024) {
+            res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' }).end(
+              JSON.stringify({ error: 'Arquivo/lote excede o limite de 2 MB.' })
+            );
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'JSON inválido.' }));
+          return;
+        }
+        let platform = String(body.platform || '').trim().toLowerCase();
+        let items = Array.isArray(body.items) ? body.items : null;
+        if (!items && typeof body.csv === 'string' && body.csv.trim()) {
+          const parsed = parseCsvEvents(body.csv, platform);
+          platform = platform || parsed.platform;
+          items = parsed.items;
+        }
+        if (!platform) throw new FilterError('Selecione a plataforma/ticketeira de origem do lote.');
+        if (!Array.isArray(items) || !items.length) throw new FilterError('Nenhum evento válido encontrado no lote enviado.');
+        const observedOn = String(body.observed_on || new Date().toISOString().slice(0, 10)).trim();
+        const source = String(body.source || `Importação direta no painel (${platform})`).trim().slice(0, 300);
+        let meta = { accepted: [], conflicts: 0 };
+        const imported = importEvents(
+          database,
+          { platform, observed_on: observedOn, source, items },
+          (_n, info) => {
+            meta = info;
+          },
+          { tolerateConflicts: true, acceptChanges: Boolean(body.acceptChanges) }
+        );
+        invalidateReadCache();
+        socketHub?.broadcastEvent(
+          'events.updated',
+          { platform, imported, conflicts: meta.conflicts, observed_on: observedOn, updatedAt: new Date().toISOString() },
+          { sourceEdge: 'events-importer' }
+        );
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+          JSON.stringify({
+            ok: true,
+            platform,
+            observed_on: observedOn,
+            imported,
+            conflicts: meta.conflicts,
+            message: `Lote processado: ${imported} evento(s) importado(s)/atualizado(s)${meta.conflicts ? ` · ${meta.conflicts} alteração(ões) enviada(s) para revisão` : ''}.`
+          })
+        );
+        return;
+      }
+
+      if (path === '/api/events/conflicts/resolve' && req.method === 'POST') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        const chunks = [];
+        let totalBytes = 0;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > 32768) {
+            res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'Payload muito grande.' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        let body = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ error: 'JSON inválido.' }));
+          return;
+        }
+        const { user } = resolveEffectiveUserForRequest(database, req, { isLocalRequest: isLocalRequestEarly });
+        const result = resolveEventConflict(database, {
+          platform_id: String(body.platform_id || '').trim(),
+          external_id: String(body.external_id || '').trim(),
+          proposed_id: body.proposed_id ? String(body.proposed_id).trim() : null,
+          action: body.action === 'dismiss' ? 'dismiss' : 'approve',
+          reviewer: user?.username || 'admin'
+        });
+        invalidateReadCache();
+        socketHub?.broadcastEvent('events.updated', { action: 'conflict_resolved', ...result, updatedAt: new Date().toISOString() }, { sourceEdge: 'events-review' });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(result));
+        return;
       }
 
       if (path.startsWith('/api/radar/') || path.startsWith('/api/events/')) {

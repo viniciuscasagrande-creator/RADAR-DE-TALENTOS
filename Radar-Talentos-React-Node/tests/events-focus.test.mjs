@@ -21,3 +21,112 @@ test('configuração ativa só eventos e alertas, mantendo dados antigos no banc
 test('painel nativo e sincronização protegida: rota, autorização de origem, persistência e retorno',async()=>{const db=setup();const job={id:'feed',kind:'events',provider:'sympla',adapter:'https',url:'https://example.org/feed',scope:'fixture',authorizationRef:'fixture',enabled:true};const config={jobs:[job],allowedHosts:['example.org']};const server=createRadarServer({database:db,eventsOnly:true,syncConfig:async()=>config,syncOptions:{fetcher:async()=>new Response(JSON.stringify({platform:'sympla',observed_on:day,partial:false,items:[e]}))}});await new Promise(r=>server.listen(0,'127.0.0.1',r));try{const base='http://127.0.0.1:'+server.address().port;assert.match(await (await fetch(base)).text(),/Ranking de artistas e atrações/);assert.equal((await fetch(base+'/dashboard.js')).status,200);assert.equal((await fetch(base+'/api/audience/status')).status,404);assert.equal((await fetch(base+'/api/operations/sync',{method:'POST',headers:{Origin:'https://example.org','X-Radar-Action':'sync'}})).status,403);assert.equal((await fetch(base+'/api/operations/sync',{method:'POST',headers:{Origin:base,'X-Radar-Action':'sync'}})).status,202);for(let i=0;i<100;i++){const s=await (await fetch(base+'/api/operations/status')).json();if(!s.syncing)break;await new Promise(r=>setTimeout(r,10));}const state=await (await fetch(base+'/api/operations/status')).json();assert.equal(state.lastSync.runs[0].state,'success');assert.equal(q(db).total,1);}finally{await new Promise(r=>server.close(r));db.close()}});
 
 test('revisão explícita aceita mudança de data com rastreabilidade e cadastro por cidade e UF',()=>{const db=setup();try{load(db,'sympla',[e]);const changed={...e,municipality_code:undefined,city:'Curitiba',uf:'PR',event_date:day};assert.throws(()=>load(db,'sympla',[changed]),/Identidade alterada/);importEvents(db,{platform:'sympla',observed_on:day,source:'revisão autorizada',items:[changed]},null,{acceptChanges:true});assert.equal(q(db).total,1);assert.equal(q(db).items[0].event_date,day);assert.equal(db.prepare('SELECT count(*) n FROM event_listing_revisions').get().n,1);}finally{db.close()}});
+
+test('Cockpit Ticketeiras v2: choque de datas (/api/events/date-check), match Radar 360°, lacunas por praça, importação CSV/JSON e resolução de conflitos', async () => {
+  const db = setup();
+  db.prepare('INSERT INTO municipalities(code,name,uf,region,lat,lon,source,version) VALUES(?,?,?,?,?,?,?,?)')
+    .run('4125506', 'São José dos Pinhais', 'PR', 'Sul', -25.53, -49.2, 'fixture', '1');
+  db.prepare("INSERT INTO talents(id,name,entity_type,blocked) VALUES('t-gusttavo','Gusttavo Lima','person',0)").run();
+
+  const server = createRadarServer({ database: db, eventsOnly: true, combinedDashboard: true });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+
+  try {
+    // 1. Download do modelo CSV oficial
+    const tplRes = await fetch(base + '/api/events/template.csv');
+    assert.equal(tplRes.status, 200);
+    const tplText = await tplRes.text();
+    assert.match(tplText, /platform,external_id,title,venue,city,uf,event_date,url/);
+
+    // 2. Importação direta por CSV (Disk Ingressos) com preço, artista do Radar e cidade vizinha no raio
+    const csvPayload = [
+      'platform,external_id,title,venue,city,uf,event_date,url,modality_id,artists,status,price_info',
+      'diskingressos,di-1,Gusttavo Lima — Embaixador em Curitiba,Arena da Baixada,Curitiba,PR,2026-12-19,https://www.diskingressos.com.br/ev/di-1,shows,Gusttavo Lima,listed,A partir de R$ 120',
+      'diskingressos,di-2,Festival Sertanejo de Verão,Teatro Positivo,Curitiba,PR,2026-12-19,https://www.diskingressos.com.br/ev/di-2,shows,Dupla Concorrente,listed,A partir de R$ 80',
+      'diskingressos,di-3,Noite de Stand-up Regional,Teatro Municipal,São José dos Pinhais,PR,2026-12-21,https://www.diskingressos.com.br/ev/di-3,humor,Comediante Local,listed,R$ 60'
+    ].join('\n');
+
+    const impRes = await fetch(base + '/api/events/import-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: 'diskingressos', observed_on: '2026-12-03', csv: csvPayload })
+    });
+    assert.equal(impRes.status, 200);
+    const impBody = await impRes.json();
+    assert.equal(impBody.ok, true);
+    assert.equal(impBody.imported, 3);
+    assert.equal(impBody.conflicts, 0);
+
+    // 3. Trends retorna match 360°, preço persistido, hotDatesCount e lacunas de mercado por praça
+    const trRes = await fetch(base + '/api/events/trends?basis=event_date&start=1900-01-01&end=2199-12-31');
+    assert.equal(trRes.status, 200);
+    const tr = await trRes.json();
+    assert.equal(tr.total, 3);
+    assert.equal(tr.hotDatesCount, 1);
+    assert.equal(tr.matchedArtistsCount, 1);
+    const gl = tr.artists.find(a => a.name === 'Gusttavo Lima');
+    assert.ok(gl?.matchedInRadar);
+    assert.equal(gl.talentId, 't-gusttavo');
+    assert.equal(gl.radarUrl, '/?talent=t-gusttavo');
+    const glItem = tr.items.find(x => x.title.includes('Embaixador'));
+    assert.equal(glItem.ticketPriceInfo, 'A partir de R$ 120');
+    const curGap = tr.marketGaps.find(g => g.code === '4106902');
+    assert.ok(curGap);
+    assert.ok(curGap.missingModalities.includes('Humor / Stand-up'));
+
+    // 4. Agenda de ticketeiras por artista (/api/events/artist-agenda)
+    const agRes = await fetch(base + '/api/events/artist-agenda?talent=t-gusttavo');
+    assert.equal(agRes.status, 200);
+    const ag = await agRes.json();
+    assert.equal(ag.total, 1);
+    assert.equal(ag.items[0].city, 'Curitiba/PR');
+
+    // 5. Verificador de choque de datas (/api/events/date-check): congestionada vs livre
+    const clashBusy = await (await fetch(base + '/api/events/date-check?city=4106902&date=2026-12-19&window=7&radius=80')).json();
+    assert.equal(clashBusy.verdict, 'congestionada');
+    assert.equal(clashBusy.counts.sameDay, 2);
+    assert.equal(clashBusy.counts.nearbyRadius, 1);
+
+    const clashFree = await (await fetch(base + '/api/events/date-check?city=3550308&date=2027-03-10&window=7&radius=80')).json();
+    assert.equal(clashFree.verdict, 'livre');
+    assert.equal(clashFree.counts.totalWindow, 0);
+
+    // 6. Conflito de remarcação gerado e aprovado pela API /api/events/conflicts/resolve
+    const conflictRes = await fetch(base + '/api/events/import-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        platform: 'diskingressos',
+        observed_on: '2026-12-04',
+        items: [{
+          external_id: 'di-1',
+          title: 'Gusttavo Lima — Embaixador em Curitiba (Nova Data)',
+          venue: 'Arena da Baixada',
+          city: 'Curitiba',
+          uf: 'PR',
+          event_date: '2026-12-26',
+          url: 'https://www.diskingressos.com.br/ev/di-1',
+          modality_id: 'shows'
+        }]
+      })
+    });
+    const conflictBody = await conflictRes.json();
+    assert.equal(conflictBody.conflicts, 1);
+
+    const pendingConflicts = await (await fetch(base + '/api/events/conflicts')).json();
+    assert.equal(pendingConflicts.length, 1);
+
+    const approveRes = await fetch(base + '/api/events/conflicts/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform_id: 'diskingressos', external_id: 'di-1', action: 'approve' })
+    });
+    assert.equal(approveRes.status, 200);
+    assert.equal((await (await fetch(base + '/api/events/conflicts')).json()).length, 0);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(r => server.close(r));
+    db.close();
+  }
+});

@@ -1,2 +1,338 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/><title>Radar de Talentos | Eventos Brasil</title><link href="/style.css" rel="stylesheet"/><script defer="" src="/dashboard.js"></script><script defer="True" src="/layout.js"></script><link rel="stylesheet" href="/rising.css"><script defer src="/rising-notifications.js"></script></head><body class="dashboard"><a class="skip-link" href="#overview">Ir para o conteúdo</a><header class="sidebar"><a class="brand" href="/"><span aria-hidden="true" class="radar-mark">◎</span><span>RADAR DE<br/><b>TALENTOS</b></span></a><p class="brand-sub">Inteligência de mercado</p><nav aria-label="Navegação principal"><span class="nav-label">AMBIENTE DE DESCOBERTA</span><a href="/">◉ &nbsp; Descobrir Talentos</a><a href="/#studio-monitored-view">★ &nbsp; Artistas Monitorados</a><a href="/#studio-compare-content">📈 &nbsp; Rankings e Crescimento</a><a href="/#geography">⌖ &nbsp; Mapa de Oportunidades</a><a href="/audience.html" hidden style="display:none">⌖ &nbsp; Audiência Geográfica</a><a href="/commercial.html" hidden style="display:none">↗ &nbsp; Oportunidade Comercial</a><a href="/rising.html" hidden style="display:none">★ &nbsp; Talentos Emergentes</a><span class="nav-label">GESTÃO</span><a href="/acquisition.html">⚙ &nbsp; Motor de Dados</a><a href="/discovery.html">✓ &nbsp; Prospecção e Aprovação</a><a aria-current="page" href="/events.html">▥ &nbsp; Eventos e Bilheterias</a><span class="nav-label">ADMINISTRAÇÃO</span><a href="/users.html">👥 &nbsp; Usuários e Permissões</a><a href="/acquisition.html#sources">⚡ &nbsp; Configurações</a><a href="/acquisition.html#ac-connectors-grid">🔗 &nbsp; Integrações</a><a href="/reports.html">📄 &nbsp; Diagnóstico Técnico</a><span class="nav-label">NESTE PAINEL</span><a href="#overview">Visão geral</a><a href="#geography">Mapa de eventos</a><a href="#ranking">Modalidades &amp; Sazonalidade</a><a href="#artists-panel">Atrações &amp; Recorrência</a><a href="#venues-concurrency-panel">Locais &amp; Concorrência de Datas</a><a href="#catalog">Catálogo Deduplicado</a><a href="#operations">Sincronização &amp; Revisão</a></nav><div class="side-status" data-state="online"><span class="status-dot"></span><span id="connection-status" role="status">Base Nacional Conectada</span><small>Base Geográfica Nacional</small></div></header><main class="dashboard-main"><section class="overview" id="overview"><div class="topline"><span class="eyebrow">Inteligência de mercado / Consulta Opcional (Isolada dos Scores Comerciais)</span><button class="search-trigger" id="open-search" type="button">Buscar no Radar <kbd>Ctrl K</kbd></button></div><h1>Radar de tendências das ticketeiras</h1><p>Anúncios deduplicados em eventos únicos por modalidade, cidade, calendário e local. Informação complementar de concorrência e oferta anunciada — não são vendas efetivas de ingressos nem alteram o Radar Score.</p><details class="filter-panel" open=""><summary>Filtros da análise</summary><form id="filters"><div class="filters"><label>Artista ou atração<input name="artist" value=""/></label><label>Modalidade<select name="modality"><option value="">Todas</option></select></label><label>Submodalidade<select name="submodality"><option value="">Todas</option></select></label><label>Plataforma<select name="platform"><option value="">Todas</option></select></label><label>Região<select name="region"><option value="">Brasil inteiro</option></select></label><label>Estado<select name="uf"><option value="">Todos</option></select></label><label>Município<select name="city"><option value="">Todos</option></select><input aria-label="Pesquisar município" id="city-search" value=""/></label><label>Centro do raio<select name="center"><option value="">Sem raio</option></select><input aria-label="Pesquisar centro" id="center-search" value=""/></label><label>Raio (km)<input max="10000" min="0" name="radius" type="number" value=""/></label><label>Situação<select name="status"><option value="all">Todas as publicações</option><option value="active">Não cancelados</option><option value="cancelled">Cancelados em todas as fontes</option></select></label><label>Data analisada<select name="basis"><option value="first_seen">Primeira detecção</option><option value="event_date">Realização</option><option value="published_on">Publicação informada</option></select></label><label>Início<input name="start" required="" type="date"/></label><label>Fim<input name="end" required="" type="date"/></label></div><button>Consultar</button> <button id="all-periods" type="button">Todo o catálogo</button></form></details><p class="query-status" id="data-scope" role="status"></p><p class="query-status" id="message" role="status"></p><div class="kpis" id="kpis"><p>Catálogo de Eventos e Modalidades Ativo.</p></div></section><div class="geo-grid"><section class="map-panel" id="geography"><h2>Mapa de oferta de eventos</h2><div aria-label="Controles do mapa" class="map-toolbar"><button aria-label="Ampliar mapa" data-map-action="in" type="button">+</button><button aria-label="Reduzir mapa" data-map-action="out" type="button">−</button><button data-map-action="reset" type="button">Enquadrar Brasil</button><span class="map-hint">Arraste o mapa para navegar</span></div><div class="map-legend"><span><i class="legend-low"></i> Sem registro positivo</span><span><i class="legend-high"></i> Estados: concentração relativa</span><span><i class="legend-city"></i> Municípios: volume relativo</span><span><i class="legend-radius"></i> Raio selecionado</span></div><div id="map"></div></section><section class="map-side"><h2>Oferta por região</h2><div id="regions"></div><h2>Modalidades em destaque</h2><div id="modality-bars"></div></section></div><section id="ranking"><h2>Ranking por modalidade</h2><div class="scroll" id="modalities"></div><h2>Modalidades por região</h2><div class="scroll" id="modality-regions"></div><h2>Submodalidades</h2><div id="submodalities"></div><h2>Estados</h2><div id="states"></div><h2>Cidades</h2><div id="cities"></div><h2>Plataformas</h2><div id="platforms"></div><h2>Calendário de realização &amp; Sazonalidade mensal</h2><div id="calendar"></div></section><section id="artists-panel"><h2>Ranking de artistas e atrações</h2><p>Apenas atrações identificadas pelas fontes. Nomes iguais são agrupados; homônimos exigem revisão.</p><div class="scroll" id="artists"></div><h3>Recorrência de atrações por cidade</h3><p>Identifica quantas vezes cada atração retorna ao mesmo município e as respectivas datas observadas.</p><div class="scroll" id="artist-city-recurrence"></div></section><section id="venues-concurrency-panel"><h2>Concorrência de datas &amp; Capacidade comprovada de locais</h2><p>Analise disputas de calendário na mesma cidade/data e a capacidade de locais com referência comprovada.</p><h3>Concorrência de datas por município</h3><div class="scroll" id="date-concurrency"></div><h3>Locais de eventos &amp; Capacidade comprovada</h3><div class="scroll" id="venue-capacities"></div></section><section id="catalog"><h2>Catálogo de eventos únicos (Deduplicado entre plataformas)</h2><div class="scroll" id="events"></div><div class="page-controls"><button id="prev" type="button">Anterior</button> <span id="page"></span> <button id="next" type="button">Próxima</button></div></section><section id="operations"><h2>Central de sincronização</h2><p id="worker"></p><div class="scroll" id="sources"></div><h3>Coletas de audiência regional</h3><div class="scroll" id="audience-jobs"></div><h3>Alertas de tendências e coleta</h3><div id="alerts"></div><button id="refresh" type="button">Atualizar central</button> <button id="sync" type="button">Sincronizar agora</button><p id="sync-msg" role="status"></p><h3>Alterações de anúncios para revisão (Remarcações / Mudanças de local ou data)</h3><div class="scroll" id="conflicts"></div></section></main><dialog class="palette" id="command-palette" aria-labelledby="search-title"><div class="palette-head"><h2 id="search-title">Buscar no Radar</h2><button class="secondary-button" id="close-search" type="button" aria-label="Fechar pesquisa">Esc</button></div><label for="global-search">Artistas, modalidades, regiões e atalhos disponíveis</label><input id="global-search" type="search" value="" autocomplete="off"/><div class="palette-results" id="search-results"></div></dialog></body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Radar de Talentos | Eventos e Bilheterias</title>
+  <link rel="stylesheet" href="/style.css"/>
+  <link rel="stylesheet" href="/rising.css"/>
+  <link rel="stylesheet" href="/events.css"/>
+  <script defer src="/dashboard.js"></script>
+  <script defer src="/layout.js"></script>
+  <script defer src="/rising-notifications.js"></script>
+</head>
+<body class="dashboard">
+  <a class="skip-link" href="#overview">Ir para o conteúdo</a>
+  <header class="sidebar">
+    <a class="brand" href="/">
+      <span aria-hidden="true" class="radar-mark">◎</span>
+      <span>RADAR DE<br/><b>TALENTOS</b></span>
+    </a>
+    <p class="brand-sub">Inteligência de mercado</p>
+    <nav aria-label="Navegação principal">
+      <span class="nav-label">AMBIENTE DE DESCOBERTA</span>
+      <a href="/">◉ &nbsp; Descobrir Talentos</a>
+      <a href="/#studio-monitored-view">★ &nbsp; Artistas Monitorados</a>
+      <a href="/#studio-compare-content">📈 &nbsp; Rankings e Crescimento</a>
+      <a href="/#geography">⌖ &nbsp; Mapa de Oportunidades</a>
+      <a href="/audience.html" hidden style="display:none">⌖ &nbsp; Audiência Geográfica</a>
+      <a href="/commercial.html" hidden style="display:none">↗ &nbsp; Oportunidade Comercial</a>
+      <a href="/rising.html" hidden style="display:none">★ &nbsp; Talentos Emergentes</a>
+      <span class="nav-label">GESTÃO</span>
+      <a href="/acquisition.html">⚙ &nbsp; Motor de Dados</a>
+      <a href="/discovery.html">✓ &nbsp; Prospecção e Aprovação</a>
+      <a aria-current="page" href="/events.html">▥ &nbsp; Eventos e Bilheterias</a>
+      <span class="nav-label">ADMINISTRAÇÃO</span>
+      <a href="/users.html">👥 &nbsp; Usuários e Permissões</a>
+      <a href="/acquisition.html#sources">⚡ &nbsp; Configurações</a>
+      <a href="/acquisition.html#ac-connectors-grid">🔗 &nbsp; Integrações</a>
+      <a href="/reports.html">📄 &nbsp; Diagnóstico Técnico</a>
+      <span class="nav-label">NESTE PAINEL</span>
+      <a href="#tab-overview" data-nav-tab="overview">📍 Mapa &amp; Praça</a>
+      <a href="#tab-concurrency" data-nav-tab="concurrency">🔥 Choque de Datas &amp; Locais</a>
+      <a href="#tab-artists" data-nav-tab="artists">🎤 Atrações &amp; Modalidades</a>
+      <a href="#tab-catalog" data-nav-tab="catalog">🗂️ Catálogo &amp; Ticketeiras</a>
+    </nav>
+    <div class="side-status" data-state="online">
+      <span class="status-dot"></span>
+      <span id="connection-status" role="status">Base Nacional Conectada</span>
+      <small>Base Geográfica Nacional</small>
+    </div>
+  </header>
+
+  <main class="dashboard-main">
+    <section class="overview" id="overview">
+      <div class="topline">
+        <span class="eyebrow">Inteligência de Praça &amp; Agenda / Consulta Complementar (Isolada dos Scores Comerciais)</span>
+        <button class="search-trigger" id="open-search" type="button">Buscar no Radar <kbd>Ctrl K</kbd></button>
+      </div>
+
+      <div class="ev-hero">
+        <div class="ev-hero-copy">
+          <h1>Radar de tendências das ticketeiras</h1>
+          <p>Inteligência de agenda, choque de datas, lacunas por praça e catálogo deduplicado entre bilheterias — conectado às Fichas 360° e ao Simulador P&amp;L sem distorcer o Radar Score.</p>
+        </div>
+        <div class="ev-hero-actions">
+          <button class="ev-secondary-btn" id="ev-jump-clash" type="button">🔥 Simular Choque de Data</button>
+          <button class="ev-secondary-btn" id="ev-jump-import" type="button">⬆ Importar Lote (CSV/JSON)</button>
+        </div>
+      </div>
+
+      <div class="ev-quick-bar">
+        <div class="ev-period-pills" role="group" aria-label="Atalhos de período">
+          <button class="ev-pill is-active" id="all-periods" data-preset="all" type="button">Todo o catálogo</button>
+          <button class="ev-pill" data-preset="next30" type="button">Próximos 30 dias</button>
+          <button class="ev-pill" data-preset="next90" type="button">Próximos 90 dias</button>
+          <button class="ev-pill" data-preset="year" type="button">Ano vigente</button>
+        </div>
+        <div class="ev-period-pills">
+          <button class="ev-secondary-btn" id="ev-reset-filters" type="button">Limpar filtros</button>
+        </div>
+      </div>
+
+      <details class="filter-panel">
+        <summary>Filtros avançados de recorte (Artista, Modalidade, Plataforma, Estado, Município e Raio)</summary>
+        <form id="filters">
+          <div class="filters">
+            <label>Artista ou atração<input name="artist" placeholder="Ex.: Gusttavo Lima" value=""/></label>
+            <label>Modalidade<select name="modality"><option value="">Todas</option></select></label>
+            <label>Submodalidade<select name="submodality"><option value="">Todas</option></select></label>
+            <label>Plataforma<select name="platform"><option value="">Todas</option></select></label>
+            <label>Região<select name="region"><option value="">Brasil inteiro</option></select></label>
+            <label>Estado<select name="uf"><option value="">Todos</option></select></label>
+            <label>Município<select name="city"><option value="">Todos</option></select><input aria-label="Pesquisar município" id="city-search" placeholder="Filtrar cidade..." value=""/></label>
+            <label>Centro do raio<select name="center"><option value="">Sem raio</option></select><input aria-label="Pesquisar centro" id="center-search" placeholder="Cidade centro..." value=""/></label>
+            <label>Raio (km)<input max="10000" min="0" name="radius" placeholder="Ex.: 100" type="number" value=""/></label>
+            <label>Situação<select name="status"><option value="all">Todas as publicações</option><option value="active">Não cancelados</option><option value="cancelled">Cancelados em todas as fontes</option></select></label>
+            <label>Data analisada<select name="basis"><option value="event_date" selected>Realização do evento</option><option value="first_seen">Primeira detecção</option><option value="published_on">Publicação informada</option></select></label>
+            <label>Início<input name="start" required type="date"/></label>
+            <label>Fim<input name="end" required type="date"/></label>
+          </div>
+          <button type="submit">Consultar</button>
+        </form>
+      </details>
+
+      <div class="ev-scope-banner" id="ev-scope-wrap">
+        <p class="query-status" id="data-scope" role="status"></p>
+        <button class="ev-mini-btn" id="ev-open-sources-btn" type="button">Gerenciar / Importar Fontes →</button>
+      </div>
+      <p class="query-status" id="message" role="status"></p>
+
+      <div class="ev-kpis" id="kpis">
+        <div class="ev-kpi-card"><span>Eventos</span><strong>—</strong><small>Carregando catálogo...</small></div>
+      </div>
+    </section>
+
+    <div class="ev-tabs-bar" role="tablist" aria-label="Seções do Radar de Ticketeiras">
+      <button class="ev-tab-btn is-active" role="tab" aria-selected="true" data-tab="overview" id="btn-tab-overview" type="button">
+        📍 Mapa &amp; Inteligência de Praça
+      </button>
+      <button class="ev-tab-btn" role="tab" aria-selected="false" data-tab="concurrency" id="btn-tab-concurrency" type="button">
+        🔥 Choque de Datas &amp; Locais <span class="ev-tab-badge" id="badge-hot-dates">0</span>
+      </button>
+      <button class="ev-tab-btn" role="tab" aria-selected="false" data-tab="artists" id="btn-tab-artists" type="button">
+        🎤 Atrações &amp; Modalidades <span class="ev-tab-badge" id="badge-artists-count">0</span>
+      </button>
+      <button class="ev-tab-btn" role="tab" aria-selected="false" data-tab="catalog" id="btn-tab-catalog" type="button">
+        🗂️ Catálogo &amp; Ticketeiras <span class="ev-tab-badge" id="badge-catalog-count">0</span>
+      </button>
+    </div>
+
+    <!-- ABA 1: MAPA & INTELIGÊNCIA DE PRAÇA -->
+    <div class="ev-tab-panel" id="tab-overview" data-tab-panel="overview">
+      <div class="geo-grid">
+        <section class="map-panel" id="geography">
+          <h2>Mapa de oferta de eventos</h2>
+          <div aria-label="Controles do mapa" class="map-toolbar">
+            <button aria-label="Ampliar mapa" data-map-action="in" type="button">+</button>
+            <button aria-label="Reduzir mapa" data-map-action="out" type="button">−</button>
+            <button data-map-action="reset" type="button">Enquadrar Brasil</button>
+            <span class="map-hint">Clique em um Estado ou bolha para filtrar a praça</span>
+          </div>
+          <div class="map-legend">
+            <span><i class="legend-low"></i> Sem registro positivo</span>
+            <span><i class="legend-high"></i> Estados: concentração relativa</span>
+            <span><i class="legend-city"></i> Municípios: volume relativo</span>
+            <span><i class="legend-radius"></i> Raio selecionado</span>
+          </div>
+          <div id="map"></div>
+        </section>
+        <section class="map-side">
+          <h2>Oferta por região</h2>
+          <div id="regions"></div>
+          <h2>Modalidades em destaque</h2>
+          <div id="modality-bars"></div>
+          <h2>Distribuição por ticketeira</h2>
+          <div id="platforms"></div>
+        </section>
+      </div>
+
+      <section class="ev-card" style="margin-top:16px">
+        <h2>Radar de Lacunas por Praça (Oportunidades sem oferta anunciada)</h2>
+        <p style="margin-top:0;color:#94a3b8;font-size:0.86rem">Cruza as cidades ativas no recorte contra as 7 modalidades-chave para apontar espaços livres de agenda.</p>
+        <div class="ev-gaps-grid" id="market-gaps"></div>
+      </section>
+
+      <div class="ev-grid-2">
+        <section class="ev-card">
+          <h2>Calendário &amp; Sazonalidade mensal</h2>
+          <div id="calendar"></div>
+        </section>
+        <section class="ev-card">
+          <h2>Top Estados &amp; Cidades</h2>
+          <h3 style="font-size:0.9rem;color:#c4b5fd">Estados</h3>
+          <div id="states"></div>
+          <h3 style="font-size:0.9rem;color:#c4b5fd;margin-top:14px">Principais Cidades</h3>
+          <div id="cities"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ABA 2: CHOQUE DE DATAS & LOCAIS -->
+    <div class="ev-tab-panel" id="tab-concurrency" data-tab-panel="concurrency" hidden>
+      <section class="ev-clash-card" id="date-clash-simulator">
+        <h2 style="margin:0 0 4px">🔥 Verificador de Choque de Data &amp; Saturação de Praça</h2>
+        <p style="margin:0;color:#cbd5e1;font-size:0.86rem">Antes de reservar pauta ou fechar cachê, verifique instantaneamente se já existem shows anunciados na mesma data, na mesma semana ou no raio regional.</p>
+        <form class="ev-clash-form" id="clash-form">
+          <label>
+            Cidade / Município alvo
+            <input id="clash-city-search" placeholder="Digite a cidade (ex.: Curitiba)..." autocomplete="off"/>
+            <select id="clash-city-select" required><option value="">Selecione a cidade...</option></select>
+          </label>
+          <label>
+            Data pretendida
+            <input id="clash-date" type="date" required/>
+          </label>
+          <label>
+            Janela (± dias)
+            <input id="clash-window" type="number" min="0" max="60" value="7"/>
+          </label>
+          <label>
+            Raio regional (km)
+            <input id="clash-radius" type="number" min="0" max="500" value="80"/>
+          </label>
+          <button type="submit">Analisar Praça</button>
+        </form>
+        <div id="clash-result" hidden></div>
+      </section>
+
+      <section id="venues-concurrency-panel" class="ev-card">
+        <h2>Concorrência de datas &amp; Capacidade comprovada de locais</h2>
+        <p style="color:#94a3b8;font-size:0.86rem">Analise disputas de calendário na mesma cidade/data e a capacidade de locais com referência comprovada.</p>
+        <h3>Concorrência de datas por município</h3>
+        <div class="scroll" id="date-concurrency"></div>
+        <h3 style="margin-top:18px">Locais de eventos &amp; Capacidade comprovada</h3>
+        <div class="scroll" id="venue-capacities"></div>
+      </section>
+    </div>
+
+    <!-- ABA 3: ATRAÇÕES EM TURNÊ & MODALIDADES -->
+    <div class="ev-tab-panel" id="tab-artists" data-tab-panel="artists" hidden>
+      <section id="artists-panel" class="ev-card">
+        <h2>Ranking de artistas e atrações</h2>
+        <p style="color:#94a3b8;font-size:0.86rem">Apenas atrações identificadas pelas fontes. Atrações com selo <strong>★ Radar 360°</strong> abrem diretamente a ficha de inteligência do artista.</p>
+        <div class="scroll" id="artists"></div>
+        <h3 style="margin-top:18px">Recorrência de atrações por cidade</h3>
+        <p style="color:#94a3b8;font-size:0.84rem">Identifica quantas vezes cada atração retorna ao mesmo município e as respectivas datas observadas.</p>
+        <div class="scroll" id="artist-city-recurrence"></div>
+      </section>
+
+      <section id="ranking" class="ev-grid-2">
+        <div class="ev-card">
+          <h2>Ranking por modalidade</h2>
+          <div class="scroll" id="modalities"></div>
+          <h3 style="margin-top:16px">Submodalidades</h3>
+          <div id="submodalities"></div>
+        </div>
+        <div class="ev-card">
+          <h2>Modalidades por região</h2>
+          <div class="scroll" id="modality-regions"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ABA 4: CATÁLOGO & CENTRAL DE TICKETEIRAS -->
+    <div class="ev-tab-panel" id="tab-catalog" data-tab-panel="catalog" hidden>
+      <section id="catalog" class="ev-card">
+        <h2>Catálogo de eventos únicos (Deduplicado entre plataformas)</h2>
+        <div class="scroll" id="events"></div>
+        <div class="page-controls">
+          <button id="prev" type="button">Anterior</button>
+          <span id="page"></span>
+          <button id="next" type="button">Próxima</button>
+        </div>
+      </section>
+
+      <section class="ev-importer-box" id="ev-importer-section" style="margin-top:18px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+          <div>
+            <h2 style="margin:0 0 4px">⬆ Importador Rápido de Ticketeira (CSV ou JSON)</h2>
+            <p style="margin:0;color:#cbd5e1;font-size:0.84rem">Carregue exportações reais da Disk Ingressos, Sympla, Eventim, Blueticket, Uhuu ou qualquer bilheteria direto pelo navegador, com deduplicação automática e validação IBGE.</p>
+          </div>
+          <a class="ev-secondary-btn" href="/api/events/template.csv" download="modelo-ticketeiras-radar.csv">⬇ Baixar modelo CSV</a>
+        </div>
+        <form id="ev-import-form">
+          <div class="ev-importer-grid">
+            <label>Plataforma de origem
+              <select id="imp-platform" required></select>
+            </label>
+            <label>Data da observação
+              <input id="imp-observed-on" type="date" required/>
+            </label>
+            <label>Referência da fonte
+              <input id="imp-source" placeholder="Ex.: Exportação oficial Disk Ingressos" value="Importação oficial via painel"/>
+            </label>
+            <label>Arquivo CSV ou JSON (opcional)
+              <input id="imp-file" type="file" accept=".csv,.json,text/csv,application/json"/>
+            </label>
+          </div>
+          <label style="display:block;font-size:0.8rem;color:#cbd5e1;margin-bottom:4px">Ou cole o conteúdo CSV / JSON diretamente abaixo:</label>
+          <textarea id="imp-text" placeholder="platform,external_id,title,venue,city,uf,event_date,url,modality_id,artists,status,price_info"></textarea>
+          <div class="ev-importer-actions">
+            <button type="submit" id="imp-submit-btn">Importar e Deduplicar Lote</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;color:#cbd5e1">
+              <input id="imp-accept-changes" type="checkbox"/> Aceitar remarcações/alterações automaticamente
+            </label>
+            <span id="imp-msg" role="status" style="font-size:0.84rem"></span>
+          </div>
+        </form>
+      </section>
+
+      <section id="operations" class="ev-card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+          <div>
+            <h2 style="margin:0 0 4px">Central de sincronização &amp; Fontes</h2>
+            <p id="worker" style="margin:0;color:#94a3b8;font-size:0.84rem"></p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="refresh" class="ev-secondary-btn" type="button">↻ Atualizar central</button>
+            <button id="sync" type="button">⚡ Sincronizar fontes habilitadas</button>
+          </div>
+        </div>
+        <p id="sync-msg" role="status" style="font-size:0.85rem"></p>
+
+        <h3>Fontes com dados ou conectores ativos</h3>
+        <div class="scroll" id="sources"></div>
+
+        <details class="ev-inactive-sources" id="inactive-sources-wrap">
+          <summary id="inactive-sources-summary">Plataformas prontas para conectar (sem coleta automática habilitada)</summary>
+          <div class="scroll" id="inactive-sources" style="margin-top:8px"></div>
+        </details>
+
+        <h3 style="margin-top:18px">Alterações de anúncios para revisão (Remarcações / Mudanças de local ou data)</h3>
+        <div class="scroll" id="conflicts"></div>
+
+        <details class="ev-inactive-sources" style="margin-top:14px">
+          <summary>Coletas auxiliares e alertas técnicos</summary>
+          <div style="margin-top:10px">
+            <h4 style="margin:0 0 6px;font-size:0.86rem">Alertas de tendências e coleta</h4>
+            <div id="alerts"></div>
+            <h4 style="margin:12px 0 6px;font-size:0.86rem">Coletas de audiência regional</h4>
+            <div class="scroll" id="audience-jobs"></div>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="palette" id="command-palette" aria-labelledby="search-title">
+    <div class="palette-head">
+      <h2 id="search-title">Buscar no Radar</h2>
+      <button class="secondary-button" id="close-search" type="button" aria-label="Fechar pesquisa">Esc</button>
+    </div>
+    <label for="global-search">Artistas, modalidades, regiões e atalhos disponíveis</label>
+    <input id="global-search" type="search" value="" autocomplete="off"/>
+    <div class="palette-results" id="search-results"></div>
+  </dialog>
+</body>
+</html>

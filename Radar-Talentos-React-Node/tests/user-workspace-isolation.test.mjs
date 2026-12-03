@@ -155,7 +155,16 @@ test('Espaço Pessoal por Login: isolamento total de Watchlist, Pipeline, Listas
     const prefResA = await fetch(`${baseUrl}/api/profile/preferences`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: userA.cookie },
-      body: JSON.stringify({ experienceMode: 'advanced', defaultUf: 'PR', defaultNetwork: 'Instagram' })
+      body: JSON.stringify({
+        experienceMode: 'advanced',
+        defaultUf: 'PR',
+        defaultNetwork: 'Instagram',
+        extra: {
+          artistSearchHistory: [
+            { talentId: 'art-a', name: 'Artista Alpha', reachCompact: '1,2 mi', bestNet: 'Instagram', searchedAt: '2026-12-03T13:00:00.000Z' }
+          ]
+        }
+      })
     });
     assert.equal(prefResA.status, 200);
 
@@ -210,6 +219,8 @@ test('Espaço Pessoal por Login: isolamento total de Watchlist, Pipeline, Listas
 
     assert.equal(wsA.preferences.experienceMode, 'advanced');
     assert.equal(wsA.preferences.defaultUf, 'PR');
+    assert.equal(wsA.preferences.extra?.artistSearchHistory?.length, 1);
+    assert.equal(wsA.preferences.extra?.artistSearchHistory?.[0]?.name, 'Artista Alpha');
     assert.equal(wsA.counts.watchlist, 1);
     assert.equal(wsA.counts.shortlists, 1);
     assert.equal(wsA.counts.simulations, 1);
@@ -217,6 +228,7 @@ test('Espaço Pessoal por Login: isolamento total de Watchlist, Pipeline, Listas
     assert.equal(wsA.counts.savedViews, 1);
 
     assert.equal(wsB.preferences.experienceMode, 'simple');
+    assert.equal(wsB.preferences.extra?.artistSearchHistory?.length || 0, 0);
     assert.equal(wsB.counts.watchlist, 1);
     assert.equal(wsB.counts.shortlists, 0);
     assert.equal(wsB.counts.simulations, 0);

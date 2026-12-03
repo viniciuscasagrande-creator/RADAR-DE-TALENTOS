@@ -132,6 +132,30 @@
 .map-5media-delta.is-flat{color:#facc15}
 .map-5media-delta.is-none{color:#94a3b8}
 .map-5media-sub{display:block;font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-artist-ac-wrap{position:relative;display:flex;align-items:center;width:100%}
+.map-artist-ac-input{width:100%;height:32px;padding:4px 28px 4px 9px;border-radius:7px;border:1px solid rgba(168,85,247,.38);background:#120b24;color:#f8fafc;font-size:12px;font-weight:600;outline:none;transition:border-color .15s,box-shadow .15s}
+.map-artist-ac-input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.22)}
+.map-artist-ac-input::placeholder{color:#a5b4fc;font-weight:500}
+.map-artist-ac-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:20px;height:20px!important;min-height:20px!important;padding:0!important;border-radius:999px;border:1px solid rgba(148,163,184,.35)!important;background:rgba(30,20,52,.9)!important;color:#e2e8f0!important;font-size:10px!important;line-height:1!important;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.map-artist-ac-clear:hover{border-color:#f87171!important;color:#fff!important}
+.map-artist-ac-menu{position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:120;max-height:320px;overflow-y:auto;border-radius:10px;border:1px solid rgba(56,189,248,.48);background:#0d081c;box-shadow:0 16px 38px rgba(0,0,0,.78);padding:6px;display:flex;flex-direction:column;gap:3px}
+.map-artist-ac-menu[hidden]{display:none!important}
+.map-artist-ac-section{display:flex;align-items:center;justify-content:space-between;padding:4px 7px 2px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#7dd3fc}
+.map-artist-ac-sec-btn{height:auto!important;min-height:0!important;padding:1px 6px!important;border:0!important;background:transparent!important;color:#fca5a5!important;font-size:10px!important;font-weight:700;cursor:pointer}
+.map-artist-ac-sec-btn:hover{text-decoration:underline}
+.map-artist-ac-opt{height:auto!important;min-height:30px!important;width:100%;padding:6px 8px!important;border-radius:7px;border:1px solid transparent!important;background:transparent!important;color:#f1f5f9!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px;text-align:left;cursor:pointer;font-size:11.5px!important}
+.map-artist-ac-opt:hover,.map-artist-ac-opt.is-highlighted{background:rgba(124,58,237,.26)!important;border-color:rgba(168,85,247,.5)!important}
+.map-artist-ac-opt strong{font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-artist-ac-opt small{font-size:10.5px;color:#a5b4fc;white-space:nowrap;flex-shrink:0}
+.map-artist-ac-opt-rm{margin-left:4px;padding:0 5px;border-radius:5px;color:#94a3b8;font-size:11px;cursor:pointer}
+.map-artist-ac-opt-rm:hover{color:#fca5a5;background:rgba(239,68,68,.18)}
+.map-search-history-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:-4px 0 10px;padding:7px 10px;border-radius:10px;background:rgba(15,10,30,.82);border:1px solid rgba(168,85,247,.28)}
+.map-search-history-bar[hidden]{display:none!important}
+.map-search-history-lbl{font-size:10.5px;font-weight:800;color:#7dd3fc;text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+.map-search-history-chip{height:auto!important;min-height:24px!important;padding:3px 9px!important;border-radius:999px;border:1px solid rgba(168,85,247,.38)!important;background:rgba(88,28,135,.22)!important;color:#f3e8ff!important;font-size:11px!important;font-weight:600;display:inline-flex!important;align-items:center!important;gap:5px;cursor:pointer}
+.map-search-history-chip:hover,.map-search-history-chip.is-active{border-color:#38bdf8!important;background:rgba(2,132,199,.32)!important;color:#fff!important}
+.map-search-history-chip small{font-size:9.5px;color:#bae6fd;font-weight:700}
+.map-search-history-clear{margin-left:auto;height:auto!important;min-height:22px!important;padding:2px 8px!important;border-radius:6px;border:1px solid rgba(239,68,68,.35)!important;background:rgba(127,29,29,.22)!important;color:#fecaca!important;font-size:10px!important;font-weight:700;cursor:pointer}
 @media(max-width:1100px){.map-5media-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.map-top10-grid{grid-template-columns:1fr}.map-artist-trend-cols{grid-template-columns:1fr}.map-5media-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 

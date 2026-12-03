@@ -250,6 +250,7 @@ function searchOnChange(){
   const opt=field('talent').selectedOptions?.[0];
   $('artist-quick-search').value=field('talent').value&&opt?opt.textContent:'';
  }
+ if(typeof syncMapArtistInputFromSelection==='function')syncMapArtistInputFromSelection();
  search();
 }
 
@@ -297,23 +298,27 @@ async function applyQuickArtistSearch(){
  const starts=exact||opts.find(o=>normalize(o.textContent).startsWith(q));
  const tokens=q.split(/\s+/).filter(Boolean);
  const partial=starts||opts.find(o=>normalize(o.textContent).includes(q))||opts.find(o=>{const tn=normalize(o.textContent);return tokens.length>1&&tokens.every(t=>tn.includes(t));});
- if(partial){
-  field('talent').value=partial.value;
-  input.value=partial.textContent;
-  useArtistMapAutoMode();
-  const knownCross=typeof lastCrossItems!=='undefined'&&Array.isArray(lastCrossItems)?lastCrossItems.find(a=>a.id===partial.value):null;
-  if(knownCross&&knownCross.hasCollectedMetric===false){
-   $('message').textContent=`⏳ Coletando métricas verificadas para "${partial.textContent}"...`;
-   const pub=await ensureArtistMetricsCollected(partial.textContent,partial.value);
-   if(pub?.name)input.value=pub.name;
-   if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
-    window.dispatchEvent(new CustomEvent('radar:socket-event',{detail:{topic:'discovery.updated'}}));
+  if(partial){
+   field('talent').value=partial.value;
+   input.value=partial.textContent;
+   useArtistMapAutoMode();
+   const knownCross=typeof getAllMapArtists==='function'?getAllMapArtists().find(a=>a.id===partial.value):(typeof lastCrossItems!=='undefined'&&Array.isArray(lastCrossItems)?lastCrossItems.find(a=>a.id===partial.value):null);
+   if(typeof recordArtistSearchHistory==='function'){
+    recordArtistSearchHistory(knownCross||{id:partial.value,name:partial.textContent});
    }
+   if(typeof syncMapArtistInputFromSelection==='function')syncMapArtistInputFromSelection(partial.textContent,partial.value);
+   if(knownCross&&knownCross.hasCollectedMetric===false){
+    $('message').textContent=`⏳ Coletando métricas verificadas para "${partial.textContent}"...`;
+    const pub=await ensureArtistMetricsCollected(partial.textContent,partial.value);
+    if(pub?.name)input.value=pub.name;
+    if(typeof window!=='undefined'&&typeof CustomEvent==='function'){
+     window.dispatchEvent(new CustomEvent('radar:socket-event',{detail:{topic:'discovery.updated'}}));
+    }
+   }
+   notifyStudioQuickArtistSearch(input.value,partial.value,input.value);
+   search();
+   return;
   }
-  notifyStudioQuickArtistSearch(input.value,partial.value,input.value);
-  search();
-  return;
- }
  // A busca global não deve depender de um relatório regional já selecionado.
  try{
   const cp=new URLSearchParams({q:input.value.trim(),limit:'300'});
@@ -369,6 +374,8 @@ async function applyQuickArtistSearch(){
   field('talent').value=artist.id;
   input.value=artist.name;
   useArtistMapAutoMode();
+  if(typeof recordArtistSearchHistory==='function')recordArtistSearchHistory(artist);
+  if(typeof syncMapArtistInputFromSelection==='function')syncMapArtistInputFromSelection(artist.name,artist.id);
   notifyStudioQuickArtistSearch(artist.name,artist.id,artist.name);
   search();
  }catch(e){
@@ -377,6 +384,20 @@ async function applyQuickArtistSearch(){
 }
 $('artist-quick-btn')?.addEventListener('click',applyQuickArtistSearch);
 $('artist-quick-search')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyQuickArtistSearch();}});
+$('artist-quick-search')?.addEventListener('input',()=>{
+ const raw=$('artist-quick-search')?.value||'';
+ const mapInp=$('map-direct-artist-input');
+ const mapClr=$('map-direct-artist-clear');
+ if(mapInp&&document.activeElement!==mapInp){
+  mapInp.value=raw;
+  if(mapClr)mapClr.hidden=!raw.trim();
+ }
+ if(!raw.trim()&&field('talent')?.value){
+  field('talent').value='';
+  if($('map-direct-artist'))$('map-direct-artist').value='';
+  search(true);
+ }
+});
 $('artist-quick-search')?.addEventListener('change',()=>{
  const q=normalize($('artist-quick-search').value);
  if(!q&&field('talent').value){
@@ -852,25 +873,198 @@ function formatMapPalpableGrowth(pct){
 
 let mapTop10SortMode='cities'; // 'cities' | 'views'
 let mapCrossAutoFetchInFlight=false;
+let activeMapFollowersBand='100k_plus'; // Padrão Radar: >= 100 mil em qualquer mídia monitorada
+let fullMapArtistCatalog=[];
 
-function getEffectiveCrossItems(){
- if(Array.isArray(lastCrossItems)&&lastCrossItems.length)return lastCrossItems;
- if(typeof window!=='undefined'&&Array.isArray(window.__radarCrossItems)&&window.__radarCrossItems.length){
-  lastCrossItems=window.__radarCrossItems;
-  return lastCrossItems;
+const MAP_FOLLOWERS_BANDS={
+ '100k_plus':{label:'Acima de 100 mil (Regra Radar)',shortLabel:'Acima de 100 mil',min:100000,max:Infinity},
+ '100k_200k':{label:'100 mil até 200 mil',shortLabel:'100 mil – 200 mil',min:100000,max:200000},
+ '200k_500k':{label:'200 mil até 500 mil',shortLabel:'200 mil – 500 mil',min:200001,max:500000},
+ '500k_100m':{label:'500 mil até 100 milhões',shortLabel:'500 mil – 100 mi',min:500001,max:100000000},
+ 'all':{label:'Todos os portes (inclui < 100 mil)',shortLabel:'Todos os portes',min:0,max:Infinity}
+};
+
+function getArtistMaxMediaReach(artist){
+ let maxValue=0,bestNet='Instagram';
+ for(const net of ['Instagram','YouTube','Spotify','TikTok','Deezer']){
+  const v=Number(artist?.media?.[net]?.value||0);
+  if(v>maxValue){
+   maxValue=v;
+   bestNet=net;
+  }
  }
+ return {maxValue,bestNet};
+}
+
+function matchesFollowersBand(artist,bandKey=activeMapFollowersBand){
+ const band=MAP_FOLLOWERS_BANDS[bandKey]||MAP_FOLLOWERS_BANDS['100k_plus'];
+ if(bandKey==='all')return true;
+ const {maxValue}=getArtistMaxMediaReach(artist);
+ return maxValue>=band.min&&maxValue<=band.max;
+}
+
+function getAllMapArtists(){
+ if(typeof window!=='undefined'&&Array.isArray(window.__radarCrossItems)&&window.__radarCrossItems.length>=fullMapArtistCatalog.length){
+  fullMapArtistCatalog=window.__radarCrossItems;
+ }
+ if(Array.isArray(lastCrossItems)&&lastCrossItems.length>fullMapArtistCatalog.length){
+  fullMapArtistCatalog=lastCrossItems;
+ }
+ if(fullMapArtistCatalog.length)return fullMapArtistCatalog;
+ if(Array.isArray(lastCrossItems)&&lastCrossItems.length)return lastCrossItems;
  return [];
 }
 
+function getEffectiveCrossItems(applyBand=true){
+ const base=getAllMapArtists().length?getAllMapArtists():(Array.isArray(lastCrossItems)?lastCrossItems:[]);
+ if(!applyBand||!base.length)return base;
+ return base.filter(a=>matchesFollowersBand(a,activeMapFollowersBand));
+}
+
+// Histórico salvo de buscas de artistas (vinculado ao perfil de login + cache local instantâneo)
+const MAP_SEARCH_HISTORY_LS_KEY='radar_artist_search_history_v1';
+let mapArtistSearchHistory=[];
+try{
+ const rawHist=localStorage.getItem(MAP_SEARCH_HISTORY_LS_KEY);
+ const parsedHist=rawHist?JSON.parse(rawHist):[];
+ if(Array.isArray(parsedHist))mapArtistSearchHistory=parsedHist.slice(0,15);
+}catch{}
+
+function persistArtistSearchHistory(){
+ try{localStorage.setItem(MAP_SEARCH_HISTORY_LS_KEY,JSON.stringify(mapArtistSearchHistory));}catch{}
+ if(window.RadarUserWorkspace?.savePreferences){
+  window.RadarUserWorkspace.savePreferences({extra:{artistSearchHistory:mapArtistSearchHistory}});
+ }else{
+  fetch('/api/profile/preferences',{
+   method:'PUT',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({extra:{artistSearchHistory:mapArtistSearchHistory}})
+  }).catch(()=>{});
+ }
+}
+
+function hydrateArtistSearchHistoryFromProfile(prefs){
+ const remote=prefs?.extra?.artistSearchHistory;
+ if(Array.isArray(remote)){
+  mapArtistSearchHistory=remote.filter(x=>x&&x.name).slice(0,15);
+  try{localStorage.setItem(MAP_SEARCH_HISTORY_LS_KEY,JSON.stringify(mapArtistSearchHistory));}catch{}
+  renderMapSearchHistoryBar();
+ }
+}
+
+function recordArtistSearchHistory(artistOrObj){
+ const name=String(artistOrObj?.name||'').trim();
+ if(!name)return;
+ const talentId=String(artistOrObj?.id||artistOrObj?.talentId||'').trim();
+ const reachInfo=artistOrObj?.media?getArtistMaxMediaReach(artistOrObj):{maxValue:0,bestNet:artistOrObj?.bestNet||''};
+ const reachCompact=artistOrObj?.reachCompact||(reachInfo.maxValue>0?formatMapCompactNumber(reachInfo.maxValue):'');
+ const bestNet=artistOrObj?.bestNet||(reachInfo.maxValue>0?reachInfo.bestNet:'');
+ const keyNorm=normalize(name);
+ mapArtistSearchHistory=[
+  {talentId,name,reachCompact,bestNet,searchedAt:new Date().toISOString()},
+  ...mapArtistSearchHistory.filter(item=>(talentId&&item.talentId?item.talentId!==talentId:normalize(item.name)!==keyNorm))
+ ].slice(0,15);
+ persistArtistSearchHistory();
+ renderMapSearchHistoryBar();
+}
+
+function removeArtistSearchHistoryItem(talentId,name){
+ const keyNorm=normalize(name||'');
+ mapArtistSearchHistory=mapArtistSearchHistory.filter(item=>!(talentId&&item.talentId===talentId)&&normalize(item.name)!==keyNorm);
+ persistArtistSearchHistory();
+ renderMapSearchHistoryBar();
+}
+
+function clearArtistSearchHistory(){
+ mapArtistSearchHistory=[];
+ persistArtistSearchHistory();
+ renderMapSearchHistoryBar();
+}
+
+function selectMapArtistByObj(artistObj,{recordHistory=true,notifyStudio=true}={}){
+ const id=artistObj?.id||artistObj?.talentId||'';
+ const name=artistObj?.name||'';
+ if(id&&![...field('talent').options].some(o=>o.value===id)){
+  field('talent').add(new Option(name||id,id));
+ }
+ field('talent').value=id;
+ if($('map-direct-artist'))$('map-direct-artist').value=id;
+ if($('map-direct-artist-input'))$('map-direct-artist-input').value=name;
+ if($('map-direct-artist-clear'))$('map-direct-artist-clear').hidden=!name;
+ if($('artist-quick-search'))$('artist-quick-search').value=name;
+ if(id&&recordHistory)recordArtistSearchHistory(artistObj);
+ if(id&&notifyStudio&&typeof window.selectRadarStudioArtist==='function'){
+  window.selectRadarStudioArtist(id,false);
+ }
+ if(!id&&notifyStudio){
+  notifyStudioQuickArtistSearch('','','');
+ }
+ useArtistMapAutoMode();
+ renderMapSearchHistoryBar();
+ search(true);
+}
+
+function syncMapArtistInputFromSelection(explicitName=null,explicitId=null){
+ const id=explicitId!==null?explicitId:(field('talent')?.value||'');
+ const all=getAllMapArtists();
+ const found=id?all.find(a=>String(a.id)===String(id)):null;
+ const name=explicitName!==null?explicitName:(found?.name||$('artist-quick-search')?.value?.trim()||'');
+ if($('map-direct-artist'))$('map-direct-artist').value=id;
+ const inp=$('map-direct-artist-input');
+ if(inp&&document.activeElement!==inp)inp.value=id?name:'';
+ if($('map-direct-artist-clear'))$('map-direct-artist-clear').hidden=!(id||inp?.value?.trim());
+ renderMapSearchHistoryBar();
+}
+
+function renderMapSearchHistoryBar(){
+ const bar=$('map-search-history-bar');
+ if(!bar)return;
+ bar.replaceChildren();
+ if(!mapArtistSearchHistory.length){
+  bar.hidden=true;
+  return;
+ }
+ bar.hidden=false;
+ const activeId=field('talent')?.value||'';
+ bar.append(el('span','🕒 Buscas salvas:'));
+ bar.firstChild.className='map-search-history-lbl';
+ for(const item of mapArtistSearchHistory.slice(0,8)){
+  const chip=el('button','');
+  chip.type='button';
+  chip.className=`map-search-history-chip${activeId&&item.talentId===activeId?' is-active':''}`;
+  chip.append(el('span',item.name));
+  if(item.reachCompact)chip.append(el('small',`${item.reachCompact}${item.bestNet?' · '+item.bestNet:''}`));
+  chip.title=`Reaplicar busca salva de ${item.name} no mapa`;
+  chip.addEventListener('click',()=>{
+   const full=getAllMapArtists().find(a=>a.id===item.talentId||normalize(a.name)===normalize(item.name));
+   if(full){
+    selectMapArtistByObj(full,{recordHistory:true,notifyStudio:true});
+   }else if($('artist-quick-search')){
+    $('artist-quick-search').value=item.name;
+    applyQuickArtistSearch();
+   }
+  });
+  bar.append(chip);
+ }
+ const clrBtn=el('button','Limpar histórico');
+ clrBtn.type='button';
+ clrBtn.className='map-search-history-clear';
+ clrBtn.addEventListener('click',clearArtistSearchHistory);
+ bar.append(clrBtn);
+}
+
 function getFocusedMapArtist(){
- const items=getEffectiveCrossItems();
+ const allItems=getAllMapArtists();
  const selectedId=field('talent')?.value||'';
  if(selectedId){
-  return items.find(a=>String(a.id)===String(selectedId))||null;
+  return allItems.find(a=>String(a.id)===String(selectedId))||null;
  }
- const qRaw=$('artist-quick-search')?.value?.trim()||'';
- if(qRaw&&qRaw.length>=2&&items.length===1){
-  return items[0];
+ const qRaw=($('map-direct-artist-input')?.value||$('artist-quick-search')?.value||'').trim();
+ if(qRaw&&qRaw.length>=2){
+  const qn=normalize(qRaw);
+  const exact=allItems.find(a=>normalize(a.name)===qn);
+  if(exact)return exact;
+  if(lastCrossItems.length===1&&normalize(lastCrossItems[0].name).includes(qn))return lastCrossItems[0];
  }
  return null;
 }
@@ -1254,7 +1448,7 @@ function ensureMapDirectControls(){
   bar=el('div');
   bar.id='map-direct-controls';
   bar.style.display='grid';
-  bar.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,185px),1fr))';
+  bar.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,172px),1fr))';
   bar.style.gap='10px';
   bar.style.margin='10px 0 12px';
   bar.style.padding='12px';
@@ -1262,14 +1456,15 @@ function ensureMapDirectControls(){
   bar.style.background='rgba(17,11,31,0.9)';
   bar.style.border='1.5px solid rgba(0,240,255,0.38)';
 
-  const mkCard=(lblText,ctrl)=>{
-   const c=el('label');
+  const mkCard=(lblText,ctrl,asDiv=false)=>{
+   const c=el(asDiv?'div':'label');
    c.className='filter-card';
    c.style.display='flex';
    c.style.flexDirection='column';
    c.style.gap='4px';
    c.style.padding='7px 10px';
    c.style.height='auto';
+   c.style.overflow='visible';
    const sp=el('span',lblText);
    sp.className='filter-label';
    sp.style.fontSize='10.5px';
@@ -1280,19 +1475,229 @@ function ensureMapDirectControls(){
    return c;
   };
 
-  const artSel=el('select');
-  artSel.id='map-direct-artist';
-  artSel.setAttribute('aria-label','Artista analisado no mapa');
-  artSel.addEventListener('change',()=>{
-   field('talent').value=artSel.value;
-   const found=(lastCrossItems||[]).find(a=>a.id===artSel.value);
-   if($('artist-quick-search'))$('artist-quick-search').value=found?found.name:'';
-   if(artSel.value&&typeof window.selectRadarStudioArtist==='function'){
-    window.selectRadarStudioArtist(artSel.value,false);
-   }
-   useArtistMapAutoMode();
-   search(true);
+  // 1. Filtro de Faixa de Seguidores (padrão: Acima de 100 mil pela regra estabelecida do Radar)
+  const bandSel=el('select');
+  bandSel.id='map-direct-followers-band';
+  bandSel.setAttribute('aria-label','Faixa de seguidores no Radar');
+  for(const [bKey,bMeta] of Object.entries(MAP_FOLLOWERS_BANDS)){
+   bandSel.append(new Option(bKey==='100k_plus'?`★ ${bMeta.label}`:bMeta.label,bKey));
+  }
+  bandSel.value=activeMapFollowersBand;
+  bandSel.addEventListener('change',()=>{
+   activeMapFollowersBand=bandSel.value||'100k_plus';
+   if(lastMapPayload)map(lastMapPayload);
+   else search(true);
   });
+
+  // 2. Modo / Artista no Mapa com Autocomplete + Autopreenchimento pela busca superior + Histórico salvo
+  const artHidden=el('input');
+  artHidden.type='hidden';
+  artHidden.id='map-direct-artist';
+
+  const acWrap=el('div');
+  acWrap.className='map-artist-ac-wrap';
+  const artInput=el('input');
+  artInput.type='text';
+  artInput.id='map-direct-artist-input';
+  artInput.className='map-artist-ac-input';
+  artInput.autocomplete='off';
+  artInput.placeholder='🌐 Descoberta (digite um artista...)';
+  artInput.setAttribute('aria-label','Modo ou artista no mapa (autocomplete e histórico)');
+
+  const artClear=el('button','✕');
+  artClear.type='button';
+  artClear.id='map-direct-artist-clear';
+  artClear.className='map-artist-ac-clear';
+  artClear.title='Voltar ao Modo Descoberta Automática';
+  artClear.hidden=true;
+
+  const acMenu=el('div');
+  acMenu.id='map-artist-autocomplete-menu';
+  acMenu.className='map-artist-ac-menu';
+  acMenu.hidden=true;
+
+  let acHighlightIdx=-1;
+  let acCurrentOptions=[];
+
+  const closeAcMenu=()=>{
+   acMenu.hidden=true;
+   acHighlightIdx=-1;
+  };
+
+  const renderAcMenu=()=>{
+   acMenu.replaceChildren();
+   acCurrentOptions=[];
+   acHighlightIdx=-1;
+   const rawQ=artInput.value.trim();
+   const qNorm=normalize(rawQ);
+   const allArtists=getAllMapArtists();
+   const bandArtists=getEffectiveCrossItems(true);
+
+   const addSection=(title,actionLabel=null,onAction=null)=>{
+    const sec=el('div');sec.className='map-artist-ac-section';
+    sec.append(el('span',title));
+    if(actionLabel&&onAction){
+     const ab=el('button',actionLabel);ab.type='button';ab.className='map-artist-ac-sec-btn';
+     ab.addEventListener('mousedown',e=>{e.preventDefault();onAction();renderAcMenu();});
+     sec.append(ab);
+    }
+    acMenu.append(sec);
+   };
+
+   const addOption=({label,sub,onPick,onRemove=null})=>{
+    const optBtn=el('button','');
+    optBtn.type='button';
+    optBtn.className='map-artist-ac-opt';
+    const strong=el('strong',label);
+    const rightWrap=el('div');
+    rightWrap.style.display='flex';
+    rightWrap.style.alignItems='center';
+    rightWrap.style.gap='4px';
+    if(sub)rightWrap.append(el('small',sub));
+    if(onRemove){
+     const rm=el('span','×');
+     rm.className='map-artist-ac-opt-rm';
+     rm.title='Remover do histórico';
+     rm.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();onRemove();renderAcMenu();});
+     rightWrap.append(rm);
+    }
+    optBtn.append(strong,rightWrap);
+    optBtn.addEventListener('mousedown',e=>{
+     e.preventDefault();
+     onPick();
+     closeAcMenu();
+    });
+    acCurrentOptions.push({el:optBtn,onPick});
+    acMenu.append(optBtn);
+   };
+
+   if(!qNorm){
+    // Sem texto: mostra Histórico Salvo + Modo Descoberta + Destaques da Faixa
+    if(mapArtistSearchHistory.length){
+     addSection('🕒 Histórico salvo de buscas','Limpar',clearArtistSearchHistory);
+     for(const h of mapArtistSearchHistory.slice(0,6)){
+      addOption({
+       label:h.name,
+       sub:h.reachCompact?`${h.reachCompact}${h.bestNet?' · '+h.bestNet:''}`:'Busca recente',
+       onPick:()=>{
+        const full=allArtists.find(a=>a.id===h.talentId||normalize(a.name)===normalize(h.name));
+        if(full)selectMapArtistByObj(full,{recordHistory:true,notifyStudio:true});
+        else if($('artist-quick-search')){$('artist-quick-search').value=h.name;applyQuickArtistSearch();}
+       },
+       onRemove:()=>removeArtistSearchHistoryItem(h.talentId,h.name)
+      });
+     }
+    }
+    addSection('🌐 Visão Geral do Mapa');
+    addOption({
+     label:'🌐 Modo Descoberta Automática',
+     sub:`Faixa: ${MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.shortLabel||'Acima de 100 mil'}`,
+     onPick:()=>selectMapArtistByObj({id:'',name:''},{recordHistory:false,notifyStudio:true})
+    });
+    const topBand=[...bandArtists]
+     .map(a=>({a,...getArtistMaxMediaReach(a)}))
+     .sort((x,y)=>y.maxValue-x.maxValue)
+     .slice(0,8);
+    if(topBand.length){
+     addSection(`★ Destaques (${MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.shortLabel||'100k+'})`);
+     for(const item of topBand){
+      addOption({
+       label:item.a.name,
+       sub:`${formatMapCompactNumber(item.maxValue)} · ${item.bestNet}`,
+       onPick:()=>selectMapArtistByObj(item.a,{recordHistory:true,notifyStudio:true})
+      });
+     }
+    }
+   }else{
+    // Autocomplete inteligente: nome, categoria ou @handle nas 5 mídias (priorizando faixa ativa)
+    const matchScore=a=>{
+     const n=normalize(a.name||'');
+     const handles=['Instagram','TikTok','YouTube','Spotify','Deezer'].map(net=>normalize(a.media?.[net]?.url||'')).join(' ');
+     const qClean=qNorm.replace(/^@/,'');
+     if(n===qClean)return 100;
+     if(n.startsWith(qClean))return 80;
+     if(n.includes(qClean))return 60;
+     if(qClean.length>=2&&handles.includes(qClean))return 55;
+     const tokens=qClean.split(/\s+/).filter(Boolean);
+     if(tokens.length>1&&tokens.every(t=>n.includes(t)))return 50;
+     return 0;
+    };
+    const inBandSet=new Set(bandArtists.map(a=>a.id));
+    const matches=allArtists
+     .map(a=>{const sc=matchScore(a);return sc>0?{a,sc,inBand:inBandSet.has(a.id),...getArtistMaxMediaReach(a)}:null;})
+     .filter(Boolean)
+     .sort((x,y)=>(Number(y.inBand)-Number(x.inBand))||(y.sc-x.sc)||(y.maxValue-x.maxValue))
+     .slice(0,10);
+
+    if(matches.length){
+     addSection(`🎯 Sugestões para "${rawQ}" (${matches.length})`);
+     for(const m of matches){
+      addOption({
+       label:m.a.name,
+       sub:`${m.maxValue>0?formatMapCompactNumber(m.maxValue)+' · '+m.bestNet:'Cadastrado'}${m.inBand?'':' · Outra faixa'}`,
+       onPick:()=>selectMapArtistByObj(m.a,{recordHistory:true,notifyStudio:true})
+      });
+     }
+    }else{
+     addSection(`Nenhum artista local para "${rawQ}"`);
+     addOption({
+      label:`🔎 Buscar "${rawQ}" no Radar Global`,
+      sub:'Enter',
+      onPick:()=>{
+       if($('artist-quick-search'))$('artist-quick-search').value=rawQ;
+       applyQuickArtistSearch();
+      }
+     });
+    }
+   }
+   acMenu.hidden=acCurrentOptions.length===0;
+  };
+
+  artInput.addEventListener('focus',()=>{renderAcMenu();});
+  artInput.addEventListener('input',()=>{
+   artClear.hidden=!artInput.value.trim();
+   renderAcMenu();
+   if(!artInput.value.trim()&&field('talent')?.value){
+    selectMapArtistByObj({id:'',name:''},{recordHistory:false,notifyStudio:true});
+   }
+  });
+  artInput.addEventListener('keydown',e=>{
+   if(e.key==='ArrowDown'){
+    e.preventDefault();
+    if(acMenu.hidden)renderAcMenu();
+    if(!acCurrentOptions.length)return;
+    acHighlightIdx=(acHighlightIdx+1)%acCurrentOptions.length;
+    acCurrentOptions.forEach((o,i)=>o.el.classList.toggle('is-highlighted',i===acHighlightIdx));
+    acCurrentOptions[acHighlightIdx].el.scrollIntoView({block:'nearest'});
+   }else if(e.key==='ArrowUp'){
+    e.preventDefault();
+    if(!acCurrentOptions.length)return;
+    acHighlightIdx=(acHighlightIdx-1+acCurrentOptions.length)%acCurrentOptions.length;
+    acCurrentOptions.forEach((o,i)=>o.el.classList.toggle('is-highlighted',i===acHighlightIdx));
+    acCurrentOptions[acHighlightIdx].el.scrollIntoView({block:'nearest'});
+   }else if(e.key==='Enter'){
+    e.preventDefault();
+    if(acHighlightIdx>=0&&acCurrentOptions[acHighlightIdx]){
+     acCurrentOptions[acHighlightIdx].onPick();
+     closeAcMenu();
+    }else if(acCurrentOptions[0]&&artInput.value.trim()){
+     acCurrentOptions[0].onPick();
+     closeAcMenu();
+    }else if(!artInput.value.trim()){
+     selectMapArtistByObj({id:'',name:''},{recordHistory:false,notifyStudio:true});
+     closeAcMenu();
+    }
+   }else if(e.key==='Escape'){
+    closeAcMenu();
+   }
+  });
+  artInput.addEventListener('blur',()=>{setTimeout(closeAcMenu,140);});
+  artClear.addEventListener('click',()=>{
+   selectMapArtistByObj({id:'',name:''},{recordHistory:false,notifyStudio:true});
+   artInput.focus();
+  });
+
+  acWrap.append(artHidden,artInput,artClear,acMenu);
 
   const ufNames={
    AC:'AC - Acre',AL:'AL - Alagoas',AM:'AM - Amazonas',AP:'AP - Amapá',BA:'BA - Bahia',CE:'CE - Ceará',
@@ -1419,34 +1824,45 @@ function ensureMapDirectControls(){
   });
 
   bar.append(
-   mkCard('1. Modo / Artista no Mapa',artSel),
-   mkCard('2. Plataforma Digital',platSel),
-   mkCard('3. Estado (UF)',ufSel),
-   mkCard('4. Cidade / Município',citySel),
-   mkCard('5. Raio em km (Abrangência)',radSel)
+   mkCard('1. Faixa de Seguidores',bandSel),
+   mkCard('2. Modo / Artista no Mapa',acWrap,true),
+   mkCard('3. Plataforma Digital',platSel),
+   mkCard('4. Estado (UF)',ufSel),
+   mkCard('5. Cidade / Município',citySel),
+   mkCard('6. Raio em km (Abrangência)',radSel)
   );
+  const histBar=el('div');
+  histBar.id='map-search-history-bar';
+  histBar.className='map-search-history-bar';
+  histBar.hidden=true;
+
   const head=geoSec.querySelector('.map-panel-head');
-  if(head)head.after(bar);
-  else geoSec.prepend(bar);
+  if(head){
+   head.after(bar);
+   bar.after(histBar);
+  }else{
+   geoSec.prepend(bar);
+   bar.after(histBar);
+  }
  }
 
- // Sincroniza as opções e valores atuais dos 4 seletores diretos do mapa
- const artSel=$('map-direct-artist');
- if(artSel){
-  const curTalent=field('talent')?.value||'';
-  const artistsList=lastCrossItems||[];
-  if(artSel.options.length<=1&&artistsList.length){
-   artSel.replaceChildren(new Option('🌐 Modo Descoberta Automática (Todos os artistas em aceleração)',''));
-   for(const a of artistsList){
-    artSel.append(new Option(a.hasCollectedMetric?`★ ${a.name}`:a.name,a.id));
-   }
+ // Atualiza contagens dinâmicas nas opções da faixa de seguidores
+ const bandSel=$('map-direct-followers-band');
+ const allForCount=getAllMapArtists();
+ if(bandSel&&allForCount.length){
+  for(const opt of bandSel.options){
+   const bKey=opt.value;
+   const bMeta=MAP_FOLLOWERS_BANDS[bKey];
+   if(!bMeta)continue;
+   const cnt=allForCount.filter(a=>matchesFollowersBand(a,bKey)).length;
+   opt.textContent=`${bKey==='100k_plus'?'★ ':''}${bMeta.label} (${cnt})`;
   }
-  if(curTalent&&![...artSel.options].some(o=>o.value===curTalent)){
-   const f=artistsList.find(a=>a.id===curTalent);
-   if(f)artSel.append(new Option(`★ ${f.name}`,f.id));
-  }
-  artSel.value=curTalent;
+  bandSel.value=activeMapFollowersBand;
  }
+
+ // Sincroniza campo MODO / ARTISTA NO MAPA com a seleção atual e a busca superior
+ syncMapArtistInputFromSelection();
+ renderMapSearchHistoryBar();
 
  const ufSel=$('map-direct-uf');
  const curUf=field('uf')?.value||'';
@@ -1839,10 +2255,8 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
   clearBtn.type='button';
   clearBtn.className='map-top10-tab';
   clearBtn.addEventListener('click',()=>{
-   field('talent').value='';
-   if($('artist-quick-search'))$('artist-quick-search').value='';
    activeMapIndexFilter='all';
-   search(true);
+   selectMapArtistByObj({id:'',name:''},{recordHistory:false,notifyStudio:true});
   });
   aHead.append(aLeft,clearBtn);
   aBox.append(aHead);
@@ -2004,8 +2418,9 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  head.className='map-top10-head';
  const titleWrap=el('div');
  titleWrap.className='map-top10-title';
- const h3=el('h3',`🏆 Top 10 Artistas em Destaque nas Cidades (${scopeLabel}${filterPlat?` · ${filterPlat}`:''})`);
- const sub=el('small','Sinaliza quem mais aparece nas praças e os mais visualizados no filtro ativo · Clique em qualquer artista para ver no mapa onde ele está em ascensão, estável ou em baixa');
+ const bandShort=MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.shortLabel||'Acima de 100 mil';
+ const h3=el('h3',`🏆 Top 10 Artistas em Destaque nas Cidades (${scopeLabel} · ${bandShort}${filterPlat?` · ${filterPlat}`:''})`);
+ const sub=el('small','Regra Radar: exibe primeiro artistas com ≥ 100 mil em qualquer mídia monitorada (mantendo todas as mídias) · Clique em qualquer artista para ver no mapa onde ele está em ascensão, estável ou em baixa');
  titleWrap.append(h3,sub);
 
  const ctrlWrap=el('div');
@@ -2089,7 +2504,7 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  }
 
  if(!top10.length){
-  panel.append(el('small','Nenhum artista com métricas coletadas no filtro atual.'));
+  panel.append(el('small',`Nenhum artista encontrado na faixa "${MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.label||''}" no recorte atual. Altere o filtro "1. Faixa de Seguidores" acima para ampliar.`));
   return;
  }
 
@@ -2128,16 +2543,12 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
 
   rowBtn.append(left,right);
   rowBtn.addEventListener('click',()=>{
+   activeMapIndexFilter='all';
    if(isAct){
-    field('talent').value='';
-    if($('artist-quick-search'))$('artist-quick-search').value='';
-    activeMapIndexFilter='all';
+    selectMapArtistByObj({id:'',name:''},{recordHistory:false,notifyStudio:true});
    }else{
-    field('talent').value=item.artist.id;
-    if($('artist-quick-search'))$('artist-quick-search').value=item.artist.name;
-    activeMapIndexFilter='all';
+    selectMapArtistByObj(item.artist,{recordHistory:true,notifyStudio:true});
    }
-   search(true);
   });
   grid.append(rowBtn);
  });
@@ -3602,6 +4013,9 @@ async function search(keepPage=false){
    }
    categoryCards(categoryCatalog,'Cadastro nacional de talentos — indicadores consolidados das 4 mídias e presença territorial',catalogTotal);
    lastCrossItems=cross.items||[];
+   if(cross.items?.length&&!field('talent')?.value&&!field('category')?.value&&!qInput){
+    fullMapArtistCatalog=cross.items;
+   }
    if(cross.items?.length&&!field('category')?.value&&!qInput){
     options(field('talent'),cross.items.map(t=>({id:t.id,name:t.name})),'Todos com dados');
     const dl=$('talent-datalist');
@@ -4655,7 +5069,22 @@ for(const btn of document.querySelectorAll('.win-switch[data-evo-days]')){
 }
 form.addEventListener('submit',e=>{e.preventDefault();search()});field('network').addEventListener('change',networkChanged);field('report').addEventListener('change',reportChanged);field('days').addEventListener('change',metricChanged);field('metric').addEventListener('change',metricChanged);$('radius-slider').addEventListener('input',()=>{const v=Number($('radius-slider').value);field('radius').value=v>0?String(v):'';});field('radius').addEventListener('input',()=>{const v=Number(field('radius').value);$('radius-slider').value=Number.isFinite(v)&&v>0?String(v):'0';});$('reload').addEventListener('click',()=>loadReports().catch(e=>$('message').textContent=e.message));$('prev').addEventListener('click',()=>{offset=Math.max(0,offset-100);search(true)});$('next').addEventListener('click',()=>{if(offset+100<total){offset+=100;search(true)}});
 window.addEventListener('radar:socket-event',ev=>{const t=ev?.detail?.topic||'';if(t==='discovery.updated'||t==='operations.sync_completed'){search(true);}});
-window.addEventListener('radar:cross-items-ready',()=>{if(!lastCrossItems.length&&Array.isArray(window.__radarCrossItems)&&window.__radarCrossItems.length){lastCrossItems=window.__radarCrossItems;if(lastMapPayload)map(lastMapPayload);}});
+window.addEventListener('radar:cross-items-ready',()=>{
+ if(Array.isArray(window.__radarCrossItems)&&window.__radarCrossItems.length){
+  fullMapArtistCatalog=window.__radarCrossItems;
+  if(!lastCrossItems.length)lastCrossItems=window.__radarCrossItems;
+  if(lastMapPayload)map(lastMapPayload);
+ }
+});
+window.addEventListener('radar:workspace-loaded',ev=>{
+ hydrateArtistSearchHistoryFromProfile(ev?.detail?.preferences);
+});
+window.addEventListener('radar:workspace-preferences-updated',ev=>{
+ hydrateArtistSearchHistoryFromProfile(ev?.detail);
+});
+if(window.RadarUserWorkspace?.getPreferences?.()){
+ hydrateArtistSearchHistoryFromProfile(window.RadarUserWorkspace.getPreferences());
+}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')search(true);});
 setInterval(()=>{if(document.visibilityState==='visible')search(true);},60000);
 (async()=>{

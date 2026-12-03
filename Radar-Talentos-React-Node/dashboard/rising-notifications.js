@@ -536,7 +536,7 @@
  checkAuthSession();
  if(!window.RadarUserWorkspace&&!document.querySelector('script[src^="/user-workspace.js"]')){
   const wsScript=document.createElement('script');
-  wsScript.src='/user-workspace.js?v=1';
+  wsScript.src='/user-workspace.js?v=2';
   wsScript.defer=true;
   document.head.append(wsScript);
  }

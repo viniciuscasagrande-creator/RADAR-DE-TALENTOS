@@ -612,6 +612,50 @@
     }
     body.append(viewsCard);
 
+    // 2.5 Histórico Salvo de Buscas de Artistas (sincronizado com o Mapa e Busca Superior)
+    const histItems = Array.isArray(prefs?.extra?.artistSearchHistory) ? prefs.extra.artistSearchHistory : [];
+    const histCard = el('div', 'rws-card');
+    const histHead = el('div', 'rws-row');
+    histHead.append(el('div', 'rws-title', `🕒 Histórico Salvo de Buscas (${histItems.length})`));
+    if (histItems.length) {
+      const clrHistBtn = el('button', 'rws-btn danger', 'Limpar histórico');
+      clrHistBtn.type = 'button';
+      clrHistBtn.addEventListener('click', async () => {
+        try {
+          await savePreferences({ extra: { artistSearchHistory: [] } });
+          try { localStorage.setItem('radar_artist_search_history_v1', '[]'); } catch {}
+          window.dispatchEvent(new CustomEvent('radar:workspace-preferences-updated', { detail: { ...(workspaceData?.preferences || {}), extra: { ...(workspaceData?.preferences?.extra || {}), artistSearchHistory: [] } } }));
+          showToast('Histórico de buscas limpo.');
+          await refreshWorkspace(true);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      histHead.append(clrHistBtn);
+    }
+    histCard.append(histHead);
+    if (!histItems.length) {
+      histCard.append(el('div', 'rws-sub', 'Suas buscas de artistas (no topo da página ou no Mapa Territorial) ficarão salvas automaticamente aqui no seu perfil.'));
+    } else {
+      for (const h of histItems) {
+        const hr = el('div', 'rws-row');
+        hr.style.padding = '5px 8px';
+        hr.style.borderRadius = '8px';
+        hr.style.background = 'rgba(255,255,255,.03)';
+        const hInfo = el('div');
+        hInfo.append(
+          el('strong', null, h.name),
+          el('div', 'rws-sub', [h.reachCompact ? `${h.reachCompact}${h.bestNet ? ' · ' + h.bestNet : ''}` : null, h.searchedAt ? `Buscado em ${fmtDate(h.searchedAt)}` : null].filter(Boolean).join(' · '))
+        );
+        const hBtn = el('button', 'rws-btn', '↗ Abrir');
+        hBtn.type = 'button';
+        hBtn.addEventListener('click', () => openArtistInRadar(h.talentId));
+        hr.append(hInfo, hBtn);
+        histCard.append(hr);
+      }
+    }
+    body.append(histCard);
+
     // 3. Meus Acessos & Permissões do Perfil
     const accCard = el('div', 'rws-card');
     const accHead = el('div', 'rws-row');

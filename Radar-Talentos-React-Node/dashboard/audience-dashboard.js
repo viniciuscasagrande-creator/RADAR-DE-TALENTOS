@@ -915,8 +915,67 @@ function getAllMapArtists(){
  return [];
 }
 
+let mapBandManuallyChosen=false;
+
+function mapStudioPresetToBand(presets=[]){
+ if(!Array.isArray(presets)||!presets.length)return null;
+ if(presets.length>1)return '100k_plus';
+ const p=presets[0];
+ if(p==='100k_plus')return '100k_plus';
+ if(p==='100k_200k')return '100k_200k';
+ if(p==='200k_400k'||p==='200k_500k')return '200k_500k';
+ if(p==='500k_10m'||p==='500k_100m')return '500k_100m';
+ if(p==='all')return 'all';
+ return null;
+}
+
+function getCategoryFilteredArtists(){
+ const all=getAllMapArtists();
+ const studio=typeof window!=='undefined'?window.__radarStudioFiltered:null;
+ const catName=studio?.meta?.categoryName||'';
+ const catId=studio?.meta?.categoryId||field('category')?.value||'';
+ const activeNets=Array.isArray(studio?.meta?.activeNets)&&studio.meta.activeNets.length<5?studio.meta.activeNets:null;
+ const filterPlat=$('map-direct-platform')?.value||'';
+ let list=all;
+ if(catName){
+  const cn=normalize(catName);
+  list=list.filter(a=>(a.categories||[]).some(c=>normalize(c)===cn));
+ }else if(catId&&Array.isArray(lastCrossItems)&&lastCrossItems.length){
+  const allowed=new Set(lastCrossItems.map(a=>a.id));
+  list=list.filter(a=>allowed.has(a.id));
+ }
+ if(filterPlat){
+  list=list.filter(a=>Number(a.media?.[filterPlat]?.value||0)>0);
+ }else if(activeNets&&activeNets.length){
+  list=list.filter(a=>activeNets.some(n=>Number(a.media?.[n]?.value||0)>0));
+ }
+ return list;
+}
+
 function getEffectiveCrossItems(applyBand=true){
- const base=getAllMapArtists().length?getAllMapArtists():(Array.isArray(lastCrossItems)?lastCrossItems:[]);
+ const studio=typeof window!=='undefined'?window.__radarStudioFiltered:null;
+ // Se o usuário aplicou filtros no topo do Radar (Categoria, Faixa, Plataforma, Momento/Objetivo) e não sobrepôs a faixa no mapa,
+ // respeita exatamente o recorte filtrado + regra Radar (>= 100 mil por padrão)
+ const hasStudioFilter=Boolean(
+  studio&&
+  Array.isArray(studio.items)&&
+  !studio.meta?.selectedArtistId&&
+  !studio.meta?.searchQuery
+ );
+ let base;
+ if(hasStudioFilter&&!mapBandManuallyChosen){
+  base=studio.items;
+  // Aplica também filtro de plataforma do mapa se selecionado
+  const filterPlat=$('map-direct-platform')?.value||'';
+  if(filterPlat){
+   base=base.filter(a=>Number(a.media?.[filterPlat]?.value||0)>0);
+  }
+  if(applyBand){
+   base=base.filter(a=>matchesFollowersBand(a,activeMapFollowersBand));
+  }
+  return base;
+ }
+ base=getCategoryFilteredArtists();
  if(!applyBand||!base.length)return base;
  return base.filter(a=>matchesFollowersBand(a,activeMapFollowersBand));
 }
@@ -1485,6 +1544,7 @@ function ensureMapDirectControls(){
   bandSel.value=activeMapFollowersBand;
   bandSel.addEventListener('change',()=>{
    activeMapFollowersBand=bandSel.value||'100k_plus';
+   mapBandManuallyChosen=true;
    if(lastMapPayload)map(lastMapPayload);
    else search(true);
   });
@@ -1846,9 +1906,9 @@ function ensureMapDirectControls(){
   }
  }
 
- // Atualiza contagens dinâmicas nas opções da faixa de seguidores
+ // Atualiza contagens dinâmicas nas opções da faixa de seguidores (respeitando Categoria/Plataforma ativas)
  const bandSel=$('map-direct-followers-band');
- const allForCount=getAllMapArtists();
+ const allForCount=getCategoryFilteredArtists();
  if(bandSel&&allForCount.length){
   for(const opt of bandSel.options){
    const bKey=opt.value;
@@ -2400,17 +2460,17 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
     bestNet:snap.bestNet,
     bestVal:snap.bestVal,
     totalReach:snap.totalReach,
-    reachCompact:formatMapCompactNumber(snap.totalReach||snap.bestVal),
+    reachCompact:formatMapCompactNumber(snap.bestVal||snap.totalReach),
     trendBucket,
     trendLabel
    };
   })
-  .filter(x=>x.totalReach>0||x.citiesCount>0);
+  .filter(x=>x.bestVal>0||x.totalReach>0||x.citiesCount>0);
 
  if(mapTop10SortMode==='views'){
-  ranked.sort((a,b)=>(b.totalReach-a.totalReach)||(b.citiesCount-a.citiesCount));
+  ranked.sort((a,b)=>(b.bestVal-a.bestVal)||(b.totalReach-a.totalReach)||(b.citiesCount-a.citiesCount));
  }else{
-  ranked.sort((a,b)=>(b.citiesCount-a.citiesCount)||(b.leadCount-a.leadCount)||(b.totalReach-a.totalReach));
+  ranked.sort((a,b)=>(b.citiesCount-a.citiesCount)||(b.leadCount-a.leadCount)||(b.bestVal-a.bestVal));
  }
  const top10=ranked.slice(0,10);
 
@@ -2418,9 +2478,11 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  head.className='map-top10-head';
  const titleWrap=el('div');
  titleWrap.className='map-top10-title';
+ const studioMeta=typeof window!=='undefined'?window.__radarStudioFiltered?.meta:null;
+ const catTag=studioMeta?.categoryName?` · ${studioMeta.categoryName}`:'';
  const bandShort=MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.shortLabel||'Acima de 100 mil';
- const h3=el('h3',`🏆 Top 10 Artistas em Destaque nas Cidades (${scopeLabel} · ${bandShort}${filterPlat?` · ${filterPlat}`:''})`);
- const sub=el('small','Regra Radar: exibe primeiro artistas com ≥ 100 mil em qualquer mídia monitorada (mantendo todas as mídias) · Clique em qualquer artista para ver no mapa onde ele está em ascensão, estável ou em baixa');
+ const h3=el('h3',`🏆 Top 10 Artistas em Destaque nas Cidades (${scopeLabel} · ${bandShort}${catTag}${filterPlat?` · ${filterPlat}`:''})`);
+ const sub=el('small',`Mostrando Top ${top10.length} de ${ranked.length} artistas no filtro aplicado (padrão Radar: ≥ 100 mil em qualquer mídia, mantendo todas as mídias) · Clique em qualquer artista para ver no mapa onde ele está em ascensão, estável ou em baixa`);
  titleWrap.append(h3,sub);
 
  const ctrlWrap=el('div');
@@ -5075,6 +5137,22 @@ window.addEventListener('radar:cross-items-ready',()=>{
   if(!lastCrossItems.length)lastCrossItems=window.__radarCrossItems;
   if(lastMapPayload)map(lastMapPayload);
  }
+});
+let lastStudioRangeSig='';
+window.addEventListener('radar:studio-filters-changed',ev=>{
+ const meta=ev?.detail?.meta;
+ const rangeSig=Array.isArray(meta?.rangePresets)?meta.rangePresets.join(','):'';
+ if(rangeSig&&rangeSig!==lastStudioRangeSig){
+  lastStudioRangeSig=rangeSig;
+  const mappedBand=mapStudioPresetToBand(meta?.rangePresets);
+  if(mappedBand){
+   activeMapFollowersBand=mappedBand;
+   mapBandManuallyChosen=false;
+   const bandSel=$('map-direct-followers-band');
+   if(bandSel)bandSel.value=mappedBand;
+  }
+ }
+ if(lastMapPayload)map(lastMapPayload);
 });
 window.addEventListener('radar:workspace-loaded',ev=>{
  hydrateArtistSearchHistoryFromProfile(ev?.detail?.preferences);

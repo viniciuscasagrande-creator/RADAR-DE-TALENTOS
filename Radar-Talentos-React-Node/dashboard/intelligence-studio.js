@@ -4794,6 +4794,29 @@
     }
 
     const filteredList = getFilteredAndSortedArtists();
+    if (typeof window !== 'undefined') {
+      const studioFilteredItems = filteredList.map(x => x.artist);
+      const presetsArr = [...selectedRangePresets].sort();
+      const sig = `${activeCategoryId}|${presetsArr.join(',')}|${activeNets.join(',')}|${goalPicker.value || ''}|${selectedFilterArtistId || ''}|${activeSearchQuery || ''}|${studioFilteredItems.map(a => a.id).join(',')}`;
+      window.__radarStudioFiltered = {
+        items: studioFilteredItems,
+        ids: new Set(studioFilteredItems.map(a => a.id)),
+        meta: {
+          categoryId: activeCategoryId || '',
+          categoryName: activeCategoryName || '',
+          rangePresets: presetsArr,
+          activeNets: [...activeNets],
+          goal: goalPicker.value || '',
+          selectedArtistId: selectedFilterArtistId || '',
+          searchQuery: activeSearchQuery || '',
+          total: studioFilteredItems.length
+        }
+      };
+      if (window.__radarStudioFilterSig !== sig) {
+        window.__radarStudioFilterSig = sig;
+        window.dispatchEvent(new CustomEvent('radar:studio-filters-changed', { detail: window.__radarStudioFiltered }));
+      }
+    }
     const limitN = Math.max(1, Number(limitSelect.value) || 5);
     const rowsToRender = filteredList.slice(0, limitN);
     const topLabelTxt = limitN >= 300 ? `Todos (${rowsToRender.length})` : `Top ${limitN} (${rowsToRender.length} de ${filteredList.length})`;

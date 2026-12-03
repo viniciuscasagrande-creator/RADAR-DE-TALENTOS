@@ -52,7 +52,8 @@
   const forceSubmitBtn = $('force-pwd-submit-btn');
 
   const params = new URLSearchParams(location.search);
-  const explicitNext = params.get('next') && params.get('next').startsWith('/') ? params.get('next') : '';
+  const rawNext = params.get('next') || '';
+  const explicitNext = /^\/(?!\/)[^\\]*$/.test(rawNext) ? rawNext : '';
 
   togglePwdBtn?.addEventListener('click', () => {
     if (!pwdInp) return;

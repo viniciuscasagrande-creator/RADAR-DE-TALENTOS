@@ -313,6 +313,22 @@ function parseCookies(req) {
   return out;
 }
 
+function isSecureHttpsRequest(req) {
+  if (req?.socket?.encrypted) return true;
+  const xfp = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (xfp === 'https') return true;
+  const cfVisitor = String(req?.headers?.['cf-visitor'] || '').toLowerCase();
+  if (cfVisitor.includes('"https"')) return true;
+  const rawHost = String(req?.headers?.host || '').toLowerCase().split(':')[0];
+  const isLocalHost = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+  return process.env.NODE_ENV === 'production' && !isLocalHost;
+}
+
+function buildSessionCookie(token, maxAgeSec, req) {
+  const secureAttr = isSecureHttpsRequest(req) ? '; Secure' : '';
+  return `radar_session=${token}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=${maxAgeSec}`;
+}
+
 export function classifyClientDevice({ userAgent = '', secChUaMobile = '', secChUaPlatform = '', clientHint = '' } = {}) {
   const ua = String(userAgent || '');
   const hint = String(clientHint || '');
@@ -466,9 +482,11 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
     // 1. GET /api/auth/me
     if (req.method === 'GET' && url.pathname === '/api/auth/me') {
       let pendingSignupsCount = 0;
-      try {
-        pendingSignupsCount = database.prepare("SELECT count(*) AS n FROM radar_signup_requests WHERE status = 'pending'").get().n;
-      } catch {}
+      if (ctx.authenticated && hasUsersAdminPower(ctx.user)) {
+        try {
+          pendingSignupsCount = database.prepare("SELECT count(*) AS n FROM radar_signup_requests WHERE status = 'pending'").get().n;
+        } catch {}
+      }
       send(res, 200, {
         authenticated: ctx.authenticated,
         impersonating: ctx.impersonating,
@@ -597,7 +615,11 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
 
       const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
       const isLocalhostReq = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
-      if (isLocalhostReq && (identifier === 'vinicius.casagrande' || identifier === 'vinicius' || identifier.startsWith('vinicius.casagrande@'))) {
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        isLocalhostReq &&
+        (identifier === 'vinicius.casagrande' || identifier === 'vinicius' || identifier.startsWith('vinicius.casagrande@'))
+      ) {
         if (!userRow) {
           ensureDefaultAdminUser(database);
           userRow = database.prepare("SELECT * FROM radar_users WHERE lower(username) = 'vinicius.casagrande'").get();
@@ -672,7 +694,7 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
           redirectUrl: formatted.defaultRoute || '/'
         },
         {
-          'Set-Cookie': `radar_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}`
+          'Set-Cookie': buildSessionCookie(token, maxAgeSec, req)
         }
       );
       return true;
@@ -726,7 +748,7 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
         200,
         { ok: true },
         {
-          'Set-Cookie': 'radar_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
+          'Set-Cookie': buildSessionCookie('', 0, req)
         }
       );
       return true;
@@ -756,6 +778,13 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
         send(res, 404, { error: 'Usuário não encontrado.' });
         return true;
       }
+      if (!row.must_change_password) {
+        const currentPassword = String(b.currentPassword || '');
+        if (!currentPassword || !verifyPassword(currentPassword, row.password_hash, row.password_salt)) {
+          send(res, 403, { error: 'Informe corretamente sua senha atual para confirmar a alteração.' });
+          return true;
+        }
+      }
       if (verifyPassword(newPassword, row.password_hash, row.password_salt)) {
         send(res, 400, { error: 'A nova senha deve ser diferente da senha provisória/atual.' });
         return true;
@@ -765,6 +794,17 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
       database
         .prepare('UPDATE radar_users SET password_hash = ?, password_salt = ?, must_change_password = 0, updated_at = ? WHERE id = ?')
         .run(hash, salt, now, targetUserId);
+      // Revoga todas as outras sessões ativas do usuário após troca de senha e limpa eventual hint de senha temporária
+      if (ctx.token) {
+        database.prepare('DELETE FROM radar_sessions WHERE user_id = ? AND token != ?').run(targetUserId, ctx.token);
+      } else {
+        database.prepare('DELETE FROM radar_sessions WHERE user_id = ?').run(targetUserId);
+      }
+      try {
+        database
+          .prepare("UPDATE radar_signup_requests SET temp_password_hint = '' WHERE lower(assigned_username) = lower(?)")
+          .run(row.username);
+      } catch {}
       const updated = formatUserRow(database.prepare('SELECT * FROM radar_users WHERE id = ?').get(targetUserId));
       recordAccessLog(database, {
         username: updated.username,
@@ -844,7 +884,7 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
             message: `Perfil alternado para "${targetRow.display_name}" (@${targetRow.username} · ${formattedTarget.roleLabel}).`
           },
           {
-            'Set-Cookie': `radar_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`
+            'Set-Cookie': buildSessionCookie(token, 604800, req)
           }
         );
         return true;
@@ -1068,6 +1108,9 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
         now,
         userId
       );
+      if (newActive === 0) {
+        database.prepare('DELETE FROM radar_sessions WHERE user_id = ? OR impersonated_user_id = ?').run(userId, userId);
+      }
       const updated = formatUserRow(database.prepare('SELECT * FROM radar_users WHERE id = ?').get(userId));
       send(res, 200, {
         ok: true,
@@ -1096,6 +1139,7 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
       database
         .prepare('UPDATE radar_users SET password_hash = ?, password_salt = ?, must_change_password = 1, updated_at = ? WHERE id = ?')
         .run(hash, salt, now, userId);
+      database.prepare('DELETE FROM radar_sessions WHERE user_id = ? OR impersonated_user_id = ?').run(userId, userId);
       const updated = formatUserRow(database.prepare('SELECT * FROM radar_users WHERE id = ?').get(userId));
       recordAccessLog(database, {
         username: updated.username,
@@ -1224,8 +1268,10 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
       const senderFrom = process.env.RADAR_EMAIL_FROM || `Radar de Talentos (Não Responda) <${senderEmail}>`;
 
       if (decision === 'approve') {
-        const tempNum = String(Math.floor(1000 + Math.random() * 9000));
-        const tempPassword = String(b.tempPassword || '').trim() || `Radar@${tempNum}`;
+        const randHex = randomBytes(4).toString('hex').toUpperCase();
+        const randDigit = String((randomBytes(1)[0] % 90) + 10);
+        const tempPassword = String(b.tempPassword || '').trim() || `Rd@${randHex}${randDigit}!`;
+        const tempNum = randHex.slice(0, 4).toLowerCase();
         const emailPrefix = String(reqRow.email.split('@')[0] || reqRow.full_name)
           .normalize('NFD')
           .replace(/\p{Diacritic}/gu, '')

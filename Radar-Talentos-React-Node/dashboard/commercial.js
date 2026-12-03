@@ -1069,11 +1069,11 @@ function renderCompatibilityResult(d){
         <span>© 2026 Radar de Talentos — Central de Inteligência Estratégica</span>
         <span>Fonte Demográfica: IBGE · Métricas Auditadas (YouTube, Spotify, Instagram, TikTok)</span>
        </div>
-       <script>window.onload=()=>{setTimeout(()=>window.print(),300);};<\/script>
       </body></html>`;
       w.document.open();
       w.document.write(html);
       w.document.close();
+      try{w.focus();setTimeout(()=>{try{w.print();}catch{}},300);}catch{}
     };
     const ul=el('ul',null,pitchBox);
     for(const item of d.salesPitch){

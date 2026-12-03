@@ -433,6 +433,17 @@
   form.style.flexDirection='column';
   form.style.gap='10px';
 
+  let inpCurr=null;
+  if(!mandatory){
+   const lblCurr=el('label','filter-card');
+   lblCurr.style.height='auto';lblCurr.style.padding='8px 10px';
+   lblCurr.append(el('span','filter-label','Senha Atual'));
+   inpCurr=el('input');
+   inpCurr.type='password';inpCurr.required=true;inpCurr.autocomplete='current-password';
+   lblCurr.append(inpCurr);
+   form.append(lblCurr);
+  }
+
   const lbl1=el('label','filter-card');
   lbl1.style.height='auto';lbl1.style.padding='8px 10px';
   lbl1.append(el('span','filter-label','Nova Senha Forte (8+ caracteres, A-Z, a-z, 0-9 e símbolo)'));
@@ -464,10 +475,12 @@
    subBtn.disabled=true;
    msg.textContent='Validando padrões de segurança e salvando...';
    try{
+    const payload={newPassword:inp1.value,confirmPassword:inp2.value};
+    if(inpCurr)payload.currentPassword=inpCurr.value;
     const r=await fetch('/api/auth/change-password',{
      method:'POST',
      headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({newPassword:inp1.value,confirmPassword:inp2.value})
+     body:JSON.stringify(payload)
     });
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw Error(d.error||'Não foi possível salvar a nova senha');

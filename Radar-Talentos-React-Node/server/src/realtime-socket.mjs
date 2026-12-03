@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { authenticate } from './security.mjs';
 import { risingDiscoveries } from './rising-discoveries.mjs';
-import { resolveSessionContext } from './users.mjs';
+import { resolveSessionContext, isAdminRole } from './users.mjs';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
@@ -319,6 +319,13 @@ export function attachEdgeToEdgeSocketHub(server, { database, security = null, r
     }
 
     if (msgType === 'PUBLISH_EDGE_EVENT') {
+      if (!client.isAdmin) {
+        sendJsonFrame(client, {
+          type: 'ERROR',
+          error: 'Publicação de eventos WebSocket restrita ao perfil Administrador.'
+        });
+        return;
+      }
       const inboundId = String(msg.eventId || `edge_${randomUUID()}`).slice(0, 80);
       const topic = String(msg.topic || 'edge.telemetry').slice(0, 80);
       const result = broadcastEvent(topic, msg.payload || {}, {
@@ -353,11 +360,22 @@ export function attachEdgeToEdgeSocketHub(server, { database, security = null, r
 
       const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
       const isLocalWs = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+      if (!isLocalWs && req.headers?.origin) {
+        let originHost = '';
+        try {
+          originHost = new URL(String(req.headers.origin)).hostname.toLowerCase();
+        } catch {}
+        const allowedWsOrigins = new Set([rawHost, 'radardetalentos.net.br', 'www.radardetalentos.net.br']);
+        if (!originHost || !allowedWsOrigins.has(originHost)) {
+          socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+          return;
+        }
+      }
+      let wsSession = null;
       if ((!isLocalWs || process.env.RADAR_REQUIRE_SESSION === '1') && database) {
-        const wsSession = resolveSessionContext(database, req);
+        wsSession = resolveSessionContext(database, req);
         if (!wsSession?.authenticated || !wsSession?.effectiveUser) {
-          socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-          socket.destroy();
+          socket.end('HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
           return;
         }
       }
@@ -393,16 +411,22 @@ export function attachEdgeToEdgeSocketHub(server, { database, security = null, r
 
       const clientId = `edge_${randomUUID().slice(0, 8)}`;
       const edgeParam = parsedUrl.searchParams.get('edge') || req.headers['x-radar-edge'] || 'web-dashboard';
-      let wsUser = null;
-      try {
-        wsUser = resolveSessionContext(database, req)?.effectiveUser || null;
-      } catch {}
+      let wsUser = wsSession?.effectiveUser || null;
+      if (!wsUser && database) {
+        try {
+          wsUser = resolveSessionContext(database, req)?.effectiveUser || null;
+        } catch {}
+      }
+      const isWsAdmin =
+        (isLocalWs && process.env.RADAR_REQUIRE_SESSION !== '1' && !wsSession) ||
+        isAdminRole(wsSession?.user?.role || wsUser?.role || '');
       const client = {
         clientId,
         edgeNode: String(edgeParam).slice(0, 64),
         userAgent: String(req.headers['user-agent'] || '').slice(0, 240),
         username: wsUser?.username || '',
         displayName: wsUser?.displayName || '',
+        isAdmin: Boolean(isWsAdmin),
         ip: resolveClientIp(req),
         socket,
         connectedAt: new Date().toISOString(),
@@ -472,9 +496,15 @@ export function attachEdgeToEdgeSocketHub(server, { database, security = null, r
       const cleanup = () => {
         clients.delete(clientId);
       };
+      const cleanupAndClose = () => {
+        clients.delete(clientId);
+        try {
+          if (!socket.destroyed) socket.destroy();
+        } catch {}
+      };
       socket.on('close', cleanup);
-      socket.on('error', cleanup);
-      socket.on('end', cleanup);
+      socket.on('error', cleanupAndClose);
+      socket.on('end', cleanupAndClose);
     } catch {
       try {
         socket.destroy();

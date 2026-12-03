@@ -251,13 +251,12 @@ export function createRadarServer({
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     res.setHeader('Cache-Control', 'no-store');
-    if (security) {
-      res.setHeader(
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-      );
-    }
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    );
 
     const now = Date.now();
     const ip = resolveClientIp(req);
@@ -317,27 +316,31 @@ export function createRadarServer({
       return;
     }
 
-    // Proteção CSRF em requisições de escrita externas: valida cabeçalho Origin quando presente
-    if (
-      !isLocalRequestEarly &&
-      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
-      req.headers?.origin
-    ) {
-      let originHost = '';
-      try {
-        originHost = new URL(String(req.headers.origin)).hostname.toLowerCase();
-      } catch {}
-      const allowedOriginHosts = new Set([
-        rawHostEarly,
-        'radardetalentos.net.br',
-        'www.radardetalentos.net.br',
-        'radar.34.70.140.94.sslip.io'
-      ]);
-      if (!originHost || !allowedOriginHosts.has(originHost)) {
+    // Proteção CSRF em requisições de escrita externas: valida cabeçalho Origin e Sec-Fetch-Site
+    if (!isLocalRequestEarly && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      const secFetchSite = String(req.headers?.['sec-fetch-site'] || '').toLowerCase().trim();
+      if (secFetchSite === 'cross-site') {
         res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
-          JSON.stringify({ error: 'Origem não autorizada (proteção CSRF).' })
+          JSON.stringify({ error: 'Requisição cross-site bloqueada (proteção CSRF).' })
         );
         return;
+      }
+      if (req.headers?.origin) {
+        let originHost = '';
+        try {
+          originHost = new URL(String(req.headers.origin)).hostname.toLowerCase();
+        } catch {}
+        const allowedOriginHosts = new Set([
+          rawHostEarly,
+          'radardetalentos.net.br',
+          'www.radardetalentos.net.br'
+        ]);
+        if (!originHost || !allowedOriginHosts.has(originHost)) {
+          res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+            JSON.stringify({ error: 'Origem não autorizada (proteção CSRF).' })
+          );
+          return;
+        }
       }
     }
 

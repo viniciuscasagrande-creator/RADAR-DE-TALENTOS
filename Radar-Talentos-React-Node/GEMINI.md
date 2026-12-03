@@ -14,7 +14,7 @@ Sempre que alterações forem validadas e commitadas no Git, execute o ciclo com
    - **Comando Exato de Deploy** (executar com `BypassSandbox: true`, evitando erros de permissão em `/opt/radar` e `dubious ownership` no Git):
 
 ```powershell
-gcloud compute ssh radar-producao --project=gen-lang-client-0023634133 --zone=us-central1-a --quiet --command="sudo bash -c 'export HOME=/home/develop_diskingressos; git config --global --add safe.directory /home/develop_diskingressos/radar-github-sync; cd /home/develop_diskingressos/radar-github-sync && bash Radar-Talentos-React-Node/scripts/deploy-gcloud.sh deploy && chown -R develop_diskingressos:develop_diskingressos /home/develop_diskingressos/radar-github-sync /home/develop_diskingressos/radar-backups'"
+gcloud compute ssh radar-producao --project=gen-lang-client-0023634133 --zone=us-central1-a --tunnel-through-iap --quiet --command="sudo bash -c 'export HOME=/home/develop_diskingressos; git config --global --add safe.directory /home/develop_diskingressos/radar-github-sync; cd /home/develop_diskingressos/radar-github-sync && bash Radar-Talentos-React-Node/scripts/deploy-gcloud.sh deploy && chown -R develop_diskingressos:develop_diskingressos /home/develop_diskingressos/radar-github-sync /home/develop_diskingressos/radar-backups'"
 ```
 
 ## 2. Tela de Login — Camada Temporária Neutra Pré-Inauguração

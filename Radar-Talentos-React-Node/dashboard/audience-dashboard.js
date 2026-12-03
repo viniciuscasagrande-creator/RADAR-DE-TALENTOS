@@ -873,15 +873,13 @@ function formatMapPalpableGrowth(pct){
 
 let mapTop10SortMode='cities'; // 'cities' | 'views'
 let mapCrossAutoFetchInFlight=false;
-let activeMapFollowersBand='100k_plus'; // Padrão Radar: >= 100 mil em qualquer mídia monitorada
+let activeMapFollowersBand='100k_200k'; // Padrão inicial: 100 mil até 200 mil (regra Radar >= 100k)
 let fullMapArtistCatalog=[];
 
 const MAP_FOLLOWERS_BANDS={
- '100k_plus':{label:'Acima de 100 mil (Regra Radar)',shortLabel:'Acima de 100 mil',min:100000,max:Infinity},
  '100k_200k':{label:'100 mil até 200 mil',shortLabel:'100 mil – 200 mil',min:100000,max:200000},
  '200k_500k':{label:'200 mil até 500 mil',shortLabel:'200 mil – 500 mil',min:200001,max:500000},
- '500k_100m':{label:'500 mil até 100 milhões',shortLabel:'500 mil – 100 mi',min:500001,max:100000000},
- 'all':{label:'Todos os portes (inclui < 100 mil)',shortLabel:'Todos os portes',min:0,max:Infinity}
+ '500k_100m':{label:'500 mil até 100 milhões',shortLabel:'500 mil – 100 mi',min:500001,max:100000000}
 };
 
 function getArtistMaxMediaReach(artist){
@@ -897,8 +895,7 @@ function getArtistMaxMediaReach(artist){
 }
 
 function matchesFollowersBand(artist,bandKey=activeMapFollowersBand){
- const band=MAP_FOLLOWERS_BANDS[bandKey]||MAP_FOLLOWERS_BANDS['100k_plus'];
- if(bandKey==='all')return true;
+ const band=MAP_FOLLOWERS_BANDS[bandKey]||MAP_FOLLOWERS_BANDS['100k_200k'];
  const {maxValue}=getArtistMaxMediaReach(artist);
  return maxValue>=band.min&&maxValue<=band.max;
 }
@@ -918,14 +915,11 @@ function getAllMapArtists(){
 let mapBandManuallyChosen=false;
 
 function mapStudioPresetToBand(presets=[]){
- if(!Array.isArray(presets)||!presets.length)return null;
- if(presets.length>1)return '100k_plus';
+ if(!Array.isArray(presets)||presets.length!==1)return null;
  const p=presets[0];
- if(p==='100k_plus')return '100k_plus';
  if(p==='100k_200k')return '100k_200k';
  if(p==='200k_400k'||p==='200k_500k')return '200k_500k';
  if(p==='500k_10m'||p==='500k_100m')return '500k_100m';
- if(p==='all')return 'all';
  return null;
 }
 
@@ -1534,16 +1528,16 @@ function ensureMapDirectControls(){
    return c;
   };
 
-  // 1. Filtro de Faixa de Seguidores (padrão: Acima de 100 mil pela regra estabelecida do Radar)
+  // 1. Filtro de Faixa de Seguidores (padrão inicial: 100 mil até 200 mil)
   const bandSel=el('select');
   bandSel.id='map-direct-followers-band';
   bandSel.setAttribute('aria-label','Faixa de seguidores no Radar');
   for(const [bKey,bMeta] of Object.entries(MAP_FOLLOWERS_BANDS)){
-   bandSel.append(new Option(bKey==='100k_plus'?`★ ${bMeta.label}`:bMeta.label,bKey));
+   bandSel.append(new Option(bMeta.label,bKey));
   }
   bandSel.value=activeMapFollowersBand;
   bandSel.addEventListener('change',()=>{
-   activeMapFollowersBand=bandSel.value||'100k_plus';
+   activeMapFollowersBand=bandSel.value||'100k_200k';
    mapBandManuallyChosen=true;
    if(lastMapPayload)map(lastMapPayload);
    else search(true);
@@ -1915,7 +1909,7 @@ function ensureMapDirectControls(){
    const bMeta=MAP_FOLLOWERS_BANDS[bKey];
    if(!bMeta)continue;
    const cnt=allForCount.filter(a=>matchesFollowersBand(a,bKey)).length;
-   opt.textContent=`${bKey==='100k_plus'?'★ ':''}${bMeta.label} (${cnt})`;
+   opt.textContent=`${bMeta.label} (${cnt})`;
   }
   bandSel.value=activeMapFollowersBand;
  }
@@ -2480,7 +2474,7 @@ function renderMapTopArtistsPanel(enriched,focusedArtist,artistBuckets){
  titleWrap.className='map-top10-title';
  const studioMeta=typeof window!=='undefined'?window.__radarStudioFiltered?.meta:null;
  const catTag=studioMeta?.categoryName?` · ${studioMeta.categoryName}`:'';
- const bandShort=MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.shortLabel||'Acima de 100 mil';
+ const bandShort=MAP_FOLLOWERS_BANDS[activeMapFollowersBand]?.shortLabel||'100 mil – 200 mil';
  const h3=el('h3',`🏆 Top 10 Artistas em Destaque nas Cidades (${scopeLabel} · ${bandShort}${catTag}${filterPlat?` · ${filterPlat}`:''})`);
  const sub=el('small',`Mostrando Top ${top10.length} de ${ranked.length} artistas no filtro aplicado (padrão Radar: ≥ 100 mil em qualquer mídia, mantendo todas as mídias) · Clique em qualquer artista para ver no mapa onde ele está em ascensão, estável ou em baixa`);
  titleWrap.append(h3,sub);

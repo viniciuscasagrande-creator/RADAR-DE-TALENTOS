@@ -107,6 +107,10 @@
     });
   });
 
+  $('ev-jump-connectors')?.addEventListener('click', () => {
+    activateTab('catalog');
+    $('ev-connectors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('ev-jump-clash')?.addEventListener('click', () => {
     activateTab('concurrency');
     $('clash-city-search')?.focus();
@@ -117,7 +121,7 @@
   });
   $('ev-open-sources-btn')?.addEventListener('click', () => {
     activateTab('catalog');
-    $('operations')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('ev-connectors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   // Atalhos rápidos de período
@@ -786,8 +790,14 @@
       if ($('ev-conn-autosync')) $('ev-conn-autosync').checked = Boolean(data.autoSyncEnabled);
       if ($('ev-conn-interval')) $('ev-conn-interval').value = String(data.intervalHours || 24);
       renderConnectorsGrid(data.connectors || []);
-    } catch {
-      section.hidden = true;
+    } catch (err) {
+      section.hidden = false;
+      const errMsg = el('p', `Não foi possível carregar os conectores (${err?.message || 'verifique se está logado como Administrador'}).`);
+      errMsg.style.color = '#fca5a5';
+      const retryBtn = el('button', '↻ Tentar novamente', 'ev-mini-btn');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', () => loadConnectorsPanel());
+      grid.replaceChildren(errMsg, retryBtn);
     }
   }
 
@@ -1192,10 +1202,10 @@
       }
       options(field('modality'), m, 'Todas');
       subs();
-      await search();
+      await Promise.all([search(), status(), loadConnectorsPanel()]);
     } catch (e) {
       $('message').textContent = e.message;
+      await Promise.all([status(), loadConnectorsPanel()]);
     }
-    await Promise.all([status(), loadConnectorsPanel()]);
   })();
 })();

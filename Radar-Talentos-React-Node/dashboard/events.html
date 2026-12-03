@@ -6,8 +6,8 @@
   <title>Radar de Talentos | Eventos e Bilheterias</title>
   <link rel="stylesheet" href="/style.css"/>
   <link rel="stylesheet" href="/rising.css"/>
-  <link rel="stylesheet" href="/events.css"/>
-  <script defer src="/dashboard.js"></script>
+  <link rel="stylesheet" href="/events.css?v=20261203c"/>
+  <script defer src="/dashboard.js?v=20261203c"></script>
   <script defer src="/layout.js"></script>
   <script defer src="/rising-notifications.js"></script>
 </head>
@@ -63,6 +63,7 @@
           <p>Inteligência de agenda, choque de datas, lacunas por praça e catálogo deduplicado entre bilheterias — conectado às Fichas 360° e ao Simulador P&amp;L sem distorcer o Radar Score.</p>
         </div>
         <div class="ev-hero-actions">
+          <button class="ev-secondary-btn" id="ev-jump-connectors" type="button">⚡ Conectar APIs / Chaves</button>
           <button class="ev-secondary-btn" id="ev-jump-clash" type="button">🔥 Simular Choque de Data</button>
           <button class="ev-secondary-btn" id="ev-jump-import" type="button">⬆ Importar Lote (CSV/JSON)</button>
         </div>
@@ -243,21 +244,11 @@
 
     <!-- ABA 4: CATÁLOGO & CENTRAL DE TICKETEIRAS -->
     <div class="ev-tab-panel" id="tab-catalog" data-tab-panel="catalog" hidden>
-      <section id="catalog" class="ev-card">
-        <h2>Catálogo de eventos únicos (Deduplicado entre plataformas)</h2>
-        <div class="scroll" id="events"></div>
-        <div class="page-controls">
-          <button id="prev" type="button">Anterior</button>
-          <span id="page"></span>
-          <button id="next" type="button">Próxima</button>
-        </div>
-      </section>
-
-      <section class="ev-connectors-wrap" id="ev-connectors-section" hidden>
+      <section class="ev-connectors-wrap" id="ev-connectors-section" style="margin-top:0;margin-bottom:18px">
         <div class="ev-connectors-head">
           <div>
             <h2 style="margin:0 0 4px">⚡ Conectores Automáticos de Eventos (Cofre Seguro)</h2>
-            <p style="margin:0;color:#cbd5e1;font-size:0.84rem">Configure chaves oficiais uma única vez (salvas com permissão 600 no servidor, nunca expostas no navegador), teste a conexão e colete eventos reais do Brasil em 1 clique.</p>
+            <p style="margin:0;color:#cbd5e1;font-size:0.84rem">Cole suas chaves oficiais abaixo (salvas com permissão 600 no servidor), clique em <strong>Testar</strong> e depois em <strong>⚡ Coletar Agora</strong> para alimentar o Radar ao vivo.</p>
           </div>
           <div class="ev-autosync-bar">
             <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
@@ -276,7 +267,19 @@
             <span id="ev-conn-schedule-msg" role="status" style="font-size:0.78rem;color:#38bdf8"></span>
           </div>
         </div>
-        <div class="ev-connectors-grid" id="ev-connectors-grid"></div>
+        <div class="ev-connectors-grid" id="ev-connectors-grid">
+          <p style="color:#94a3b8;font-size:0.85rem">Carregando conectores de ticketeiras…</p>
+        </div>
+      </section>
+
+      <section id="catalog" class="ev-card">
+        <h2>Catálogo de eventos únicos (Deduplicado entre plataformas)</h2>
+        <div class="scroll" id="events"></div>
+        <div class="page-controls">
+          <button id="prev" type="button">Anterior</button>
+          <span id="page"></span>
+          <button id="next" type="button">Próxima</button>
+        </div>
       </section>
 
       <section class="ev-importer-box" id="ev-importer-section" style="margin-top:18px">

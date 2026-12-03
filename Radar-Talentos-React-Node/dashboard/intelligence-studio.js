@@ -1833,6 +1833,18 @@
       loadFicha360();
     });
 
+    const fichaListBtn = el('button', 'secondary-button', '📋 + Lista');
+    fichaListBtn.type = 'button';
+    fichaListBtn.style.height = '26px';
+    fichaListBtn.style.padding = '0 9px';
+    fichaListBtn.style.fontSize = '11px';
+    fichaListBtn.title = `Salvar ${stats.name} em uma das suas listas privadas (Meu Espaço)`;
+    fichaListBtn.addEventListener('click', () => {
+      if (window.RadarUserWorkspace?.openAddToShortlistModal) {
+        window.RadarUserWorkspace.openAddToShortlistModal(stats.talent_id, stats.name);
+      }
+    });
+
     const fichaEvoBtn = el('button', 'studio-button studio-btn-sm studio-evo-report-btn', '📊 Relatório de Evolução Diária');
     fichaEvoBtn.type = 'button';
     fichaEvoBtn.style.height = '26px';
@@ -1849,6 +1861,7 @@
       el('span', 'studio-badge-pill', `Período: ${effPeriodStr}`),
       el('span', 'studio-badge-pill', `${verifiedNets.length}/5 plataformas ativas`),
       fichaWatchBtn,
+      fichaListBtn,
       fichaEvoBtn,
       el('small', null, `Localização: ${knownLocation} · Porte: ${sumMeta?.stageBadge?.label || 'Verificado'}`)
     );
@@ -2221,6 +2234,7 @@
         populateWatchlistQuickSelect();
         render();
       }
+      window.RadarUserWorkspace?.refresh?.(true);
       return data;
     } catch {
       return null;
@@ -5335,13 +5349,15 @@
         });
         return p.then(d => ({ ok: true, json: async () => structuredClone(d) }));
       };
-      const [response, crossRes] = await Promise.all([
+      const [response, crossRes, wlRes] = await Promise.all([
         fetch('/api/current-media', { cache: 'no-store' }).catch(() => null),
-        fetchCrossShared().catch(err => ({ ok: false, status: err.message }))
+        fetchCrossShared().catch(err => ({ ok: false, status: err.message })),
+        fetch('/api/radar/watchlist', { cache: 'no-store' }).catch(() => null)
       ]);
       if (!crossRes || !crossRes.ok) throw Error(`API ${crossRes?.status || 503}`);
       const crossData = await crossRes.json();
       const currentData = response && response.ok ? await response.json().catch(() => ({ items: [] })) : { items: [] };
+      const wlData = wlRes && wlRes.ok ? await wlRes.json().catch(() => ({ items: [] })) : { items: [] };
       if (id !== loadingId) return;
 
       if (Array.isArray(crossData?.period?.availableDates) && crossData.period.availableDates.length) {
@@ -5349,7 +5365,15 @@
       }
       updateDateTriggerLabel();
 
-      crossArtists = Array.isArray(crossData?.items) ? crossData.items : [];
+      const userWatchlistById = new Map((Array.isArray(wlData?.items) ? wlData.items : []).map(w => [w.id, w.watchlistMeta || null]));
+      crossArtists = (Array.isArray(crossData?.items) ? crossData.items : []).map(a => {
+        const meta = userWatchlistById.get(a.id) || null;
+        return {
+          ...a,
+          isMonitored: Boolean(meta?.pinned),
+          watchlistMeta: meta
+        };
+      });
       if (typeof window !== 'undefined' && crossArtists.length) {
         window.__radarCrossItems = crossArtists;
         window.dispatchEvent(new CustomEvent('radar:cross-items-ready'));
@@ -5549,6 +5573,39 @@
   };
   document.getElementById('artist-quick-search')?.addEventListener('input', handleQuickSearchInput);
   document.getElementById('artist-quick-search')?.addEventListener('search', handleQuickSearchInput);
+
+  async function syncUserWatchlistOverlay() {
+    try {
+      const r = await fetch('/api/radar/watchlist', { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const map = new Map((Array.isArray(d?.items) ? d.items : []).map(w => [w.id, w.watchlistMeta || null]));
+      for (const a of crossArtists) {
+        const meta = map.get(a.id) || null;
+        a.isMonitored = Boolean(meta?.pinned);
+        a.watchlistMeta = meta;
+      }
+      populateWatchlistQuickSelect();
+      render();
+      loadFicha360();
+    } catch {}
+  }
+
+  window.focusRadarArtistById = talentId => {
+    if (!talentId) return;
+    const found = crossArtists.find(a => a.id === talentId);
+    if (!found) return;
+    activeFichaTalentId = found.id;
+    if (artistPicker) artistPicker.value = found.id;
+    const qInp = document.getElementById('artist-quick-search');
+    if (qInp) qInp.value = found.name;
+    render();
+    loadFicha360();
+    document.getElementById('radar-intelligence-studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.addEventListener('radar:auth-updated', syncUserWatchlistOverlay);
+  window.addEventListener('radar:workspace-watchlist-changed', syncUserWatchlistOverlay);
 
   window.addEventListener('radar:socket-event', ev => {
     const t = ev?.detail?.topic || '';

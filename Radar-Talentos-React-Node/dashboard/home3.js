@@ -55,7 +55,7 @@
       btnAdvanced.dataset.mode = 'advanced';
       btnAdvanced.title = 'Controle completo: todos os filtros avançados, comparativos, séries históricas e diagnósticos';
 
-      const applyMode = mode => {
+      const applyMode = (mode, persistRemote = false) => {
         const next = mode === 'advanced' ? 'advanced' : 'simple';
         document.body.dataset.radarMode = next;
         try {
@@ -64,13 +64,31 @@
         btnSimple.setAttribute('aria-pressed', String(next === 'simple'));
         btnAdvanced.setAttribute('aria-pressed', String(next === 'advanced'));
         window.dispatchEvent(new CustomEvent('radar:experience-mode-change', { detail: { mode: next } }));
+        if (persistRemote) {
+          if (window.RadarUserWorkspace?.savePreferences) {
+            window.RadarUserWorkspace.savePreferences({ experienceMode: next });
+          } else {
+            fetch('/api/profile/preferences', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ experienceMode: next })
+            }).catch(() => {});
+          }
+        }
       };
 
-      btnSimple.addEventListener('click', () => applyMode('simple'));
-      btnAdvanced.addEventListener('click', () => applyMode('advanced'));
+      btnSimple.addEventListener('click', () => applyMode('simple', true));
+      btnAdvanced.addEventListener('click', () => applyMode('advanced', true));
       modeGroup.append(btnSimple, btnAdvanced);
       topSearchBar.append(modeGroup);
-      applyMode(savedMode);
+      applyMode(savedMode, false);
+
+      window.addEventListener('radar:workspace-preferences-updated', ev => {
+        const remoteMode = ev?.detail?.experienceMode;
+        if ((remoteMode === 'simple' || remoteMode === 'advanced') && document.body.dataset.radarMode !== remoteMode) {
+          applyMode(remoteMode, false);
+        }
+      });
     }
 
     // 2. Mantém os cards das 8 Categorias Nacionais sincronizados (visíveis no Modo Avançado; no Modo Simples o Filtro 2 já cumpre esse papel sem duplicar)

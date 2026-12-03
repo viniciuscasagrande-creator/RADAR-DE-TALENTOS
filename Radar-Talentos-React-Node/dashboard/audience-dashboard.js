@@ -1174,6 +1174,7 @@ function renderMapMarkerPopover(target,hub,meta){
       growth_pct:meta.growthPct
      })
     });
+    window.RadarUserWorkspace?.refresh?.(true);
    }catch{}
   }
   openShowSimulatorModal(hub.code,targetArtistId||null,Number(field('radius')?.value)||100);
@@ -2393,6 +2394,7 @@ async function renderSideTalentInsightsCards(){
         growth_pct:focusMeta.growthPct
        })
       });
+      window.RadarUserWorkspace?.refresh?.(true);
      }catch{}
     }
     openShowSimulatorModal(focusCity.code,focusArtistObj?.id||null,radiusKm);
@@ -2424,6 +2426,7 @@ async function renderSideTalentInsightsCards(){
        growth_pct:focusMeta.growthPct
       })
      });
+     window.RadarUserWorkspace?.refresh?.(true);
     }catch{}
    }
    openShowSimulatorModal(focusCity.code,focusArtistObj?.id||null,radiusKm);
@@ -2791,7 +2794,7 @@ function buildShowPlan(compat,cityObj,activeArtist,radiusKm){
 }
 
 let simModalReqSeq=0;
-async function openShowSimulatorModal(cityCode,customArtistId=null,customRadiusKm=null){
+async function openShowSimulatorModal(cityCode,customArtistId=null,customRadiusKm=null,savedPreset=null){
  const dialog=$('show-simulator-modal');
  const host=$('show-simulator-content');
  if(!dialog||!host)return;
@@ -3030,6 +3033,15 @@ async function openShowSimulatorModal(cityCode,customArtistId=null,customRadiusK
  host.append(tuner);
 
  let currentSummaryText='';
+ let latestSimSnapshot=null;
+ if(savedPreset){
+  if(savedPreset.capacity>0){capNum.value=String(savedPreset.capacity);capRange.value=String(Math.min(25000,savedPreset.capacity));}
+  if(savedPreset.baseTicket>0){tktNum.value=String(savedPreset.baseTicket);tktRange.value=String(Math.min(500,savedPreset.baseTicket));}
+  if(savedPreset.occupancyPct>0){occNum.value=String(savedPreset.occupancyPct);occRange.value=String(savedPreset.occupancyPct);}
+  if(savedPreset.artistFee>=0&&savedPreset.artistFee!=null)feeNum.value=String(savedPreset.artistFee);
+  if(savedPreset.otherCosts>=0&&savedPreset.otherCosts!=null)costNum.value=String(savedPreset.otherCosts);
+  if(savedPreset.taxPct>=0&&savedPreset.taxPct!=null)taxNum.value=String(savedPreset.taxPct);
+ }
  function recalculateFinancials(){
   const cap=Math.max(100,Number(capNum.value)||plan.recommendedCapacity);
   const basePrice=Math.max(10,Number(tktNum.value)||plan.recommendedBaseTicket);
@@ -3129,6 +3141,32 @@ async function openShowSimulatorModal(cityCode,customArtistId=null,customRadiusK
    `• Resultado Operacional Estimado: R$ ${fmt(opResult)},00 (Margem: ${opMarginPct.toFixed(1)}%)`,
    `• Ponto de Equilíbrio (Break-even): ${fmt(breakEvenTickets)} ingressos (${breakEvenOccPct.toFixed(1)}% de ocupação mínima)`
   ].join('\n');
+
+  latestSimSnapshot={
+   id:savedPreset?.id||'',
+   title:`${activeArtist?.name||'Catálogo Nacional'} em ${cityObj.name}/${cityObj.uf}`,
+   talentId:activeArtist?.id||'',
+   artistName:activeArtist?.name||'Catálogo Nacional',
+   territoryId:String(cityObj.code||''),
+   cityName:cityObj.name||'Município',
+   uf:cityObj.uf||'',
+   radiusKm,
+   capacity:cap,
+   baseTicket:basePrice,
+   occupancyPct:occPct,
+   artistFee,
+   otherCosts,
+   taxPct,
+   grossRevenue:totalGross,
+   netRevenue,
+   operatingResult:opResult,
+   marginPct:Number(opMarginPct.toFixed(2)),
+   breakEvenTickets,
+   score:scVal!=null?Number(scVal):null,
+   venueType:plan.venueType||'',
+   notes:savedPreset?.notes||'',
+   summaryText:currentSummaryText
+  };
  }
 
  for(const [label,pct] of [['70% Conservador',70],['85% Recomendado',85],['100% Lotação Máxima',100]]){
@@ -3296,10 +3334,41 @@ async function openShowSimulatorModal(cityCode,customArtistId=null,customRadiusK
   w.document.close();
  });
 
- footBtns.append(copyBtn,pdfBtn,openComm);
+ const saveProfileBtn=el('button','💾 Salvar Simulação no Meu Perfil');
+ saveProfileBtn.type='button';
+ saveProfileBtn.className='btn-simulate-show';
+ saveProfileBtn.style.background='linear-gradient(135deg,#0284c7,#7e22ce)';
+ saveProfileBtn.addEventListener('click',async()=>{
+  if(!latestSimSnapshot)return;
+  saveProfileBtn.disabled=true;
+  saveProfileBtn.textContent='Salvando...';
+  try{
+   if(window.RadarUserWorkspace?.saveSimulation){
+    await window.RadarUserWorkspace.saveSimulation(latestSimSnapshot);
+   }else{
+    const r=await fetch('/api/profile/simulations',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify(latestSimSnapshot)
+    });
+    if(!r.ok)throw new Error('Falha ao salvar');
+   }
+   saveProfileBtn.textContent='✓ Salvo no Meu Perfil!';
+   setTimeout(()=>{saveProfileBtn.textContent='💾 Salvar Simulação no Meu Perfil';saveProfileBtn.disabled=false;},2400);
+  }catch{
+   saveProfileBtn.textContent='✕ Erro ao salvar';
+   setTimeout(()=>{saveProfileBtn.textContent='💾 Salvar Simulação no Meu Perfil';saveProfileBtn.disabled=false;},2200);
+  }
+ });
+
+ footBtns.append(saveProfileBtn,copyBtn,pdfBtn,openComm);
  foot.append(footBtns);
  host.append(foot);
 }
+window.openRadarSavedSimulation=sim=>{
+ if(!sim)return;
+ openShowSimulatorModal(sim.territoryId||'',sim.talentId||null,sim.radiusKm||100,sim);
+};
 
 async function renderTerritoryInspector(enrichedMap){
  const host=$('map-territory-inspector');

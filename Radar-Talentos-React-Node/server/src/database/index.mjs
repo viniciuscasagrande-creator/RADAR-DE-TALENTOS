@@ -319,7 +319,121 @@ export function openDatabase(filename = databasePath()) {
       pinned INTEGER NOT NULL DEFAULT 1 CHECK(pinned IN (0,1)),
       added_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    ) STRICT;`);
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS user_watchlist (
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      talent_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+      tracking_status TEXT NOT NULL DEFAULT 'monitorando' CHECK(tracking_status IN ('monitorando','alta_prioridade','em_negociacao','contratado','observacao')),
+      notes TEXT NOT NULL DEFAULT '',
+      pinned INTEGER NOT NULL DEFAULT 1 CHECK(pinned IN (0,1)),
+      added_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, talent_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_user_watchlist_user_pinned ON user_watchlist(user_id, pinned, updated_at);
+    CREATE TABLE IF NOT EXISTS user_profile_preferences (
+      user_id TEXT PRIMARY KEY REFERENCES radar_users(id) ON DELETE CASCADE,
+      experience_mode TEXT NOT NULL DEFAULT 'simple' CHECK(experience_mode IN ('simple','advanced')),
+      default_uf TEXT NOT NULL DEFAULT '',
+      default_region TEXT NOT NULL DEFAULT '',
+      default_network TEXT NOT NULL DEFAULT '',
+      default_category TEXT NOT NULL DEFAULT '',
+      last_artist_id TEXT NOT NULL DEFAULT '',
+      preferences_json TEXT NOT NULL DEFAULT '{}',
+      legacy_migrated INTEGER NOT NULL DEFAULT 0 CHECK(legacy_migrated IN (0,1)),
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS user_territorial_opportunities (
+      opportunity_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      alert_id TEXT NOT NULL REFERENCES territorial_alerts(alert_id) ON DELETE CASCADE,
+      artist_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+      territory_id TEXT NOT NULL,
+      territory_name TEXT NOT NULL,
+      uf TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      metric TEXT NOT NULL,
+      growth_pct REAL,
+      delta INTEGER,
+      action_type TEXT NOT NULL,
+      action_title TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      owner TEXT NOT NULL DEFAULT 'Meu Pipeline',
+      status TEXT NOT NULL DEFAULT 'em_prospeccao' CHECK(status IN ('aberta','em_prospeccao','negociacao','convertida','arquivada')),
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, alert_id, action_type)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_user_opp_user_territory ON user_territorial_opportunities(user_id, territory_id, created_at);
+    CREATE TABLE IF NOT EXISTS user_alert_states (
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      alert_id TEXT NOT NULL REFERENCES territorial_alerts(alert_id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'novo' CHECK(status IN ('novo','em_analise','acompanhado','encaminhado','encerrado')),
+      notes TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, alert_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS user_saved_simulations (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      talent_id TEXT REFERENCES talents(id) ON DELETE SET NULL,
+      artist_name TEXT NOT NULL,
+      territory_id TEXT NOT NULL DEFAULT '',
+      city_name TEXT NOT NULL,
+      uf TEXT NOT NULL DEFAULT '',
+      radius_km INTEGER NOT NULL DEFAULT 100,
+      capacity INTEGER NOT NULL DEFAULT 0,
+      base_ticket REAL NOT NULL DEFAULT 0,
+      occupancy_pct REAL NOT NULL DEFAULT 70,
+      artist_fee REAL NOT NULL DEFAULT 0,
+      other_costs REAL NOT NULL DEFAULT 0,
+      tax_pct REAL NOT NULL DEFAULT 10,
+      gross_revenue REAL NOT NULL DEFAULT 0,
+      net_revenue REAL NOT NULL DEFAULT 0,
+      operating_result REAL NOT NULL DEFAULT 0,
+      margin_pct REAL NOT NULL DEFAULT 0,
+      break_even_tickets INTEGER NOT NULL DEFAULT 0,
+      score INTEGER,
+      venue_type TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      summary_text TEXT NOT NULL DEFAULT '',
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_user_sims_user ON user_saved_simulations(user_id, updated_at);
+    CREATE TABLE IF NOT EXISTS user_shortlists (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      color TEXT NOT NULL DEFAULT '#38bdf8',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_user_shortlists_user ON user_shortlists(user_id, updated_at);
+    CREATE TABLE IF NOT EXISTS user_shortlist_items (
+      shortlist_id TEXT NOT NULL REFERENCES user_shortlists(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      talent_id TEXT NOT NULL REFERENCES talents(id) ON DELETE CASCADE,
+      notes TEXT NOT NULL DEFAULT '',
+      added_at TEXT NOT NULL,
+      PRIMARY KEY (shortlist_id, talent_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_user_shortlist_items_user ON user_shortlist_items(user_id, talent_id);
+    CREATE TABLE IF NOT EXISTS user_saved_views (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES radar_users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      page TEXT NOT NULL DEFAULT '/',
+      query_string TEXT NOT NULL DEFAULT '',
+      filters_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS idx_user_saved_views_user ON user_saved_views(user_id, updated_at);`);
     const nowIso = new Date().toISOString();
     db.prepare(
       `INSERT OR IGNORE INTO engine_auto_sync_config(id, enabled, interval_seconds, batch_limit, auto_distribute_menus, updated_at)

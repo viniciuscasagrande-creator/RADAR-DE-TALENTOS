@@ -747,7 +747,8 @@ export function buildTerritorialIntelligenceMap(db, params = new URLSearchParams
  * 6. Ações: acompanhar, abrir monitoramento, iniciar prospecção, planejar ação regional.
  * 7. Contexto IBGE opcional, em seção secundária.
  */
-export function getTerritoryIntelligenceDetail(db, territoryId, params = new URLSearchParams()) {
+export function getTerritoryIntelligenceDetail(db, territoryId, params = new URLSearchParams(), options = {}) {
+  const userId = String(options?.userId || options?.user?.id || '').trim();
   const code = String(territoryId || '').trim();
   const muni = db.prepare(
     `SELECT m.code, m.name, m.uf, m.region, m.lat, m.lon,
@@ -947,10 +948,14 @@ export function getTerritoryIntelligenceDetail(db, territoryId, params = new URL
       })
     : [];
 
-  // Oportunidades comerciais já abertas para este território
-  const existingOpportunities = db.prepare(
-    `SELECT * FROM territorial_opportunities WHERE territory_id = ? AND (? = '' OR artist_id = ?) ORDER BY created_at DESC`
-  ).all(String(muni.code), focusArtistId || '', focusArtistId || '');
+  // Oportunidades comerciais já abertas para este território (estritamente isoladas por login quando autenticado)
+  const existingOpportunities = userId
+    ? db.prepare(
+        `SELECT * FROM user_territorial_opportunities WHERE user_id = ? AND territory_id = ? AND (? = '' OR artist_id = ?) ORDER BY created_at DESC`
+      ).all(userId, String(muni.code), focusArtistId || '', focusArtistId || '')
+    : db.prepare(
+        `SELECT * FROM territorial_opportunities WHERE territory_id = ? AND (? = '' OR artist_id = ?) ORDER BY created_at DESC`
+      ).all(String(muni.code), focusArtistId || '', focusArtistId || '');
 
   return {
     ok: true,
@@ -1002,7 +1007,8 @@ export function getTerritoryIntelligenceDetail(db, territoryId, params = new URL
 /**
  * Lista alertas territoriais ativos com filtros (Seção 10: GET /api/radar/territorial-alerts).
  */
-export function listTerritorialAlerts(db, params = new URLSearchParams()) {
+export function listTerritorialAlerts(db, params = new URLSearchParams(), options = {}) {
+  const userId = String(options?.userId || options?.user?.id || '').trim();
   // Garante que os alertas estejam sincronizados com os sinais atuais
   buildTerritorialIntelligenceMap(db, params);
 
@@ -1011,27 +1017,49 @@ export function listTerritorialAlerts(db, params = new URLSearchParams()) {
   const ufParam = (params.get('uf') || '').trim().toUpperCase();
   const statusParam = (params.get('status') || '').trim();
 
-  const rows = db.prepare(
-    `SELECT a.*, t.name AS artist_name
-     FROM territorial_alerts a
-     JOIN talents t ON t.id = a.artist_id
-     WHERE (? = '' OR a.artist_id = ?)
-       AND (? = '' OR a.platform = ?)
-       AND (? = '' OR a.uf = ?)
-       AND (? = '' OR a.status = ?)
-     ORDER BY a.growth_pct DESC, a.updated_at DESC`
-  ).all(
-    artistId, artistId,
-    platformParam, platformParam,
-    ufParam, ufParam,
-    statusParam, statusParam
-  );
+  const rows = userId
+    ? db.prepare(
+        `SELECT a.*, t.name AS artist_name,
+                COALESCE(uas.status, a.status) AS effective_status,
+                COALESCE(uas.notes, '') AS user_notes
+         FROM territorial_alerts a
+         JOIN talents t ON t.id = a.artist_id
+         LEFT JOIN user_alert_states uas ON uas.alert_id = a.alert_id AND uas.user_id = ?
+         WHERE (? = '' OR a.artist_id = ?)
+           AND (? = '' OR a.platform = ?)
+           AND (? = '' OR a.uf = ?)
+           AND (? = '' OR COALESCE(uas.status, a.status) = ?)
+         ORDER BY a.growth_pct DESC, a.updated_at DESC`
+      ).all(
+        userId,
+        artistId, artistId,
+        platformParam, platformParam,
+        ufParam, ufParam,
+        statusParam, statusParam
+      )
+    : db.prepare(
+        `SELECT a.*, t.name AS artist_name
+         FROM territorial_alerts a
+         JOIN talents t ON t.id = a.artist_id
+         WHERE (? = '' OR a.artist_id = ?)
+           AND (? = '' OR a.platform = ?)
+           AND (? = '' OR a.uf = ?)
+           AND (? = '' OR a.status = ?)
+         ORDER BY a.growth_pct DESC, a.updated_at DESC`
+      ).all(
+        artistId, artistId,
+        platformParam, platformParam,
+        ufParam, ufParam,
+        statusParam, statusParam
+      );
 
   return {
     ok: true,
+    scopedToUser: Boolean(userId),
     total: rows.length,
     items: rows.map(r => ({
       ...r,
+      status: r.effective_status || r.status,
       origin_label: ORIGIN_CLASS_LABELS[r.origin_class] || r.origin_class,
       geo_quality_label: GEO_QUALITY_LABELS[r.geo_quality] || r.geo_quality,
       recommendations: buildStrategicRecommendations({
@@ -1050,8 +1078,10 @@ export function listTerritorialAlerts(db, params = new URLSearchParams()) {
 /**
  * Encaminha um alerta ou sinal territorial para Prospecção Comercial de forma idempotente (Seções 8 e 10: POST /api/radar/territorial-opportunities).
  * Reprocessar o mesmo episódio e ação não duplica a oportunidade (Seção 12).
+ * Quando `options.userId` está presente, grava exclusivamente no pipeline privado do login (`user_territorial_opportunities`).
  */
-export function createTerritorialOpportunity(db, payload = {}) {
+export function createTerritorialOpportunity(db, payload = {}, options = {}) {
+  const userId = String(options?.userId || options?.user?.id || '').trim();
   const alertIdRaw = String(payload.alert_id || '').trim();
   const artistId = String(payload.artist_id || payload.talent_id || '').trim();
   const territoryId = String(payload.territory_id || payload.city_code || '').trim();
@@ -1085,8 +1115,8 @@ export function createTerritorialOpportunity(db, payload = {}) {
          alert_id, episode_key, artist_id, territory_id, territory_name, uf, region, granularity,
          platform, metric, baseline_value, current_value, delta, growth_pct, window_start, window_end,
          source_ref, geo_quality, rule_version, intensity, confidence, origin_class, status, detected_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'municipality', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'direta', '1.0', 'moderate', 'media', 'possivel_crescimento_espontaneo', 'encaminhado', ?, ?)
-       ON CONFLICT(episode_key) DO UPDATE SET status = 'encaminhado', updated_at = excluded.updated_at`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'municipality', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'direta', '1.0', 'moderate', 'media', 'possivel_crescimento_espontaneo', ?, ?, ?)
+       ON CONFLICT(episode_key) DO UPDATE SET updated_at = excluded.updated_at`
     ).run(
       fallbackAlertId,
       epKey,
@@ -1104,12 +1134,87 @@ export function createTerritorialOpportunity(db, payload = {}) {
       String(payload.window_start || nowIso.slice(0, 10)),
       String(payload.window_end || nowIso.slice(0, 10)),
       String(payload.source_ref || 'Encaminhamento Operacional Radar'),
+      userId ? 'novo' : 'encaminhado',
       nowIso,
       nowIso
     );
     alertRow = db.prepare('SELECT * FROM territorial_alerts WHERE episode_key = ?').get(epKey);
-  } else {
+  } else if (!userId) {
     db.prepare("UPDATE territorial_alerts SET status = 'encaminhado', updated_at = ? WHERE alert_id = ?").run(nowIso, alertRow.alert_id);
+  }
+
+  const actionTitles = {
+    prospeccao_comercial: `Prospecção de contratantes, produtores e casas de shows em ${muni.name}/${muni.uf}`,
+    divulgacao_regional: `Divulgação regional (rádios, influenciadores e imprensa) em ${muni.name}/${muni.uf}`,
+    campanha_geolocalizada: `Campanha de mídia geolocalizada para ${artist.name} em ${muni.name}/${muni.uf}`,
+    roteiro_turne_patrocinio: `Inclusão de ${muni.name}/${muni.uf} em roteiro de turnê e captação de patrocínio`
+  };
+  const actionTitle = payload.action_title || actionTitles[actionType] || actionTitles.prospeccao_comercial;
+  const reason =
+    payload.reason ||
+    `Oportunidade gerada a partir de sinal em ${alertRow.platform} (${alertRow.growth_pct != null ? `+${Number(alertRow.growth_pct).toFixed(1).replace('.', ',')}%` : 'monitoramento ativo'}) em ${muni.name}/${muni.uf} (${alertRow.source_ref}).`;
+
+  if (userId) {
+    db.prepare(
+      `INSERT INTO user_alert_states(user_id, alert_id, status, notes, updated_at)
+       VALUES (?, ?, 'encaminhado', '', ?)
+       ON CONFLICT(user_id, alert_id) DO UPDATE SET status = 'encaminhado', updated_at = excluded.updated_at`
+    ).run(userId, alertRow.alert_id, nowIso);
+
+    const existing = db
+      .prepare('SELECT * FROM user_territorial_opportunities WHERE user_id = ? AND alert_id = ? AND action_type = ?')
+      .get(userId, alertRow.alert_id, actionType);
+
+    if (existing) {
+      return {
+        ok: true,
+        scopedToUser: true,
+        userId,
+        created: false,
+        idempotent_reused: true,
+        opportunity: existing,
+        alert: { ...alertRow, status: 'encaminhado' }
+      };
+    }
+
+    const oppId = `uopp:${userId}:${alertRow.alert_id}:${actionType}`;
+    const ownerLabel = String(payload.owner || options?.user?.displayName || 'Meu Pipeline').slice(0, 120);
+    const notes = String(payload.notes || '').slice(0, 1000);
+    db.prepare(
+      `INSERT INTO user_territorial_opportunities(
+         opportunity_id, user_id, alert_id, artist_id, territory_id, territory_name, uf, platform, metric,
+         growth_pct, delta, action_type, action_title, reason, owner, status, notes, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'em_prospeccao', ?, ?, ?)`
+    ).run(
+      oppId,
+      userId,
+      alertRow.alert_id,
+      artist.id,
+      String(muni.code),
+      muni.name,
+      muni.uf,
+      alertRow.platform,
+      alertRow.metric,
+      alertRow.growth_pct,
+      alertRow.delta,
+      actionType,
+      actionTitle,
+      reason,
+      ownerLabel,
+      notes,
+      nowIso,
+      nowIso
+    );
+    const createdRow = db.prepare('SELECT * FROM user_territorial_opportunities WHERE opportunity_id = ?').get(oppId);
+    return {
+      ok: true,
+      scopedToUser: true,
+      userId,
+      created: true,
+      idempotent_reused: false,
+      opportunity: createdRow,
+      alert: { ...alertRow, status: 'encaminhado' }
+    };
   }
 
   const existing = db.prepare(
@@ -1127,16 +1232,6 @@ export function createTerritorialOpportunity(db, payload = {}) {
   }
 
   const oppId = `opp:${alertRow.alert_id}:${actionType}`;
-  const actionTitles = {
-    prospeccao_comercial: `Prospecção de contratantes, produtores e casas de shows em ${muni.name}/${muni.uf}`,
-    divulgacao_regional: `Divulgação regional (rádios, influenciadores e imprensa) em ${muni.name}/${muni.uf}`,
-    campanha_geolocalizada: `Campanha de mídia geolocalizada para ${artist.name} em ${muni.name}/${muni.uf}`,
-    roteiro_turne_patrocinio: `Inclusão de ${muni.name}/${muni.uf} em roteiro de turnê e captação de patrocínio`
-  };
-  const actionTitle = payload.action_title || actionTitles[actionType] || actionTitles.prospeccao_comercial;
-  const reason =
-    payload.reason ||
-    `Oportunidade gerada a partir de sinal em ${alertRow.platform} (${alertRow.growth_pct != null ? `+${Number(alertRow.growth_pct).toFixed(1).replace('.', ',')}%` : 'monitoramento ativo'}) em ${muni.name}/${muni.uf} (${alertRow.source_ref}).`;
 
   db.prepare(
     `INSERT INTO territorial_opportunities(

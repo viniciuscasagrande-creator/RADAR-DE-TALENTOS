@@ -48,6 +48,7 @@ import { buildReportsHub, buildCsvDocument, runEngineExtractionForReports } from
 import { handleDiscovery, triggerSingleApiConnector } from './discovery/http.mjs';
 import { searchDeezerSimpleApi, DEEZER_API_SPEC } from './discovery/global-search.mjs';
 import { handleUsersApi, resolveSessionContext, isAdminRole, hasUsersAdminPower } from './users.mjs';
+import { handleUserWorkspaceApi, resolveEffectiveUserForRequest } from './user-workspace.mjs';
 import { openDiscovery, listCandidates } from './discovery/engine.mjs';
 import { discoveryStatus } from './discovery.mjs';
 import { commercialCompatibility } from './commercial-compatibility.mjs';
@@ -389,6 +390,27 @@ export function createRadarServer({
           );
           return;
         }
+        // Validação granular das 11 permissões do perfil logado (effectiveUser) diretamente na API
+        const effUser = sessionCtx.effectiveUser;
+        if (effUser && !isAdminRole(effUser.role)) {
+          const perms = effUser.permissions || {};
+          let deniedModule = null;
+          if (rawPath.startsWith('/api/events/') && perms.events === false) deniedModule = 'events';
+          else if (rawPath === '/api/radar/ai-query' && perms.radar_ai === false) deniedModule = 'radar_ai';
+          else if (rawPath.startsWith('/api/reports/') && perms.reports === false) deniedModule = 'reports';
+          else if (rawPath === '/api/commercial/compatibility' && perms.commercial === false && perms.simulator_pl === false) deniedModule = 'simulator_pl';
+          else if (rawPath.startsWith('/api/commercial/') && perms.commercial === false) deniedModule = 'commercial';
+          else if (rawPath.startsWith('/api/acquisition/') && perms.acquisition === false) deniedModule = 'acquisition';
+          else if (rawPath.startsWith('/api/discovery/') && rawPath !== '/api/discovery/global-search' && perms.discovery === false) deniedModule = 'discovery';
+          if (deniedModule) {
+            res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+              req.method === 'HEAD'
+                ? undefined
+                : JSON.stringify({ error: `Acesso ao módulo "${deniedModule}" não está liberado para este perfil.`, deniedModule })
+            );
+            return;
+          }
+        }
       }
     }
 
@@ -407,6 +429,10 @@ export function createRadarServer({
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && socketHub) {
         socketHub.broadcastEvent('users.updated', { url: req.url, method: req.method, updatedAt: new Date().toISOString() }, { sourceEdge: 'iam-gateway' });
       }
+      return;
+    }
+
+    if (await handleUserWorkspaceApi(req, res, { database, isLocalRequest: isLocalRequestEarly })) {
       return;
     }
 
@@ -1325,7 +1351,7 @@ export function createRadarServer({
           return;
         }
         sendCachedJson(req, res, req.url, 60000, () =>
-          getCrossMenuSummary(database, new URL(req.url, 'http://localhost').searchParams)
+          getCrossMenuSummary(database, new URL(req.url, 'http://localhost').searchParams, { omitGlobalWatchlist: true })
         );
         return;
       }
@@ -1335,6 +1361,8 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
+        const { user } = resolveEffectiveUserForRequest(database, req, { isLocalRequest: isLocalRequestEarly });
+        const userScope = user?.id ? { userId: user.id, user } : {};
         if (req.method === 'POST') {
           const chunks = [];
           let totalBytes = 0;
@@ -1353,16 +1381,22 @@ export function createRadarServer({
             res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'JSON inválido' }));
             return;
           }
-          const result = mutateMonitoredWatchlist(database, body);
+          const result = mutateMonitoredWatchlist(database, body, userScope);
           invalidateReadCache('/api/radar/watchlist');
-          socketHub?.broadcastEvent('watchlist.updated', result, { sourceEdge: 'monitored-watchlist' });
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
             JSON.stringify(result)
           );
           return;
         }
-        sendCachedJson(req, res, req.url, 30000, () =>
-          getMonitoredWatchlist(database, new URL(req.url, 'http://localhost').searchParams)
+        const wlPayload = getMonitoredWatchlist(database, new URL(req.url, 'http://localhost').searchParams, userScope);
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          Buffer.from(JSON.stringify(wlPayload), 'utf8'),
+          null,
+          true
         );
         return;
       }
@@ -1459,8 +1493,22 @@ export function createRadarServer({
           return;
         }
         const territoryId = path.slice('/api/radar/territories/'.length);
-        sendCachedJson(req, res, req.url, 120000, () =>
-          getTerritoryIntelligenceDetail(database, territoryId, new URL(req.url, 'http://localhost').searchParams)
+        const { user } = resolveEffectiveUserForRequest(database, req, { isLocalRequest: isLocalRequestEarly });
+        const userScope = user?.id ? { userId: user.id, user } : {};
+        const detail = getTerritoryIntelligenceDetail(
+          database,
+          territoryId,
+          new URL(req.url, 'http://localhost').searchParams,
+          userScope
+        );
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          Buffer.from(JSON.stringify(detail), 'utf8'),
+          null,
+          true
         );
         return;
       }
@@ -1470,8 +1518,21 @@ export function createRadarServer({
           res.writeHead(503).end();
           return;
         }
-        sendCachedJson(req, res, req.url, 120000, () =>
-          listTerritorialAlerts(database, new URL(req.url, 'http://localhost').searchParams)
+        const { user } = resolveEffectiveUserForRequest(database, req, { isLocalRequest: isLocalRequestEarly });
+        const userScope = user?.id ? { userId: user.id, user } : {};
+        const alertsPayload = listTerritorialAlerts(
+          database,
+          new URL(req.url, 'http://localhost').searchParams,
+          userScope
+        );
+        sendBufferResponse(
+          req,
+          res,
+          200,
+          { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+          Buffer.from(JSON.stringify(alertsPayload), 'utf8'),
+          null,
+          true
         );
         return;
       }
@@ -1505,8 +1566,9 @@ export function createRadarServer({
           const parts = path.split('/');
           body.alert_id = body.alert_id || parts[4];
         }
-        const result = createTerritorialOpportunity(database, body);
-        socketHub?.broadcastEvent('territorial.opportunity_created', { opportunity: result.opportunity }, { sourceEdge: 'territorial-engine' });
+        const { user } = resolveEffectiveUserForRequest(database, req, { isLocalRequest: isLocalRequestEarly });
+        const userScope = user?.id ? { userId: user.id, user } : {};
+        const result = createTerritorialOpportunity(database, body, userScope);
         res.writeHead(result.created ? 201 : 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
           JSON.stringify(result)
         );
@@ -1579,28 +1641,36 @@ export function createRadarServer({
         return;
       }
 
-      // Em acesso externo (produção pública), páginas internas exigem sessão ativa — redireciona direto para /login.html (camada neutra pré-inauguração)
+      // Em acesso externo (ou RADAR_REQUIRE_SESSION=1), páginas internas exigem sessão ativa + permissão do módulo no perfil do login
       const isProtectedHtmlPage =
         (path === '/' || path.endsWith('.html')) &&
         !['/login.html', '/terms.html', '/privacy.html'].includes(path);
-      if (!isLocalRequest && isProtectedHtmlPage && database) {
-        let hasValidSession = false;
-        try {
-          const cookieHeader = String(req.headers?.cookie || '');
-          const mTok = /(?:^|;\s*)radar_session=([^;\s]+)/.exec(cookieHeader);
-          const tok = mTok ? decodeURIComponent(mTok[1]) : '';
-          if (tok) {
-            const nowIso = new Date().toISOString();
-            const sessRow = database
-              .prepare('SELECT token FROM radar_sessions WHERE token = ? AND expires_at > ? LIMIT 1')
-              .get(tok, nowIso);
-            hasValidSession = Boolean(sessRow?.token);
-          }
-        } catch {}
-        if (!hasValidSession) {
+      if ((!isLocalRequest || process.env.RADAR_REQUIRE_SESSION === '1') && isProtectedHtmlPage && database) {
+        const htmlSession = resolveSessionContext(database, req);
+        if (!htmlSession?.authenticated || !htmlSession?.effectiveUser) {
           const nextParam = path && path !== '/' ? `?next=${encodeURIComponent(req.url || path)}` : '';
           res.writeHead(302, {
             Location: `/login.html${nextParam}`,
+            'Cache-Control': 'no-store'
+          });
+          res.end();
+          return;
+        }
+        const htmlPermMap = {
+          '/audience.html': 'audience',
+          '/commercial.html': 'commercial',
+          '/rising.html': 'rising',
+          '/reports.html': 'reports',
+          '/events.html': 'events',
+          '/acquisition.html': 'acquisition',
+          '/discovery.html': 'discovery',
+          '/users.html': 'users'
+        };
+        const reqPerm = htmlPermMap[path];
+        const effHtmlUser = htmlSession.effectiveUser;
+        if (reqPerm && !isAdminRole(effHtmlUser.role) && effHtmlUser.permissions?.[reqPerm] === false) {
+          res.writeHead(302, {
+            Location: `/?denied=${encodeURIComponent(reqPerm)}`,
             'Cache-Control': 'no-store'
           });
           res.end();

@@ -278,7 +278,7 @@
    const cleanPath=href.split('#')[0];
    const permKey=routePermMap[cleanPath];
    if(!permKey)return;
-   const allowed=u.role==='admin'||perms[permKey]!==false;
+   const allowed=u.role==='admin'||u.role==='superadmin'||perms[permKey]!==false;
    if(!allowed){
     a.style.opacity='0.38';
     a.title='Acesso não liberado pelo Administrador para este perfil';
@@ -534,6 +534,12 @@
  window.openRadarPasswordChangeModal=openPasswordChangeModal;
  window.addEventListener('radar:auth-updated',checkAuthSession);
  checkAuthSession();
+ if(!window.RadarUserWorkspace&&!document.querySelector('script[src^="/user-workspace.js"]')){
+  const wsScript=document.createElement('script');
+  wsScript.src='/user-workspace.js?v=1';
+  wsScript.defer=true;
+  document.head.append(wsScript);
+ }
 
  // =========================================================================
  // ARQUITETURA HÍBRIDA: EDGE-TO-EDGE (E2E) WEBSOCKET CLIENT (RFC 6455)

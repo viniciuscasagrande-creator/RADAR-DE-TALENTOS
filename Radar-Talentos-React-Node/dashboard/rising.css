@@ -1173,6 +1173,8 @@ body > main {
     text-overflow: clip !important;
     line-height: 1.4 !important;
     padding: 8px 12px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
   }
 
   /* Grades padronizadas no Tablet (641px - 1024px) */
@@ -1690,5 +1692,73 @@ body > main {
 
   .home3-enabled .home3-quick {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* ==========================================================================
+   APK / celular — nada pode ser mais largo que a tela.
+   No WebView do app (useWideViewPort + loadWithOverviewMode), qualquer elemento
+   que passe da largura da tela faz a página INTEIRA ser reduzida para caber,
+   e os cards ficam pequenos e desproporcionais.
+   ========================================================================== */
+@media (max-width: 1024px) {
+  /* Eventos: o aviso de cobertura tinha flex:0 0 auto e não encolhia dentro do banner */
+  .ev-scope-banner > .query-status {
+    flex: 1 1 220px !important;
+  }
+
+  /* Relatórios: Região + Praça lado a lado, sem estourar o card */
+  .filter-card .filter-dual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+    white-space: normal;
+  }
+  .filter-card .filter-dual > select,
+  .filter-card .filter-dual > input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Mapa: a altura fixa de 592px deixava o Brasil pequeno no meio de um card
+     enorme e vazio. No celular a altura segue a proporção do mapa (680x570). */
+  .talent-home #map > svg {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 680 / 570 !important;
+  }
+  .talent-home #map > .map-smart-dock {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+}
+
+/* Visão Geral · Panorama Top 5: quando o card é estreito (celular, tablet ou a
+   coluna lateral do desktop), nome + barra ficam na 1ª linha e valor + botões
+   (Salvar, 360°, Mapa) na 2ª. Em 3 colunas os botões saíam do card e eram cortados. */
+.talent-home .studio-bars {
+  container-type: inline-size;
+  container-name: studio-bars;
+}
+@container studio-bars (max-width: 620px) {
+  .talent-home .studio-barrow {
+    grid-template-columns: minmax(0, 1fr) minmax(64px, 0.8fr) !important;
+    row-gap: 6px !important;
+  }
+  .talent-home .studio-barrow .studio-bar-right {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    white-space: normal;
+    min-width: 0;
+  }
+  .talent-home .studio-track {
+    min-width: 0;
   }
 }

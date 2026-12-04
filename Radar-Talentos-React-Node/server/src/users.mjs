@@ -172,6 +172,56 @@ function recordAccessLog(db, { username = 'anon', userId = null, action = 'login
   } catch {}
 }
 
+// O cabeçalho Host pode ser forjado; o atalho de "acesso local" também exige conexão vinda da própria máquina.
+// Requisições sem socket (testes que chamam o handler diretamente) continuam tratadas como locais.
+function isLoopbackSocket(req) {
+  const addr = req?.socket?.remoteAddress;
+  if (!addr) return true;
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+// Senha que já esteve escrita no código-fonte — nunca pode continuar valendo.
+const LEGACY_PUBLIC_DEFAULT_PASSWORD = 'Radar@2026';
+
+/**
+ * Senha inicial de administrador: RADAR_ADMIN_INITIAL_PASSWORD (se definida e diferente da antiga senha pública)
+ * ou uma senha aleatória exibida uma única vez no log do servidor. Sempre exige troca no primeiro login.
+ */
+function initialAdminPassword(username) {
+  const fromEnv = process.env.RADAR_ADMIN_INITIAL_PASSWORD;
+  if (fromEnv && fromEnv !== LEGACY_PUBLIC_DEFAULT_PASSWORD && fromEnv.length >= 12) return fromEnv;
+  const generated = randomBytes(18).toString('base64url');
+  console.warn(`[Usuários] Senha inicial gerada para "${username}": ${generated} (troca obrigatória no primeiro login; defina RADAR_ADMIN_INITIAL_PASSWORD para escolher outra)`);
+  return generated;
+}
+
+const legacyPasswordChecked = new WeakSet();
+/**
+ * Contas que ainda aceitam a antiga senha pública recebem uma nova senha inicial (env ou aleatória, no log)
+ * com troca obrigatória e têm as sessões abertas revogadas. Roda uma vez por conexão de banco.
+ */
+function revokeLegacyDefaultPasswords(db) {
+  if (legacyPasswordChecked.has(db)) return;
+  legacyPasswordChecked.add(db);
+  try {
+    const rows = db.prepare('SELECT id, username, password_hash, password_salt FROM radar_users').all();
+    for (const row of rows) {
+      if (!verifyPassword(LEGACY_PUBLIC_DEFAULT_PASSWORD, row.password_hash, row.password_salt)) continue;
+      const { hash, salt } = hashPassword(initialAdminPassword(row.username));
+      db.prepare('UPDATE radar_users SET password_hash = ?, password_salt = ?, must_change_password = 1, updated_at = ? WHERE id = ?').run(
+        hash,
+        salt,
+        new Date().toISOString(),
+        row.id
+      );
+      try {
+        db.prepare('DELETE FROM radar_sessions WHERE user_id = ? OR impersonated_user_id = ?').run(row.id, row.id);
+      } catch {}
+      console.warn(`[Usuários] A conta "${row.username}" usava a senha padrão pública; ela foi substituída e as sessões foram encerradas.`);
+    }
+  } catch {}
+}
+
 export function ensureDefaultAdminUser(db) {
   if (!db) return null;
   try {
@@ -244,15 +294,15 @@ export function ensureDefaultAdminUser(db) {
   } catch {
     try { db.exec('ROLLBACK; PRAGMA foreign_keys = ON;'); } catch {}
   }
+  revokeLegacyDefaultPasswords(db);
   try {
-    db.prepare("UPDATE radar_users SET role = 'admin', active = 1, must_change_password = 0 WHERE lower(username) = 'vinicius.casagrande'").run();
     const hasVinicius = db.prepare("SELECT id FROM radar_users WHERE lower(username) = 'vinicius.casagrande'").get();
     if (!hasVinicius) {
       const nowV = new Date().toISOString();
-      const { hash: vHash, salt: vSalt } = hashPassword(process.env.RADAR_ADMIN_INITIAL_PASSWORD || 'Radar@2026');
+      const { hash: vHash, salt: vSalt } = hashPassword(initialAdminPassword('vinicius.casagrande'));
       db.prepare(
         `INSERT OR IGNORE INTO radar_users(id,username,display_name,email,role,password_hash,password_salt,must_change_password,active,permissions_json,created_at,updated_at)
-         VALUES(?,?,?,?,?,?,?,0,1,?,?,?)`
+         VALUES(?,?,?,?,?,?,?,1,1,?,?,?)`
       ).run(
         'u-vinicius-casagrande',
         'vinicius.casagrande',
@@ -279,11 +329,10 @@ export function ensureDefaultAdminUser(db) {
     return adminRow;
   }
   const now = new Date().toISOString();
-  const defaultPwd = process.env.RADAR_ADMIN_INITIAL_PASSWORD || 'Radar@2026';
-  const { hash, salt } = hashPassword(defaultPwd);
+  const { hash, salt } = hashPassword(initialAdminPassword('admin'));
   db.prepare(
     `INSERT INTO radar_users(id,username,display_name,email,role,password_hash,password_salt,must_change_password,active,permissions_json,created_at,updated_at)
-     VALUES(?,?,?,?,?,?,?,0,1,?,?,?)`
+     VALUES(?,?,?,?,?,?,?,1,1,?,?,?)`
   ).run(
     'u-admin',
     'admin',
@@ -409,7 +458,8 @@ export function resolveSessionContext(db, req) {
   }
 
   const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
-  const isLocalHost = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+  const isLocalHost =
+    isLoopbackSocket(req) && (!rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1');
   const requireSession = process.env.RADAR_REQUIRE_SESSION === '1' || !isLocalHost;
   const defaultAdmin = requireSession
     ? null
@@ -614,7 +664,8 @@ export async function handleUsersApi(req, res, { database, security, resolveClie
         .get(identifier, identifier);
 
       const rawHost = String(req.headers?.host || '').toLowerCase().split(':')[0];
-      const isLocalhostReq = !rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1';
+      const isLocalhostReq =
+        isLoopbackSocket(req) && (!rawHost || rawHost === 'localhost' || rawHost === '127.0.0.1' || rawHost === '[::1]' || rawHost === '::1');
       if (
         process.env.NODE_ENV !== 'production' &&
         isLocalhostReq &&

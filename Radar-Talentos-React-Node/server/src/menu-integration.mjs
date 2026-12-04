@@ -325,7 +325,7 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'DJ e produtor musical brasileiro de projeção internacional',
     profiles: {
       Instagram: 'https://instagram.com/alok',
-      YouTube: 'https://youtube.com/channel/UC9vrvNSL3xcWGSkV86REBSg',
+      YouTube: 'https://youtube.com/channel/UCQlaArsZfebRbb70iXm6usg',
       Spotify: 'https://open.spotify.com/artist/0NGAZxHanS9e0iNHpR8f2W',
       TikTok: 'https://tiktok.com/@alok'
     },
@@ -507,7 +507,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Dupla brasileira de música sertaneja',
     profiles: {
       Instagram: 'https://instagram.com/jorgeemateus',
-      YouTube: 'https://youtube.com/channel/UC4-x633S1Q1x8G2M6b1n9aA',
       Spotify: 'https://open.spotify.com/artist/1elUiq4X7pxej6FRlrEzjM',
       TikTok: 'https://tiktok.com/@jorgeemateus'
     },
@@ -580,9 +579,8 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Dupla sertaneja brasileira de Tocantins',
     profiles: {
       Instagram: 'https://instagram.com/henriqueejuliano',
-      YouTube: 'https://youtube.com/channel/UCF9wH4J1F8V5Y8g8b6H8l9w',
       Spotify: 'https://open.spotify.com/artist/3p7PcrEHaaKLJnPUGOtRlT',
-      TikTok: 'https://tiktok.com/@henriqueejuliano'
+      TikTok: 'https://tiktok.com/@henriqueejulianooficial'
     },
     instagram_observed: {
       source: 'Instagram Business Discovery / Relatório Autorizado',
@@ -653,7 +651,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Cantor e compositor brasileiro de música sertaneja',
     profiles: {
       Instagram: 'https://instagram.com/luansantana',
-      YouTube: 'https://youtube.com/channel/UC2A23b4X8a1n5G9f0D7h3kQ',
       Spotify: 'https://open.spotify.com/artist/3qvcCP2J0fWi0m0uQDUf6r',
       TikTok: 'https://tiktok.com/@luansantana'
     },
@@ -726,9 +723,7 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Cantora e compositora brasileira (Boiadeira)',
     profiles: {
       Instagram: 'https://instagram.com/anacastelaoficial',
-      YouTube: 'https://youtube.com/channel/UCe6f7H8j9K0l1M2n3O4p5Q6',
-      Spotify: 'https://open.spotify.com/artist/2CKOmarVWvWqkNWUatHCex',
-      TikTok: 'https://tiktok.com/@anacastelaoficial'
+      Spotify: 'https://open.spotify.com/artist/2CKOmarVWvWqkNWUatHCex'
     },
     instagram_observed: {
       source: 'Instagram Business Discovery / Relatório Autorizado',
@@ -811,7 +806,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Cantor, produtor musical e empresário brasileiro',
     profiles: {
       Instagram: 'https://instagram.com/wesleysafadao',
-      YouTube: 'https://youtube.com/channel/UCwX4f5G6h7J8k9L0m1N2o3P',
       Spotify: 'https://open.spotify.com/artist/1AL2GKpmRrKXkYIcASuRFa',
       TikTok: 'https://tiktok.com/@wesleysafadao'
     },
@@ -877,7 +871,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Cantora e compositora brasileira (Numanice)',
     profiles: {
       Instagram: 'https://instagram.com/ludmilla',
-      YouTube: 'https://youtube.com/channel/UCr7S8T9u0V1w2X3y4Z5a6B7',
       Spotify: 'https://open.spotify.com/artist/3CDoRporvSjdzTrm99a3gi',
       TikTok: 'https://tiktok.com/@ludmilla'
     },
@@ -943,7 +936,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Cantora, compositora e apresentadora brasileira',
     profiles: {
       Instagram: 'https://instagram.com/ivetesangalo',
-      YouTube: 'https://youtube.com/channel/UCi8J9k0L1m2N3o4P5q6R7s8',
       Spotify: 'https://open.spotify.com/artist/7dzq55YG3wjViqexDwiycQ',
       TikTok: 'https://tiktok.com/@ivetesangalo'
     },
@@ -1009,9 +1001,7 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     description: 'Palestrante, conferencista e escritor brasileiro',
     profiles: {
       Instagram: 'https://instagram.com/claudioduarte',
-      YouTube: 'https://youtube.com/channel/UCk9L0m1N2o3P4q5R6s7T8u9',
-      Spotify: 'https://open.spotify.com/artist/5c9d8e7f6a5b4c3d2e1f0a',
-      TikTok: 'https://tiktok.com/@claudioduarte'
+      Spotify: 'https://open.spotify.com/artist/3u6FHX1hciSJFUslqe6kKF'
     },
     instagram_observed: {
       source: 'Instagram Business Discovery / Relatório Autorizado',
@@ -1081,7 +1071,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     profiles: {
       Instagram: 'https://instagram.com/whinderssonnunes',
       YouTube: 'https://youtube.com/channel/UC3KQ5GWANYF8lChqjZpXsQw',
-      Spotify: 'https://open.spotify.com/artist/1w2x3y4z5a6b7c8d9e0f1a',
       TikTok: 'https://tiktok.com/@whinderssonnunes'
     },
     instagram_observed: {
@@ -1170,7 +1159,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     profiles: {
       Instagram: 'https://instagram.com/andreavermont',
       YouTube: 'https://youtube.com/@andreavermont',
-      Spotify: 'https://open.spotify.com/artist/6v7w8x9y0z1a2b3c4d5e6f',
       TikTok: 'https://tiktok.com/@andreavermont'
     },
     instagram_observed: {
@@ -1217,7 +1205,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     profiles: {
       Instagram: 'https://instagram.com/raphaelghanem',
       YouTube: 'https://youtube.com/@raphaelghanem',
-      Spotify: 'https://open.spotify.com/artist/4r5g6h7j8k9l0m1n2o3p4q',
       TikTok: 'https://tiktok.com/@raphaelghanem'
     },
     instagram_observed: {
@@ -1270,7 +1257,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     wikidata_id: 'Q106547812',
     profiles: {
       Instagram: 'https://instagram.com/virginia',
-      YouTube: 'https://youtube.com/channel/UCw1x2Y3z4A5b6C7d8E9f0G1',
       TikTok: 'https://tiktok.com/@virginiafonseca'
     },
     instagram_observed: {
@@ -1323,7 +1309,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     wikidata_id: 'Q107451823',
     profiles: {
       Instagram: 'https://instagram.com/joaogomescantor',
-      YouTube: 'https://youtube.com/channel/UCjG1h2J3k4L5m6N7o8P9q0R',
       Spotify: 'https://open.spotify.com/artist/4JNo6Q5KdcRf1vtSX9mB0S',
       TikTok: 'https://tiktok.com/@joaogomescantor'
     },
@@ -1389,8 +1374,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     wikidata_id: 'Q106912345',
     profiles: {
       Instagram: 'https://instagram.com/grupomenosemais',
-      YouTube: 'https://youtube.com/channel/UC7cd342D8839_c582F1W3xA',
-      Spotify: 'https://open.spotify.com/artist/6cHQUDT32Jb6272w3p5G2B',
       TikTok: 'https://tiktok.com/@grupomenosemais'
     },
     instagram_observed: {
@@ -1455,7 +1438,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     wikidata_id: 'Q85874041',
     profiles: {
       Instagram: 'https://instagram.com/pedrosampaio',
-      YouTube: 'https://youtube.com/channel/UCpS1a2B3c4D5e6F7g8H9i0J',
       Spotify: 'https://open.spotify.com/artist/5wbf52LA6kcaboHSN6NEF1',
       TikTok: 'https://tiktok.com/@pedrosampaio'
     },
@@ -1515,7 +1497,6 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     wikidata_id: 'Q65164012',
     profiles: {
       Instagram: 'https://instagram.com/gessicakayane',
-      YouTube: 'https://youtube.com/channel/UCgK1a2B3c4D5e6F7g8H9i0K',
       TikTok: 'https://tiktok.com/@gkay'
     },
     instagram_observed: {
@@ -1560,8 +1541,7 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     subName: 'Stand-up',
     slug: 'flavioandradde',
     profiles: {
-      Instagram: 'https://instagram.com/flavioandradde',
-      YouTube: 'https://youtube.com/channel/UCfA1b2C3d4E5f6G7h8I9j0L',
+      Instagram: 'https://instagram.com/oflavioandradde',
       TikTok: 'https://tiktok.com/@flavioandradde'
     },
     instagram_observed: {
@@ -1607,8 +1587,7 @@ export const VERIFIED_MULTI_SOURCE_PROFILES = {
     slug: 'claytoneromario',
     profiles: {
       Instagram: 'https://instagram.com/claytoneromario',
-      YouTube: 'https://youtube.com/channel/UCcR1a2B3c4D5e6F7g8H9i0M',
-      Spotify: 'https://open.spotify.com/artist/5f9g8h7j6k5l4m3n2o1p0q',
+      Spotify: 'https://open.spotify.com/artist/5zMMkBKkMn0QkNfKNLWUXo',
       TikTok: 'https://tiktok.com/@claytoneromario'
     },
     instagram_observed: {
@@ -2080,13 +2059,10 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
         now
       );
 
-      // Sem perfis verificados: usa perfis confirmados manualmente ou, por último, o apelido (links ainda não conferidos).
-      // Spotify nunca é adivinhado — o ID real só vem da Prospecção/Motor de Dados.
-      const baseProfiles = verified?.profiles ?? CONFIRMED_PROFILE_OVERRIDES[t.id] ?? {
-        Instagram: `https://instagram.com/${t.slug}`,
-        YouTube: `https://youtube.com/@${t.slug}`,
-        TikTok: `https://tiktok.com/@${t.slug}`
-      };
+      // Só perfis confirmados (verificados ou revisados manualmente). Nenhum link é adivinhado pelo apelido:
+      // a revisão de 2026-12-04 achou dezenas de contas vazias/de terceiros criadas assim.
+      // Perfis que faltarem vêm da Prospecção/Motor de Dados com verificação de identidade.
+      const baseProfiles = verified?.profiles ?? CONFIRMED_PROFILE_OVERRIDES[t.id] ?? {};
       // Nunca gera IDs numéricos fictícios/hash para o Deezer — apenas usa URL oficial verificada (o Motor de Dados resolve o ID real via api.deezer.com)
       const profileUrls = {
         ...baseProfiles,
@@ -2465,6 +2441,8 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
     quarantinedCount = qRes.quarantined;
   }
 
+  // Reaplica as correções de perfil no fim: nada que a Prospecção tenha redistribuído pode trazer link errado de volta.
+  applyProfileCorrections(radarDb, discoveryDb);
   return {
     ok: true,
     talentsEnsured,

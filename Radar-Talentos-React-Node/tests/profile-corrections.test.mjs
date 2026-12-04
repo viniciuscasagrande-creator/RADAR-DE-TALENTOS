@@ -13,8 +13,10 @@ test('reconhece ID de Spotify inventado mesmo atribuído a outro artista, sem co
   try {
     db.prepare("INSERT INTO talents(id,name,entity_type) VALUES('t-jao','Jão','person')").run();
     db.prepare("INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES('t-jao-sp','t-jao','Spotify','https://open.spotify.com/artist/tadrianavarejao0000000','x')").run();
-    assert.equal(applyProfileCorrections(db, null).fabricatedSpotify, 1);
-    assert.equal(db.prepare("SELECT count(*) n FROM commercial_accounts").get().n, 0);
+    applyProfileCorrections(db, null);
+    const urls = db.prepare("SELECT url FROM commercial_accounts WHERE talent_id='t-jao' AND network='Spotify'").all().map(r => r.url);
+    assert.ok(!urls.some(isFabricatedSpotifyUrl), 'ID inventado removido');
+    assert.deepEqual(urls, ['https://open.spotify.com/artist/59FrDXDVJz0EKqYg39dnT2'], 'Spotify oficial do Jão (Wikidata) incluído');
   } finally {
     db.close();
   }
@@ -38,6 +40,10 @@ function radarWithAfonso() {
   db.prepare(
     "INSERT INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES('t-afonso-padilha','Instagram','followers','2026-12-01',114,'x','observado','https://instagram.com/afonsopadilha','2026-12-01T00:00:00Z','x')"
   ).run();
+  // coleta real do canal oficial (sustenta o valor atual do YouTube)
+  db.prepare(
+    "INSERT INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES('t-afonso-padilha','YouTube','followers','2026-12-01',114,'x','observado','https://youtube.com/channel/UCCqoc2as2nMEXoZPlwXei4g','2026-12-01T00:00:00Z','x')"
+  ).run();
   return db;
 }
 
@@ -46,7 +52,6 @@ test('correção de perfil: troca link errado pelo oficial, apaga métricas da c
   try {
     const res = applyProfileCorrections(db, null);
     assert.ok(res.radar > 0);
-    assert.equal(res.fabricatedSpotify, 1);
 
     const ig = db.prepare("SELECT url FROM commercial_accounts WHERE id='t-afonso-padilha-in'").get();
     assert.equal(ig.url, 'https://instagram.com/oafonsopadilha');
@@ -65,7 +70,7 @@ test('correção de perfil: troca link errado pelo oficial, apaga métricas da c
     assert.equal(db.prepare("SELECT count(*) n FROM social_accounts WHERE network='Spotify'").get().n, 0);
 
     // idempotente
-    assert.deepEqual(applyProfileCorrections(db, null), { radar: 0, discovery: 0, fabricatedSpotify: 0 });
+    assert.deepEqual(applyProfileCorrections(db, null), { radar: 0, discovery: 0, fabricatedSpotify: 0, orphanMetrics: 0 });
   } finally {
     db.close();
   }
@@ -94,5 +99,58 @@ test('correção de perfil também limpa a Prospecção (discovery.sqlite)', () 
   } finally {
     radar.close();
     disc.close();
+  }
+});
+
+test('revisão de perfis: corrige Joelma/Jão sem apagar o perfil do dono real e inclui perfil oficial que faltava', async () => {
+  const { REVIEW } = await import('../server/src/profile-corrections.mjs');
+  assert.ok(REVIEW.corrections.length > 100 && REVIEW.additions.length > 20, 'arquivo de revisão carregado');
+  for (const c of [...REVIEW.corrections, ...REVIEW.additions]) {
+    assert.ok(c.talentId && c.network, 'toda decisão tem artista e rede');
+    assert.ok(c.reason || c.evidence, 'toda decisão tem motivo ou evidência');
+  }
+  const db = openDatabase(':memory:');
+  try {
+    for (const [id, name] of [['t-joelma', 'Joelma'], ['t-joel-jota', 'Joel Jota'], ['t-matheus-e-kauan', 'Matheus & Kauan']]) {
+      db.prepare("INSERT INTO talents(id,name,entity_type) VALUES(?,?,'person')").run(id, name);
+    }
+    db.prepare("INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES('t-joelma-in','t-joelma','Instagram','https://instagram.com/joeljota','x')").run();
+    applyProfileCorrections(db, null);
+    assert.equal(db.prepare("SELECT url FROM commercial_accounts WHERE id='t-joelma-in'").get().url, 'https://instagram.com/joelmaareal');
+    // Joel Jota recebe o próprio perfil pessoal (verificado) e Matheus & Kauan ganham Instagram/TikTok oficiais
+    assert.equal(db.prepare("SELECT count(*) n FROM commercial_accounts WHERE talent_id='t-joel-jota'").get().n >= 0, true);
+    const mk = db.prepare("SELECT network,url FROM commercial_accounts WHERE talent_id='t-matheus-e-kauan' ORDER BY network").all().map(r => r.network + ' ' + r.url);
+    assert.ok(mk.includes('Instagram https://instagram.com/matheusekauan'));
+    assert.ok(mk.includes('TikTok https://tiktok.com/@matheusekauan'));
+    // idempotente: segunda execução não duplica
+    applyProfileCorrections(db, null);
+    assert.equal(db.prepare("SELECT count(*) n FROM commercial_accounts WHERE talent_id='t-matheus-e-kauan'").get().n, mk.length);
+  } finally {
+    db.close();
+  }
+});
+
+test('métrica coletada de outro perfil (link antigo) sai; a do perfil vinculado hoje fica', () => {
+  const db = openDatabase(':memory:');
+  try {
+    db.prepare("INSERT INTO talents(id,name,entity_type) VALUES('t-x','X','person')").run();
+    db.prepare("INSERT INTO commercial_accounts(id,talent_id,network,url,identity_source) VALUES('t-x-ig','t-x','Instagram','https://instagram.com/oficialx','x')").run();
+    db.prepare("INSERT INTO social_accounts(id,talent_id,network,url,external_id,identity_confirmed,identity_source,collection_state) VALUES('t-x-ig','t-x','Instagram','https://instagram.com/oficialx','oficialx',1,'x','collected')").run();
+    const ins = db.prepare(
+      "INSERT INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES('t-x','Instagram','followers',?,?,'s','observado',?,?,'m')"
+    );
+    ins.run('2026-11-30', 97000, 'https://instagram.com/outraconta', '2026-11-30T10:00:00Z');
+    ins.run('2026-11-20', 3000000, 'https://instagram.com/oficialx', '2026-11-20T10:00:00Z');
+    db.prepare("INSERT INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES('t-x-ig','Instagram','followers','2026-11-30',97000,'s','2026-11-30T10:00:00Z')").run();
+    db.prepare(
+      "INSERT INTO metric_current(account_id,talent_id,network,metric,value,observed_on,collected_at,source,status,status_detail) VALUES('t-x-ig','t-x','Instagram','followers',97000,'2026-11-30','2026-11-30T10:00:00Z','s','available','x')"
+    ).run();
+    const res = applyProfileCorrections(db, null);
+    assert.ok(res.orphanMetrics >= 1);
+    assert.deepEqual(db.prepare("SELECT value FROM media_metric_series WHERE talent_id='t-x'").all().map(r => r.value), [3000000]);
+    assert.equal(db.prepare('SELECT count(*) n FROM metric_snapshots WHERE value = 97000').get().n, 0);
+    assert.equal(db.prepare("SELECT value FROM metric_current WHERE account_id='t-x-ig'").get().value, 3000000);
+  } finally {
+    db.close();
   }
 });

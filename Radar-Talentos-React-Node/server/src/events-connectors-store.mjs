@@ -7,6 +7,94 @@ import { importEvents } from './events.mjs';
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 
+export const DEFAULT_SERPAPI_QUERY_TEMPLATE = 'shows e festas em {cidade}';
+export const DEFAULT_SERPAPI_HTICHIPS = 'date:month';
+export const ALLOWED_SERPAPI_HTICHIPS = new Set([
+  '',
+  'date:today',
+  'date:tomorrow',
+  'date:week',
+  'date:weekend',
+  'date:next_week',
+  'date:month',
+  'date:next_month'
+]);
+
+const UF_SERPAPI_STATE = {
+  AC: 'Acre',
+  AL: 'Alagoas',
+  AP: 'Amapa',
+  AM: 'Amazonas',
+  BA: 'Bahia',
+  CE: 'Ceara',
+  DF: 'Federal District',
+  ES: 'Espirito Santo',
+  GO: 'Goias',
+  MA: 'Maranhao',
+  MT: 'Mato Grosso',
+  MS: 'Mato Grosso do Sul',
+  MG: 'Minas Gerais',
+  PA: 'Para',
+  PB: 'Paraiba',
+  PR: 'Parana',
+  PE: 'Pernambuco',
+  PI: 'Piaui',
+  RJ: 'Rio de Janeiro',
+  RN: 'Rio Grande do Norte',
+  RS: 'Rio Grande do Sul',
+  RO: 'Rondonia',
+  RR: 'Roraima',
+  SC: 'Santa Catarina',
+  SP: 'Sao Paulo',
+  SE: 'Sergipe',
+  TO: 'Tocantins'
+};
+
+function stripDiacritics(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim();
+}
+
+export function buildSerpApiLocation(cityName, ufCode = '') {
+  const city = stripDiacritics(cityName);
+  const state = UF_SERPAPI_STATE[String(ufCode || '').trim().toUpperCase()] || '';
+  return [city, state, 'Brazil'].filter(Boolean).join(', ');
+}
+
+export function buildGoogleEventsSerpApiUrl({
+  city,
+  uf = '',
+  apiKey,
+  queryTemplate = DEFAULT_SERPAPI_QUERY_TEMPLATE,
+  htichips = DEFAULT_SERPAPI_HTICHIPS,
+  start = 0
+} = {}) {
+  const cleanCity = String(city || '').trim();
+  const cleanUf = String(uf || '').trim().toUpperCase();
+  const tpl = String(queryTemplate || DEFAULT_SERPAPI_QUERY_TEMPLATE).trim() || DEFAULT_SERPAPI_QUERY_TEMPLATE;
+  const q = tpl
+    .replace(/\{cidade\}/gi, cleanCity)
+    .replace(/\{uf\}/gi, cleanUf)
+    .replace(/\s+/g, ' ')
+    .trim();
+  const u = new URL('https://serpapi.com/search.json');
+  u.searchParams.set('engine', 'google_events');
+  u.searchParams.set('q', q);
+  const location = buildSerpApiLocation(cleanCity, cleanUf);
+  if (location) u.searchParams.set('location', location);
+  u.searchParams.set('hl', 'pt');
+  u.searchParams.set('gl', 'br');
+  const cleanChips = ALLOWED_SERPAPI_HTICHIPS.has(String(htichips ?? DEFAULT_SERPAPI_HTICHIPS).trim())
+    ? String(htichips ?? DEFAULT_SERPAPI_HTICHIPS).trim()
+    : DEFAULT_SERPAPI_HTICHIPS;
+  if (cleanChips) u.searchParams.set('htichips', cleanChips);
+  u.searchParams.set('start', String(Math.max(0, Number(start) || 0)));
+  u.searchParams.set('api_key', String(apiKey || '').trim());
+  return u;
+}
+
 export const DEFAULT_GOOGLE_EVENTS_CITIES = [
   'Curitiba/PR',
   'São Paulo/SP',
@@ -131,6 +219,12 @@ export function loadEventsConnectorsStore(customPath = null, env = process.env) 
           Array.isArray(conn.serpapi?.cities) && conn.serpapi.cities.length
             ? conn.serpapi.cities.map(c => String(c).trim()).filter(Boolean).slice(0, 30)
             : [...DEFAULT_GOOGLE_EVENTS_CITIES],
+        queryTemplate: String(conn.serpapi?.queryTemplate || DEFAULT_SERPAPI_QUERY_TEMPLATE).trim() || DEFAULT_SERPAPI_QUERY_TEMPLATE,
+        htichips:
+          conn.serpapi?.htichips !== undefined && ALLOWED_SERPAPI_HTICHIPS.has(String(conn.serpapi.htichips).trim())
+            ? String(conn.serpapi.htichips).trim()
+            : DEFAULT_SERPAPI_HTICHIPS,
+        maxPages: Math.max(1, Math.min(5, Number(conn.serpapi?.maxPages || 1))),
         lastRunAt: conn.serpapi?.lastRunAt || null,
         lastStatus: conn.serpapi?.lastStatus || 'idle',
         lastSummary: conn.serpapi?.lastSummary || '',
@@ -220,7 +314,19 @@ export function saveEventsConnectorsStore(patch = {}, customPath = null, env = p
               .filter(Boolean);
         if (arr.length) merged.cities = arr.slice(0, 30);
       }
-      if (p.maxPages !== undefined) merged.maxPages = Math.max(1, Math.min(20, Number(p.maxPages) || 5));
+      if (p.queryTemplate !== undefined) {
+        const cleanTpl = String(p.queryTemplate).trim().slice(0, 120);
+        merged.queryTemplate = cleanTpl || DEFAULT_SERPAPI_QUERY_TEMPLATE;
+      }
+      if (p.htichips !== undefined) {
+        const cleanChips = String(p.htichips).trim();
+        merged.htichips = ALLOWED_SERPAPI_HTICHIPS.has(cleanChips) ? cleanChips : DEFAULT_SERPAPI_HTICHIPS;
+      }
+      if (p.maxPages !== undefined) {
+        const cap = key === 'serpapi' ? 5 : 20;
+        const fallback = key === 'serpapi' ? 1 : 5;
+        merged.maxPages = Math.max(1, Math.min(cap, Number(p.maxPages) || fallback));
+      }
       if (p.artistLimit !== undefined) merged.artistLimit = Math.max(1, Math.min(30, Number(p.artistLimit) || 12));
       if (p.lastRunAt !== undefined) merged.lastRunAt = p.lastRunAt;
       if (p.lastStatus !== undefined) merged.lastStatus = p.lastStatus;
@@ -258,6 +364,9 @@ export function getEventsConnectorsPublicStatus(customPath = null, env = process
         enabled: c.serpapi.enabled,
         keyMasked: maskSecret(c.serpapi.apiKey),
         cities: c.serpapi.cities,
+        queryTemplate: c.serpapi.queryTemplate,
+        htichips: c.serpapi.htichips,
+        maxPages: c.serpapi.maxPages,
         lastRunAt: c.serpapi.lastRunAt,
         lastStatus: c.serpapi.lastStatus,
         lastSummary: c.serpapi.lastSummary,
@@ -458,6 +567,10 @@ export async function runGoogleEventsSerpApi(db, cfg, { fetcher = fetch, day = n
   const strictMunicipality = (name, uf) =>
     db.prepare('SELECT code, name, uf FROM municipalities WHERE uf = ?').all(uf).find(r => normalize(r.name) === normalize(name)) || null;
 
+  const queryTemplate = String(cfg?.queryTemplate || DEFAULT_SERPAPI_QUERY_TEMPLATE).trim() || DEFAULT_SERPAPI_QUERY_TEMPLATE;
+  const htichips = cfg?.htichips !== undefined ? String(cfg.htichips).trim() : DEFAULT_SERPAPI_HTICHIPS;
+  const maxPages = Math.max(1, Math.min(5, Number(cfg?.maxPages || 1)));
+
   // O cofre aceita até 30 praças; antes só as 20 primeiras eram consultadas.
   for (const rawCity of cities.slice(0, 30)) {
     const [cityPart, ufPart = ''] = String(rawCity).split('/').map(s => s.trim());
@@ -468,92 +581,100 @@ export async function runGoogleEventsSerpApi(db, cfg, { fetcher = fetch, day = n
     }
     scannedCities++;
 
-    const u = new URL('https://serpapi.com/search.json');
-    u.searchParams.set('engine', 'google_events');
-    u.searchParams.set('q', `shows e eventos em ${muni.name} ${muni.uf}`);
-    u.searchParams.set('hl', 'pt');
-    u.searchParams.set('gl', 'br');
-    u.searchParams.set('api_key', apiKey);
+    for (let page = 0; page < maxPages; page++) {
+      const u = buildGoogleEventsSerpApiUrl({
+        city: muni.name,
+        uf: muni.uf,
+        apiKey,
+        queryTemplate,
+        htichips,
+        start: page * 10
+      });
 
-    const resp = await fetcher(u.toString(), { signal: AbortSignal.timeout(15000) });
-    if (resp.status === 401 || resp.status === 403) {
-      throw new Error(`SerpAPI recusou a chave configurada (HTTP ${resp.status}).`);
-    }
-    const data = await resp.json().catch(() => ({}));
-    // Busca sem resultados não é falha. Cota esgotada interrompe, mas o que já foi coletado ainda é importado.
-    const apiError = data?.error && !/hasn.t returned any results/i.test(String(data.error)) ? String(data.error) : '';
-    if (resp.status === 429 || /run out|limit|exceed/i.test(apiError)) {
-      stopReason = `SerpAPI interrompeu a coleta: ${apiError || 'HTTP 429'}`;
-      break;
-    }
-    if (apiError || (!resp.ok && !data?.error)) {
-      failedCities.push(`${muni.name}/${muni.uf}`);
-      continue;
-    }
+      const resp = await fetcher(u.toString(), { signal: AbortSignal.timeout(15000) });
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error(`SerpAPI recusou a chave configurada (HTTP ${resp.status}).`);
+      }
+      const data = await resp.json().catch(() => ({}));
+      // Busca sem resultados não é falha. Cota esgotada interrompe, mas o que já foi coletado ainda é importado.
+      const apiError = data?.error && !/hasn.t returned any results/i.test(String(data.error)) ? String(data.error) : '';
+      if (resp.status === 429 || /run out|limit|exceed/i.test(apiError)) {
+        stopReason = `SerpAPI interrompeu a coleta: ${apiError || 'HTTP 429'}`;
+        break;
+      }
+      if (apiError || (!resp.ok && !data?.error)) {
+        if (page === 0) failedCities.push(`${muni.name}/${muni.uf}`);
+        break;
+      }
 
-    const results = Array.isArray(data.events_results) ? data.events_results : [];
-    totalRawEvents += results.length;
+      const results = Array.isArray(data.events_results) ? data.events_results : [];
+      totalRawEvents += results.length;
 
-    for (const ev of results) {
-      const title = String(ev.title || '').trim();
-      const eventDate = parseGoogleEventDate(ev.date, Number(day.slice(0, 4)), day);
-      // Data inexistente (ex.: 31 de fev.) faria importEvents rejeitar o lote inteiro da plataforma.
-      if (!title || !eventDate || new Date(eventDate).toISOString().slice(0, 10) !== eventDate) continue;
-      // Praças vizinhas costumam devolver o mesmo evento; contá-lo de novo distorceria cobertura e anúncios.
-      const eventKey = [normalize(title), eventDate, normalize(ev.venue?.name || (Array.isArray(ev.address) ? ev.address.join('|') : ''))].join('|');
-      if (seenEvents.has(eventKey)) continue;
-      seenEvents.add(eventKey);
+      for (const ev of results) {
+        const title = String(ev.title || '').trim();
+        const eventDate = parseGoogleEventDate(ev.date, Number(day.slice(0, 4)), day);
+        // Data inexistente (ex.: 31 de fev.) faria importEvents rejeitar o lote inteiro da plataforma.
+        if (!title || !eventDate || new Date(eventDate).toISOString().slice(0, 10) !== eventDate) continue;
+        // Praças vizinhas costumam devolver o mesmo evento; contá-lo de novo distorceria cobertura e anúncios.
+        const eventKey = [normalize(title), eventDate, normalize(ev.venue?.name || (Array.isArray(ev.address) ? ev.address.join('|') : ''))].join('|');
+        if (seenEvents.has(eventKey)) continue;
+        seenEvents.add(eventKey);
 
-      // O Google devolve eventos de cidades vizinhas: vale o município do endereço, não o da consulta.
-      let eventMuni = muni;
-      const parsedCity = parseGoogleEventCity(ev.address);
-      if (parsedCity) {
-        eventMuni = strictMunicipality(parsedCity.city, parsedCity.uf);
-        if (!eventMuni) {
-          eventsOutsideCatalog++;
+        // O Google devolve eventos de cidades vizinhas: vale o município do endereço, não o da consulta.
+        let eventMuni = muni;
+        const parsedCity = parseGoogleEventCity(ev.address);
+        if (parsedCity) {
+          eventMuni = strictMunicipality(parsedCity.city, parsedCity.uf);
+          if (!eventMuni) {
+            eventsOutsideCatalog++;
+            continue;
+          }
+        }
+
+        // Um anúncio por ticketeira cadastrada. O link do próprio Google e domínios desconhecidos não viram anúncio.
+        const listingsByPlatform = new Map();
+        for (const ti of Array.isArray(ev.ticket_info) ? ev.ticket_info : []) {
+          if (!ti?.link || !isSafePublicHttpsUrl(ti.link)) continue;
+          const platformId = detectPlatformFromUrl(ti.link);
+          if (!platformId) {
+            const host = hostOf(ti.link).replace(/^www\./, '');
+            if (host) unmappedHosts.set(host, (unmappedHosts.get(host) || 0) + 1);
+            continue;
+          }
+          if (!listingsByPlatform.has(platformId)) listingsByPlatform.set(platformId, ti.link);
+        }
+        if (!listingsByPlatform.size) {
+          eventsWithoutPlatform++;
           continue;
+        }
+
+        const venue = String(ev.venue?.name || (Array.isArray(ev.address) ? ev.address[0] : '') || `Local em ${eventMuni.name}`).trim();
+        const artists = extractMatchedRadarArtists(db, title);
+        for (const [platformId, url] of listingsByPlatform) {
+          const externalId = googleListingExternalId(platformId, url);
+          // O mesmo anúncio pode aparecer em eventos com título ligeiramente diferente.
+          const key = `${platformId}|${externalId}`;
+          if (seenListings.has(key)) continue;
+          seenListings.add(key);
+          if (!groupedByPlatform.has(platformId)) groupedByPlatform.set(platformId, []);
+          groupedByPlatform.get(platformId).push({
+            external_id: externalId,
+            title,
+            venue,
+            municipality_code: eventMuni.code,
+            event_date: eventDate,
+            url,
+            // Sem modality_id: importEvents classifica por regra ('rule'/'unknown') em vez de marcar como informado pela fonte.
+            status: 'listed',
+            ...(artists.length ? { artists } : {})
+          });
         }
       }
 
-      // Um anúncio por ticketeira cadastrada. O link do próprio Google e domínios desconhecidos não viram anúncio.
-      const listingsByPlatform = new Map();
-      for (const ti of Array.isArray(ev.ticket_info) ? ev.ticket_info : []) {
-        if (!ti?.link || !isSafePublicHttpsUrl(ti.link)) continue;
-        const platformId = detectPlatformFromUrl(ti.link);
-        if (!platformId) {
-          const host = hostOf(ti.link).replace(/^www\./, '');
-          if (host) unmappedHosts.set(host, (unmappedHosts.get(host) || 0) + 1);
-          continue;
-        }
-        if (!listingsByPlatform.has(platformId)) listingsByPlatform.set(platformId, ti.link);
-      }
-      if (!listingsByPlatform.size) {
-        eventsWithoutPlatform++;
-        continue;
-      }
-
-      const venue = String(ev.venue?.name || (Array.isArray(ev.address) ? ev.address[0] : '') || `Local em ${eventMuni.name}`).trim();
-      const artists = extractMatchedRadarArtists(db, title);
-      for (const [platformId, url] of listingsByPlatform) {
-        const externalId = googleListingExternalId(platformId, url);
-        // O mesmo anúncio pode aparecer em eventos com título ligeiramente diferente.
-        const key = `${platformId}|${externalId}`;
-        if (seenListings.has(key)) continue;
-        seenListings.add(key);
-        if (!groupedByPlatform.has(platformId)) groupedByPlatform.set(platformId, []);
-        groupedByPlatform.get(platformId).push({
-          external_id: externalId,
-          title,
-          venue,
-          municipality_code: eventMuni.code,
-          event_date: eventDate,
-          url,
-          // Sem modality_id: importEvents classifica por regra ('rule'/'unknown') em vez de marcar como informado pela fonte.
-          status: 'listed',
-          ...(artists.length ? { artists } : {})
-        });
-      }
+      if (results.length < 10) break;
     }
+
+    if (stopReason) break;
   }
 
   let imported = 0;
@@ -759,12 +880,16 @@ export async function runSingleEventConnector(
     if (connectorId === 'serpapi') {
       if (testOnly) {
         if (!cfg.apiKey) throw new Error('Informe a SERPAPI_API_KEY.');
-        const u = new URL('https://serpapi.com/search.json');
-        u.searchParams.set('engine', 'google_events');
-        u.searchParams.set('q', 'shows em Curitiba PR');
-        u.searchParams.set('hl', 'pt');
-        u.searchParams.set('gl', 'br');
-        u.searchParams.set('api_key', cfg.apiKey);
+        const firstCity = String((cfg.cities && cfg.cities[0]) || 'Curitiba/PR');
+        const [testCity = 'Curitiba', testUf = 'PR'] = firstCity.split('/').map(s => s.trim());
+        const u = buildGoogleEventsSerpApiUrl({
+          city: testCity || 'Curitiba',
+          uf: testUf || 'PR',
+          apiKey: cfg.apiKey,
+          queryTemplate: cfg.queryTemplate,
+          htichips: cfg.htichips,
+          start: 0
+        });
         const r = await fetcher(u.toString(), { signal: AbortSignal.timeout(10000) });
         if (!r.ok) throw new Error(`SerpAPI respondeu HTTP ${r.status}`);
         const d = await r.json().catch(() => ({}));
@@ -773,7 +898,7 @@ export async function runSingleEventConnector(
           ok: true,
           connectorId,
           imported: 0,
-          summary: `Conexão validada! ${(d.events_results || []).length} evento(s) retornado(s) na amostra de Curitiba/PR.`
+          summary: `Conexão validada! ${(d.events_results || []).length} evento(s) retornado(s) na amostra de ${testCity}/${testUf} (${cfg.htichips || 'sem filtro'}).`
         };
       } else {
         result = await runGoogleEventsSerpApi(db, cfg, { fetcher, day });

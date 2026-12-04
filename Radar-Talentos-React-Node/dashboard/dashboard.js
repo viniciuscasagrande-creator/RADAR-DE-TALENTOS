@@ -1761,6 +1761,9 @@
       let keyInp = null;
       let urlInp = null;
       let citiesInp = null;
+      let queryTplInp = null;
+      let htichipsSel = null;
+      let maxPagesInp = null;
       let limitInp = null;
 
       if (c.id === 'diskingressos') {
@@ -1796,6 +1799,41 @@
         citiesInp.value = (c.cities || []).join(', ');
         cLbl.append(citiesInp);
         fields.append(cLbl);
+
+        const qLbl = el('label', 'Consulta (q) — use {cidade} para preencher a praça');
+        queryTplInp = el('input');
+        queryTplInp.type = 'text';
+        queryTplInp.placeholder = 'shows e festas em {cidade}';
+        queryTplInp.value = c.queryTemplate || 'shows e festas em {cidade}';
+        qLbl.append(queryTplInp);
+        fields.append(qLbl);
+
+        const hLbl = el('label', 'Janela de data (htichips)');
+        htichipsSel = el('select');
+        for (const [val, text] of [
+          ['date:month', 'Este mês (date:month)'],
+          ['date:next_month', 'Próximo mês (date:next_month)'],
+          ['date:week', 'Esta semana (date:week)'],
+          ['date:next_week', 'Próxima semana (date:next_week)'],
+          ['date:weekend', 'Fim de semana (date:weekend)'],
+          ['date:today', 'Hoje (date:today)'],
+          ['', 'Sem filtro de janela']
+        ]) {
+          const opt = new Option(text, val);
+          if ((c.htichips ?? 'date:month') === val) opt.selected = true;
+          htichipsSel.append(opt);
+        }
+        hLbl.append(htichipsSel);
+        fields.append(hLbl);
+
+        const pLbl = el('label', 'Páginas por praça (start: 0, 10, 20... — 1 a 5)');
+        maxPagesInp = el('input');
+        maxPagesInp.type = 'number';
+        maxPagesInp.min = '1';
+        maxPagesInp.max = '5';
+        maxPagesInp.value = String(c.maxPages || 1);
+        pLbl.append(maxPagesInp);
+        fields.append(pLbl);
       }
 
       if (c.id === 'setlistfm') {
@@ -1842,6 +1880,9 @@
           if (keyInp.value.trim()) patch.apiKey = keyInp.value.trim();
         }
         if (citiesInp) patch.cities = citiesInp.value;
+        if (queryTplInp) patch.queryTemplate = queryTplInp.value.trim();
+        if (htichipsSel) patch.htichips = htichipsSel.value;
+        if (maxPagesInp) patch.maxPages = Number(maxPagesInp.value) || 1;
         if (limitInp) patch.artistLimit = Number(limitInp.value) || 12;
         return { connectors: { [c.id]: patch } };
       };

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase } from '../server/src/database/index.mjs';
 import {
+  buildSerpApiLocation,
+  buildGoogleEventsSerpApiUrl,
   detectPlatformFromUrl,
   googleListingExternalId,
   parseGoogleEventCity,
@@ -132,5 +134,69 @@ test('SerpAPI Google Events: cota esgotada interrompe, mas importa o que já foi
     runGoogleEventsSerpApi(db, { apiKey: 'k', cities: ['Curitiba/PR'] }, { fetcher: async () => json({ error: 'Invalid API key.' }, 401), day: '2026-12-04' }),
     /recusou a chave/
   );
+  db.close();
+});
+
+test('SerpAPI Google Events: monta URL com q, location, hl, gl, htichips, start e paginação', async () => {
+  assert.equal(buildSerpApiLocation('Curitiba', 'PR'), 'Curitiba, Parana, Brazil');
+  assert.equal(buildSerpApiLocation('São Paulo', 'SP'), 'Sao Paulo, Sao Paulo, Brazil');
+  assert.equal(buildSerpApiLocation('Goiânia', 'GO'), 'Goiania, Goias, Brazil');
+
+  const u = buildGoogleEventsSerpApiUrl({
+    city: 'Curitiba',
+    uf: 'PR',
+    apiKey: 'TEST_KEY_123',
+    start: 0
+  });
+  assert.equal(u.origin + u.pathname, 'https://serpapi.com/search.json');
+  assert.equal(u.searchParams.get('engine'), 'google_events');
+  assert.equal(u.searchParams.get('q'), 'shows e festas em Curitiba');
+  assert.equal(u.searchParams.get('location'), 'Curitiba, Parana, Brazil');
+  assert.equal(u.searchParams.get('hl'), 'pt');
+  assert.equal(u.searchParams.get('gl'), 'br');
+  assert.equal(u.searchParams.get('htichips'), 'date:month');
+  assert.equal(u.searchParams.get('start'), '0');
+  assert.equal(u.searchParams.get('api_key'), 'TEST_KEY_123');
+
+  // Paginação: avança start=0 -> start=10 quando página 0 traz 10 eventos e para na página 1 com <10
+  const db = setupDb();
+  const seenUrls = [];
+  const fetcher = async url => {
+    const parsed = new URL(url);
+    seenUrls.push(parsed);
+    const start = Number(parsed.searchParams.get('start') || 0);
+    if (start === 0) {
+      return json({
+        events_results: Array.from({ length: 10 }, (_, i) => ({
+          title: `Show Pag0 #${i + 1}`,
+          date: { start_date: `${10 + i} de dez.` },
+          address: ['Teatro', 'Curitiba - PR'],
+          ticket_info: [{ link: `https://www.diskingressos.com.br/evento/pag0-${i + 1}` }]
+        }))
+      });
+    }
+    return json({
+      events_results: [
+        {
+          title: 'Show Pag1 #11',
+          date: { start_date: '25 de dez.' },
+          address: ['Teatro', 'Curitiba - PR'],
+          ticket_info: [{ link: 'https://www.diskingressos.com.br/evento/pag1-11' }]
+        }
+      ]
+    });
+  };
+
+  const r = await runGoogleEventsSerpApi(
+    db,
+    { apiKey: 'TEST_KEY_123', cities: ['Curitiba/PR'], maxPages: 3 },
+    { fetcher, day: '2026-12-04' }
+  );
+  assert.equal(seenUrls.length, 2);
+  assert.equal(seenUrls[0].searchParams.get('start'), '0');
+  assert.equal(seenUrls[1].searchParams.get('start'), '10');
+  assert.equal(seenUrls[0].searchParams.get('location'), 'Curitiba, Parana, Brazil');
+  assert.equal(seenUrls[0].searchParams.get('htichips'), 'date:month');
+  assert.equal(r.imported, 11);
   db.close();
 });

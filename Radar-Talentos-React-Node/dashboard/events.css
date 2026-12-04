@@ -1259,6 +1259,7 @@
 }
 
 .ev-conn-fields input,
+.ev-conn-fields select,
 .ev-conn-fields textarea {
   padding: 6px 9px;
   border-radius: 7px;

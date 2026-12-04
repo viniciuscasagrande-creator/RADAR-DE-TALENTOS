@@ -28,3 +28,13 @@ test('celular: nada força a página a ficar mais larga que a tela', () => {
   // linhas do Panorama quebram em 2 linhas quando o card é estreito
   assert.match(css, /@container studio-bars \(max-width: 620px\)/);
 });
+
+test('Emergentes: no celular as tabelas viram cards com rótulo por campo', () => {
+  const js = read('rising.js');
+  // as três tabelas da tela passam por asMobileCards antes de entrar na página
+  assert.equal(js.match(/append\(asMobileCards\(/g)?.length, 3);
+  assert.match(js, /cell\.dataset\.label = heads\[i\]/);
+  const css = read('rising.css');
+  assert.match(css, /\.rising-page \.rising-table--cards thead \{\s*display: none;/);
+  assert.match(css, /\.rising-page \.rising-table--cards td::before \{\s*content: attr\(data-label\);/);
+});

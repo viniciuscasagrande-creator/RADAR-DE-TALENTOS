@@ -8,6 +8,22 @@
     if (text !== undefined) e.textContent = text;
     return e;
   };
+  // No celular cada linha da tabela vira um card (.rising-table--cards em rising.css):
+  // cada célula recebe o título curto da coluna em data-label ("Spotify (Ouvintes…)"
+  // vira "Spotify") e células sem dado ("—") são marcadas para não ocupar espaço.
+  const asMobileCards = table => {
+    table.classList.add('rising-table--cards');
+    const heads = [...(table.tHead?.rows[0]?.cells || [])].map(c => c.textContent.replace(/\s*\(.*$/, '').trim());
+    for (const body of table.tBodies) {
+      for (const row of body.rows) {
+        [...row.cells].forEach((cell, i) => {
+          if (heads[i]) cell.dataset.label = heads[i];
+          if (cell.textContent.trim() === '—' && !cell.querySelector('button, a')) cell.classList.add('is-empty');
+        });
+      }
+    }
+    return table;
+  };
   const norm = s =>
     String(s ?? '')
       .normalize('NFD')
@@ -418,7 +434,7 @@
       tdAct.append(actRow);
     }
 
-    host.append(table);
+    host.append(asMobileCards(table));
   }
 
   function drawRisingGrowthSection() {
@@ -460,7 +476,7 @@
           actCell.append(b);
         }
       }
-      host.append(table);
+      host.append(asMobileCards(table));
       return;
     }
 
@@ -509,7 +525,7 @@
         const tdSt = tr.insertCell();
         tdSt.innerHTML = '<span class="traction-badge emerging">✓ 1ª Coleta Ativa · Monitorando Δ 30d</span>';
       }
-      wrap.append(tbl);
+      wrap.append(asMobileCards(tbl));
       host.append(wrap);
     }
   }

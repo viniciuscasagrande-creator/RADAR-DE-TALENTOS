@@ -11,6 +11,8 @@ export const FREE_MOTOR_CAPABILITIES={
  TikTok:{locate_profile:true,identify_artist:true,official_link:true,followers:'Parcial (observação ou importação autorizada)',monthly_listeners:'—',automated_collection:'Limitada',municipal_audience:'Não (exige relatório fornecido pelo artista)'}
 };
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/^@/,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// Mesma pessoa/grupo: nome igual sem acentos, pontuação, espaços e "&"/"e" — nunca "um nome contém o outro".
+export const sameArtistName=(a,b)=>{const c=s=>norm(String(s??'').replace(/&/g,' e ')).replace(/\s+/g,'');const x=c(a),y=c(b);return Boolean(x)&&x===y;};
 const hash=(source,id)=>createHash('sha256').update(source+'\0'+id).digest('hex');
 const qid=id=>typeof id==='string'&&/^Q[1-9]\d{0,14}$/.test(id);
 const mbid=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
@@ -308,14 +310,15 @@ export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBra
  }
  if(radar&&registered.length){
   try{
-   for(const reg of registered.slice(0,5)){
+   // Só herda perfis de artista do Radar com nome IGUAL ao buscado (ex.: "Jão" não pode herdar os perfis de "Adriana Varejão")
+   for(const reg of registered.filter(r=>sameArtistName(r.name,q)).slice(0,1)){
     for(const row of radar.prepare('SELECT network,url FROM commercial_accounts WHERE talent_id=?').all(reg.id))localProfiles.push({...row,source:'radar-catalog'});
    }
   }catch{}
  }
  if(db&&candidates.length){
   try{
-   for(const cand of candidates.slice(0,5)){
+   for(const cand of candidates.filter(c=>sameArtistName(c.name,q)).slice(0,1)){
     for(const row of db.prepare('SELECT network,url FROM profiles WHERE candidate_id=?').all(cand.id))localProfiles.push({...row,source:'discovery-candidate'});
    }
   }catch{}
@@ -384,7 +387,7 @@ export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBra
      if(dzRes?.artists?.length){
       result.deezerArtists=dzRes.artists;
       result.sources.deezer='ok';
-      const bestDz=dzRes.artists.find(a=>norm(a.name)===norm(q))||dzRes.artists.find(a=>norm(a.name).includes(norm(q)))||dzRes.artists[0];
+      const bestDz=dzRes.artists.find(a=>sameArtistName(a.name,q))||null;
       if(bestDz)localProfiles.push({network:'Deezer',url:bestDz.url,source:'deezer-simple-api'});
      }
     }catch{
@@ -400,7 +403,7 @@ export async function globalSearch(db,radar,query,{fetcher=fetch,includeMusicBra
       const bd=instagramLookup?await instagramLookup(slug):await fetchInstagramBusinessDiscovery(slug,{fetcher,trackQuota:true});
       const bdNorm=norm(bd?.name||'');
       const qNorm=norm(q);
-      if(bd&&Number.isFinite(Number(bd.followersCount))&&(bdNorm===qNorm||bdNorm.includes(qNorm)||qNorm.includes(bdNorm)||String(bd.username||'').toLowerCase()===slug)){
+      if(bd&&Number.isFinite(Number(bd.followersCount))&&sameArtistName(bdNorm,qNorm)){
        const cleanUser=String(bd.username||slug).replace(/^@+/,'');
        instagramDirect={
         username:cleanUser,

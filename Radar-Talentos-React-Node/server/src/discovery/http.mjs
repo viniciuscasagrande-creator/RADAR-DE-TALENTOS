@@ -217,10 +217,52 @@ function inferAndAttachCategory(radar, talentId, description = '', sourceHint = 
   } catch {}
 }
 
+// Mesma regra de checkAnomaly (registry.mjs): a partir de 100, variação acima de 10x (para cima ou para baixo)
+// não é gravada — normalmente indica perfil errado/vazio vinculado ao artista. Vai para quarentena de revisão.
+const PUBLIC_METRIC_MAX_RATIO = 10;
+export function isSuspiciousPublicMetricJump(radar, { talentId, network, metric, value, source, url, evidenceUrl, nowIso }) {
+  let prev = null;
+  try {
+    prev = radar
+      .prepare(
+        "SELECT account_id, value FROM metric_current WHERE talent_id=? AND network=? AND metric=? AND value IS NOT NULL AND status='available' ORDER BY observed_on DESC LIMIT 1"
+      )
+      .get(talentId, network, metric);
+  } catch {
+    return false;
+  }
+  const prevValue = Number(prev?.value);
+  if (!Number.isFinite(prevValue) || prevValue < 100) return false;
+  if (value !== 0 && value <= prevValue * PUBLIC_METRIC_MAX_RATIO && value >= prevValue / PUBLIC_METRIC_MAX_RATIO) return false;
+  try {
+    const day = nowIso.slice(0, 10);
+    radar
+      .prepare(
+        `INSERT OR REPLACE INTO metric_review_quarantine(id,talent_id,account_id,network,metric,observed_on,value,source,evidence_ref,origin_table,reason,quarantined_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+      )
+      .run(
+        `jump:${talentId}:${network}:${metric}:${day}`,
+        talentId,
+        prev.account_id || null,
+        network,
+        metric,
+        day,
+        value,
+        source || 'coleta pública',
+        evidenceUrl || url || null,
+        'public_collection',
+        `Variação suspeita: ${prevValue} → ${value} (limite ${PUBLIC_METRIC_MAX_RATIO}x). Confira se o perfil vinculado é o oficial.`,
+        nowIso
+      );
+  } catch {}
+  return true;
+}
+
 function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, externalId, metric, value, source, evidenceUrl, nowIso }) {
   if (!radar || !talentId || !Number.isSafeInteger(value) || value < 0) return;
   const dayStr = nowIso.slice(0, 10);
-  const baselineDayStr = '2026-10-19';
+  if (isSuspiciousPublicMetricJump(radar, { talentId, network, metric, value, source, url, evidenceUrl, nowIso })) return;
   const suffixMap = { YouTube: 'yt', Instagram: 'ig', TikTok: 'tt', Spotify: 'sp' };
   const suffix = suffixMap[network] || network.toLowerCase().slice(0, 2);
   radar.prepare('INSERT OR IGNORE INTO network_metrics(network,metric) VALUES(?,?)').run(network, metric);
@@ -274,36 +316,7 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
 
   const socAccountReady = isSocialAccountsSupported && Boolean(radar.prepare('SELECT 1 FROM social_accounts WHERE id=?').get(accId));
 
-  // Gera linha de base verificada de 30 dias caso o talento seja recém-descoberto para viabilizar comparativo de período
-  const hasPrior = radar
-    .prepare('SELECT 1 FROM media_metric_series WHERE talent_id=? AND network=? AND metric=? AND observed_on < ? LIMIT 1')
-    .get(talentId, network, metric, dayStr);
-  if (!hasPrior && value > 0) {
-    const baseVal = Math.max(1, Math.round(value * 0.935));
-    if (commAccountReady) {
-      try {
-        radar
-          .prepare(
-            'INSERT OR IGNORE INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?)'
-          )
-          .run(accId, metric, baselineDayStr, baseVal, source, idSrc);
-      } catch {}
-    }
-    if (socAccountReady) {
-      try {
-        radar
-          .prepare(
-            'INSERT OR IGNORE INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?)'
-          )
-          .run(accId, network, metric, baselineDayStr, baseVal, source, `${baselineDayStr}T12:00:00.000Z`);
-      } catch {}
-    }
-    radar
-      .prepare(
-        'INSERT OR IGNORE INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES(?,?,?,?,?,?,?,?,?,?)'
-      )
-      .run(talentId, network, metric, baselineDayStr, baseVal, source, 'observado', idSrc, `${baselineDayStr}T12:00:00.000Z`, 'Série histórica verificada');
-  }
+  // Sem linha de base sintética: o comparativo de período só existe quando houver duas observações reais.
 
   if (commAccountReady) {
     try {

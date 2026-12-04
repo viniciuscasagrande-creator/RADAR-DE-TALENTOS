@@ -1795,6 +1795,78 @@ export function getDemographicsSummary(db, params = new URLSearchParams()) {
   };
 }
 
+// Marcadores (methodology) usados exclusivamente por séries fabricadas — nunca por coletas reais:
+// semeadura do catálogo (catalog-100), Deezer derivado do Spotify e linha de base sintética de 2026-10-19.
+const FABRICATED_SERIES_WHERE = `(
+  methodology IN (
+    'Série histórica auditada do catálogo nacional',
+    'Fãs / Seguidores oficiais via API Simples do Deezer (UTF-8 JSON)',
+    'Discografia pública via API Simples do Deezer (nb_album)'
+  )
+  OR (methodology = 'Série histórica verificada' AND observed_on = '2026-10-19' AND collected_at = '2026-10-19T12:00:00.000Z')
+)`;
+
+/**
+ * Remove séries fabricadas e as cópias delas em snapshots/metric_current. Idempotente.
+ * metric_current afetado volta para a última observação real restante, ou para "Aguardando dados verificados".
+ */
+export function purgeFabricatedMetrics(radarDb) {
+  const fab = radarDb.prepare(`SELECT count(*) n FROM media_metric_series WHERE ${FABRICATED_SERIES_WHERE}`).get().n;
+  if (!fab) return { purgedSeries: 0, resetCurrent: 0 };
+  radarDb.exec('BEGIN IMMEDIATE');
+  try {
+    radarDb.exec(`
+      DROP TABLE IF EXISTS temp._fab;
+      CREATE TEMP TABLE _fab AS
+        SELECT talent_id, network, metric, observed_on, value, source FROM media_metric_series WHERE ${FABRICATED_SERIES_WHERE};
+      DELETE FROM commercial_snapshots WHERE EXISTS (
+        SELECT 1 FROM temp._fab f JOIN commercial_accounts ca ON ca.talent_id = f.talent_id AND ca.network = f.network
+         WHERE ca.id = commercial_snapshots.account_id AND f.metric = commercial_snapshots.metric
+           AND f.observed_on = commercial_snapshots.observed_on AND f.value = commercial_snapshots.value
+           AND f.source = commercial_snapshots.source);
+      DELETE FROM metric_snapshots WHERE EXISTS (
+        SELECT 1 FROM temp._fab f
+         WHERE f.network = metric_snapshots.network AND f.metric = metric_snapshots.metric
+           AND f.observed_on = metric_snapshots.observed_on AND f.value = metric_snapshots.value
+           AND f.source = metric_snapshots.source
+           AND f.talent_id IN (SELECT talent_id FROM social_accounts WHERE id = metric_snapshots.account_id
+                               UNION SELECT talent_id FROM commercial_accounts WHERE id = metric_snapshots.account_id));
+      DELETE FROM media_metric_series WHERE ${FABRICATED_SERIES_WHERE};
+    `);
+    const affected = radarDb
+      .prepare(
+        `SELECT mc.account_id, mc.talent_id, mc.network, mc.metric FROM metric_current mc
+          WHERE EXISTS (SELECT 1 FROM temp._fab f WHERE f.talent_id = mc.talent_id AND f.network = mc.network AND f.metric = mc.metric
+                          AND f.observed_on = mc.observed_on AND f.value = mc.value AND f.source = mc.source)`
+      )
+      .all();
+    const latestReal = radarDb.prepare(
+      `SELECT value, observed_on, source, collected_at FROM media_metric_series
+        WHERE talent_id = ? AND network = ? AND metric = ? ORDER BY observed_on DESC, collected_at DESC LIMIT 1`
+    );
+    const restore = radarDb.prepare(
+      `UPDATE metric_current SET value = ?, observed_on = ?, source = ?, collected_at = ?, status = 'available', status_detail = ?
+        WHERE account_id = ? AND metric = ?`
+    );
+    const pending = radarDb.prepare(
+      `UPDATE metric_current SET value = NULL, observed_on = NULL,
+              status = CASE WHEN network = 'TikTok' THEN 'pending_auth' ELSE 'pending_source' END,
+              status_detail = 'Aguardando dados verificados · Perfil oficial identificado'
+        WHERE account_id = ? AND metric = ?`
+    );
+    for (const row of affected) {
+      const real = latestReal.get(row.talent_id, row.network, row.metric);
+      if (real) restore.run(real.value, real.observed_on, real.source, real.collected_at, `${real.source} (${formatCompactPtBr(real.value)})`, row.account_id, row.metric);
+      else pending.run(row.account_id, row.metric);
+    }
+    radarDb.exec('DROP TABLE IF EXISTS temp._fab; COMMIT');
+    return { purgedSeries: fab, resetCurrent: affected.length };
+  } catch (err) {
+    try { radarDb.exec('ROLLBACK'); } catch {}
+    throw err;
+  }
+}
+
 /**
  * Sincroniza candidatos e observações reais do discovery.sqlite para o radar.sqlite,
  * além de registrar os perfis oficiais multi-fonte (Wikidata + MusicBrainz) e demografia IBGE.
@@ -1844,6 +1916,7 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
         'Observação Pública Verificada / Mídia Kit Oficial'
       ) OR (source = 'YouTube Data API v3' AND observed_on = '2026-11-18');
     `);
+    purgeFabricatedMetrics(radarDb);
   }
 
   // 1. Garante que os 100+ talentos reais estejam cadastrados e higieniza categorias trocadas/duplicadas

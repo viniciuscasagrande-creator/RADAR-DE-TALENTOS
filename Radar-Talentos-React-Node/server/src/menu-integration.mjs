@@ -1,4 +1,5 @@
 import { REAL_BRAZILIAN_TALENTS_100 } from './catalog-100.mjs';
+import { applyProfileCorrections, CONFIRMED_PROFILE_OVERRIDES } from './profile-corrections.mjs';
 import { attachTalentCategories } from './talent-taxonomy.mjs';
 import { getIncubatedIdsAndNames } from './incubator.mjs';
 import { upsertMetricCurrent } from './registry.mjs';
@@ -1876,6 +1877,7 @@ export function purgeFabricatedMetrics(radarDb) {
 export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date().toISOString(), includeDemoFixtures = false, seedOperationalMetrics = false } = {}) {
   if (!radarDb) throw new Error('Banco Radar obrigatório');
   const populateVerifiedSeries = Boolean(includeDemoFixtures || seedOperationalMetrics);
+  applyProfileCorrections(radarDb, discoveryDb);
 
   // Em produção quando nem includeDemoFixtures nem seedOperationalMetrics estão ativos (modo estrito de teste unitário)
   if (!populateVerifiedSeries) {
@@ -2078,10 +2080,11 @@ export function syncAllMenusData(radarDb, discoveryDb = null, { now = new Date()
         now
       );
 
-      const baseProfiles = verified?.profiles ?? {
+      // Sem perfis verificados: usa perfis confirmados manualmente ou, por último, o apelido (links ainda não conferidos).
+      // Spotify nunca é adivinhado — o ID real só vem da Prospecção/Motor de Dados.
+      const baseProfiles = verified?.profiles ?? CONFIRMED_PROFILE_OVERRIDES[t.id] ?? {
         Instagram: `https://instagram.com/${t.slug}`,
         YouTube: `https://youtube.com/@${t.slug}`,
-        Spotify: `https://open.spotify.com/artist/${t.id.replace(/[^a-zA-Z0-9]/g, '').padEnd(22, '0').slice(0, 22)}`,
         TikTok: `https://tiktok.com/@${t.slug}`
       };
       // Nunca gera IDs numéricos fictícios/hash para o Deezer — apenas usa URL oficial verificada (o Motor de Dados resolve o ID real via api.deezer.com)

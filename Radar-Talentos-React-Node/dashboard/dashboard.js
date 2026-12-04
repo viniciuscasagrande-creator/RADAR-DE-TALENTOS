@@ -13,10 +13,80 @@
     return e;
   };
 
-  // Padrão inteligente: exibe todo o catálogo ordenado por data de realização para nunca abrir tela vazia
+  const DEFAULT_START = '1900-01-01';
+  const DEFAULT_END = '2199-12-31';
+  const SAVED_VIEWS_STORAGE_KEY = 'radar_events_saved_views_v1';
+
+  const REGION_STATES = {
+    Norte: [
+      ['AC', 'Acre'],
+      ['AP', 'Amapá'],
+      ['AM', 'Amazonas'],
+      ['PA', 'Pará'],
+      ['RO', 'Rondônia'],
+      ['RR', 'Roraima'],
+      ['TO', 'Tocantins']
+    ],
+    Nordeste: [
+      ['AL', 'Alagoas'],
+      ['BA', 'Bahia'],
+      ['CE', 'Ceará'],
+      ['MA', 'Maranhão'],
+      ['PB', 'Paraíba'],
+      ['PE', 'Pernambuco'],
+      ['PI', 'Piauí'],
+      ['RN', 'Rio Grande do Norte'],
+      ['SE', 'Sergipe']
+    ],
+    'Centro-Oeste': [
+      ['DF', 'Distrito Federal'],
+      ['GO', 'Goiás'],
+      ['MT', 'Mato Grosso'],
+      ['MS', 'Mato Grosso do Sul']
+    ],
+    Sudeste: [
+      ['ES', 'Espírito Santo'],
+      ['MG', 'Minas Gerais'],
+      ['RJ', 'Rio de Janeiro'],
+      ['SP', 'São Paulo']
+    ],
+    Sul: [
+      ['PR', 'Paraná'],
+      ['RS', 'Rio Grande do Sul'],
+      ['SC', 'Santa Catarina']
+    ]
+  };
+  const REGIONS = Object.keys(REGION_STATES);
+  const ALL_STATES = REGIONS.flatMap(region => REGION_STATES[region].map(([uf, name]) => ({ uf, name, region }))).sort((a, b) =>
+    a.uf.localeCompare(b.uf)
+  );
+  const UF_TO_REGION = Object.fromEntries(ALL_STATES.map(s => [s.uf, s.region]));
+  const UF_NAMES = Object.fromEntries(ALL_STATES.map(s => [s.uf, s.name]));
+  const STATUS_LABELS = {
+    all: 'Todas as publicações',
+    active: 'Não cancelados',
+    cancelled: 'Cancelados'
+  };
+  const BASIS_LABELS = {
+    event_date: 'Realização do evento',
+    first_seen: 'Primeira detecção',
+    published_on: 'Publicação informada'
+  };
+
+  function cleanDateValue(v) {
+    const s = String(v || '').trim();
+    if (!s || s === DEFAULT_START || s === DEFAULT_END) return '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+  }
+
+  function formatDateBr(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  // Padrão inteligente: exibe todo o catálogo ordenado por data de realização sem datas técnicas na UI
   field('basis').value = 'event_date';
-  field('start').value = '1900-01-01';
-  field('end').value = '2199-12-31';
   if ($('imp-observed-on')) $('imp-observed-on').value = day(Date.now());
   if ($('clash-date')) $('clash-date').value = day(Date.now() + 14 * 864e5);
 
@@ -124,72 +194,907 @@
     $('ev-connectors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  // Atalhos rápidos de período
-  function setActivePreset(presetName) {
-    document.querySelectorAll('.ev-pill[data-preset]').forEach(p => {
-      p.classList.toggle('is-active', p.dataset.preset === presetName);
-    });
-  }
-
-  document.querySelectorAll('.ev-pill[data-preset]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const p = btn.dataset.preset;
-      const now = Date.now();
-      field('basis').value = 'event_date';
-      if (p === 'all') {
-        field('start').value = '1900-01-01';
-        field('end').value = '2199-12-31';
-      } else if (p === 'next30') {
-        field('start').value = day(now);
-        field('end').value = day(now + 30 * 864e5);
-      } else if (p === 'next90') {
-        field('start').value = day(now);
-        field('end').value = day(now + 90 * 864e5);
-      } else if (p === 'year') {
-        const y = new Date().getFullYear();
-        field('start').value = `${y}-01-01`;
-        field('end').value = `${y}-12-31`;
-      }
-      setActivePreset(p);
-      search();
-    });
-  });
-
-  $('ev-reset-filters')?.addEventListener('click', () => {
-    form.reset();
-    field('basis').value = 'event_date';
-    field('start').value = '1900-01-01';
-    field('end').value = '2199-12-31';
-    if ($('city-search')) $('city-search').value = '';
-    if ($('center-search')) $('center-search').value = '';
-    setActivePreset('all');
-    subs();
-    search();
-  });
-
+  // =========================================================================
+  // Estado dos Filtros (O quê / Onde / Quando + Chips Ativos + Visões Salvas)
+  // =========================================================================
   let geo = null;
   let mods = [];
   let request = 0;
   let offset = 0;
   let total = 0;
+  let activePreset = 'all';
+  let selectedCity = null; // { code, name, uf, region }
+  let selectedRadius = 0;
+  let savedViews = [];
+  let savedViewsSource = 'api';
 
-  const regions = ['Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'];
-  options(field('region'), regions.map(name => ({ name, id: name })), 'Brasil inteiro');
-  options(
-    field('uf'),
-    'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ').map(name => ({ name, id: name })),
-    'Todos'
-  );
+  const startInput = $('ev-start-date');
+  const endInput = $('ev-end-date');
 
+  function getDateIso(which) {
+    const inp = which === 'start' ? startInput : endInput;
+    if (!inp) return '';
+    if (inp.type === 'date') return cleanDateValue(inp.value);
+    return cleanDateValue(inp.dataset.iso || '');
+  }
+
+  function syncDateInputVisual(inp, iso, editable) {
+    if (!inp) return;
+    const clean = cleanDateValue(iso);
+    inp.dataset.iso = clean;
+    inp.readOnly = !editable;
+    inp.classList.toggle('is-locked', !editable);
+    if (editable) {
+      if (clean || document.activeElement === inp) {
+        inp.type = 'date';
+        inp.value = clean;
+      } else {
+        inp.type = 'text';
+        inp.value = '';
+      }
+    } else if (clean) {
+      inp.type = 'text';
+      inp.value = formatDateBr(clean);
+    } else {
+      inp.type = 'text';
+      inp.value = '';
+    }
+  }
+
+  function setActivePreset(presetName) {
+    activePreset = presetName || 'all';
+    document.querySelectorAll('.ev-period-pills [data-preset]').forEach(p => {
+      p.classList.toggle('is-active', p.dataset.preset === activePreset);
+    });
+  }
+
+  function applyPreset(presetName, { triggerSearch = true, focusDate = false } = {}) {
+    const now = Date.now();
+    setActivePreset(presetName);
+    if (presetName === 'all') {
+      syncDateInputVisual(startInput, '', false);
+      syncDateInputVisual(endInput, '', false);
+    } else if (presetName === 'next30') {
+      syncDateInputVisual(startInput, day(now), false);
+      syncDateInputVisual(endInput, day(now + 30 * 864e5), false);
+    } else if (presetName === 'next90') {
+      syncDateInputVisual(startInput, day(now), false);
+      syncDateInputVisual(endInput, day(now + 90 * 864e5), false);
+    } else if (presetName === 'year') {
+      const y = new Date().getFullYear();
+      syncDateInputVisual(startInput, `${y}-01-01`, false);
+      syncDateInputVisual(endInput, `${y}-12-31`, false);
+    } else if (presetName === 'custom') {
+      syncDateInputVisual(startInput, getDateIso('start'), true);
+      syncDateInputVisual(endInput, getDateIso('end'), true);
+      if (focusDate && startInput) {
+        startInput.focus();
+      }
+    }
+    renderActiveChips();
+    if (triggerSearch && presetName !== 'custom') {
+      search();
+    }
+  }
+
+  syncDateInputVisual(startInput, '', false);
+  syncDateInputVisual(endInput, '', false);
+
+  document.querySelectorAll('.ev-period-pills [data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      applyPreset(p, { triggerSearch: p !== 'custom', focusDate: p === 'custom' });
+    });
+  });
+
+  for (const inp of [startInput, endInput]) {
+    if (!inp) continue;
+    inp.addEventListener('click', () => {
+      if (activePreset !== 'custom') {
+        applyPreset('custom', { triggerSearch: false, focusDate: false });
+      }
+      if (inp.type !== 'date') {
+        inp.type = 'date';
+        inp.value = inp.dataset.iso || '';
+      }
+      inp.focus();
+    });
+    inp.addEventListener('focus', () => {
+      if (activePreset !== 'custom') return;
+      if (inp.type !== 'date') {
+        inp.type = 'date';
+        inp.value = inp.dataset.iso || '';
+      }
+    });
+    inp.addEventListener('change', () => {
+      if (activePreset !== 'custom') setActivePreset('custom');
+      inp.dataset.iso = cleanDateValue(inp.value);
+      renderActiveChips();
+      scheduleSearch();
+    });
+    inp.addEventListener('blur', () => {
+      const clean = cleanDateValue(inp.type === 'date' ? inp.value : inp.dataset.iso);
+      inp.dataset.iso = clean;
+      if (!clean) {
+        inp.type = 'text';
+        inp.value = '';
+      }
+    });
+  }
+
+  // Popovers helpers
+  function closeAllPopovers(exceptId = null) {
+    const pairs = [
+      ['ev-geo-menu', 'ev-geo-trigger'],
+      ['ev-city-menu', 'ev-city-trigger'],
+      ['ev-saved-views-popover', 'ev-saved-views-btn']
+    ];
+    for (const [menuId, btnId] of pairs) {
+      if (menuId === exceptId) continue;
+      const menu = $(menuId);
+      const btn = $(btnId);
+      if (menu) menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  document.addEventListener('click', e => {
+    const inside = e.target.closest?.('#ev-geo-combo, #ev-city-combo, #ev-saved-views-wrap');
+    if (!inside) closeAllPopovers();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeAllPopovers();
+  });
+
+  // Hidden native selects (mantêm compatibilidade com FormData e Ctrl+K global search)
+  options(field('region'), REGIONS.map(name => ({ name, id: name })), 'Brasil inteiro');
+
+  function syncNativeUfOptions(regionFilter = '') {
+    const list = regionFilter && REGION_STATES[regionFilter]
+      ? REGION_STATES[regionFilter].map(([uf]) => ({ id: uf, name: uf }))
+      : ALL_STATES.map(s => ({ id: s.uf, name: s.uf }));
+    options(field('uf'), list, 'Todos');
+  }
+  syncNativeUfOptions('');
+
+  function updateGeoTriggerLabel() {
+    const region = field('region').value;
+    const uf = field('uf').value;
+    const lbl = $('ev-geo-value');
+    if (!lbl) return;
+    if (uf) {
+      lbl.textContent = `${uf} · ${UF_NAMES[uf] || uf}`;
+    } else if (region) {
+      lbl.textContent = region;
+    } else {
+      lbl.textContent = 'Brasil inteiro';
+    }
+  }
+
+  function renderGeoMenu() {
+    const regionsHost = $('ev-geo-regions');
+    const statesHost = $('ev-geo-states');
+    const statesHead = $('ev-geo-states-head');
+    if (!regionsHost || !statesHost) return;
+
+    const currentRegion = field('region').value;
+    const currentUf = field('uf').value;
+
+    regionsHost.replaceChildren();
+    const allRegBtn = el('button', 'Brasil inteiro', `ev-geo-region-btn${!currentRegion && !currentUf ? ' is-active' : ''}`);
+    allRegBtn.type = 'button';
+    allRegBtn.addEventListener('click', () => {
+      applyGeoSelection('', '', { closeMenu: true, triggerSearch: true });
+    });
+    regionsHost.append(allRegBtn);
+
+    for (const reg of REGIONS) {
+      const rb = el('button', reg, `ev-geo-region-btn${currentRegion === reg ? ' is-active' : ''}`);
+      rb.type = 'button';
+      rb.addEventListener('click', () => {
+        const nextUf = currentUf && UF_TO_REGION[currentUf] === reg ? currentUf : '';
+        applyGeoSelection(reg, nextUf, { closeMenu: false, triggerSearch: true });
+      });
+      regionsHost.append(rb);
+    }
+
+    const visibleStates = currentRegion && REGION_STATES[currentRegion]
+      ? REGION_STATES[currentRegion].map(([uf, name]) => ({ uf, name, region: currentRegion }))
+      : ALL_STATES;
+
+    if (statesHead) {
+      statesHead.textContent = currentRegion ? `Estados — ${currentRegion}` : 'Todos os estados';
+    }
+
+    statesHost.replaceChildren();
+    const allStatesOpt = el('button', undefined, `ev-combo-opt${!currentUf ? ' is-selected' : ''}`);
+    allStatesOpt.type = 'button';
+    allStatesOpt.setAttribute('role', 'option');
+    allStatesOpt.setAttribute('aria-selected', String(!currentUf));
+    allStatesOpt.append(
+      el('span', currentRegion ? `Todos de ${currentRegion}` : 'Brasil inteiro'),
+      el('span', `${visibleStates.length} UFs`, 'ev-combo-opt-meta')
+    );
+    allStatesOpt.addEventListener('click', () => {
+      applyGeoSelection(currentRegion, '', { closeMenu: true, triggerSearch: true });
+    });
+    statesHost.append(allStatesOpt);
+
+    for (const st of visibleStates) {
+      const btn = el('button', undefined, `ev-combo-opt${currentUf === st.uf ? ' is-selected' : ''}`);
+      btn.type = 'button';
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', String(currentUf === st.uf));
+      btn.append(el('span', `${st.uf} · ${st.name}`), el('span', st.region, 'ev-combo-opt-meta'));
+      btn.addEventListener('click', () => {
+        applyGeoSelection(st.region, st.uf, { closeMenu: true, triggerSearch: true });
+      });
+      statesHost.append(btn);
+    }
+  }
+
+  function applyGeoSelection(region, uf, { closeMenu = false, triggerSearch = true } = {}) {
+    const resolvedRegion = uf ? UF_TO_REGION[uf] || region || '' : region || '';
+    field('region').value = resolvedRegion;
+    syncNativeUfOptions(resolvedRegion);
+    field('uf').value = uf || '';
+
+    // Limpa município se não pertencer ao novo recorte geográfico
+    if (selectedCity) {
+      const cityMismatchUf = uf && selectedCity.uf !== uf;
+      const cityMismatchReg = !uf && resolvedRegion && (selectedCity.region || UF_TO_REGION[selectedCity.uf]) !== resolvedRegion;
+      if (cityMismatchUf || cityMismatchReg) {
+        clearCitySelection({ triggerSearch: false });
+      }
+    }
+
+    updateGeoTriggerLabel();
+    renderGeoMenu();
+    if (closeMenu) closeAllPopovers();
+    renderActiveChips();
+    if (triggerSearch) scheduleSearch();
+  }
+
+  $('ev-geo-trigger')?.addEventListener('click', () => {
+    const menu = $('ev-geo-menu');
+    if (!menu) return;
+    const willOpen = menu.hidden;
+    closeAllPopovers(willOpen ? 'ev-geo-menu' : null);
+    if (willOpen) {
+      renderGeoMenu();
+      menu.hidden = false;
+      $('ev-geo-trigger')?.setAttribute('aria-expanded', 'true');
+    } else {
+      menu.hidden = true;
+      $('ev-geo-trigger')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Município (com busca dentro da lista) + Raio simplificado
+  function updateCityTriggerLabel() {
+    const lbl = $('ev-city-value');
+    if (!lbl) return;
+    lbl.textContent = selectedCity ? `${selectedCity.name} / ${selectedCity.uf}` : 'Todos';
+  }
+
+  function updateRadiusPills() {
+    field('radius').value = String(selectedRadius);
+    document.querySelectorAll('.ev-radius-pills [data-radius]').forEach(btn => {
+      btn.classList.toggle('is-active', Number(btn.dataset.radius) === selectedRadius);
+    });
+    const hint = $('ev-radius-hint');
+    if (hint) {
+      hint.hidden = !(selectedRadius > 0 && !selectedCity);
+    }
+  }
+
+  function selectCity(cityObj, { triggerSearch = true, syncGeo = true } = {}) {
+    if (!cityObj || !cityObj.code) {
+      clearCitySelection({ triggerSearch });
+      return;
+    }
+    const cityUf = cityObj.uf || '';
+    const cityReg = cityObj.region || UF_TO_REGION[cityUf] || '';
+    selectedCity = { code: String(cityObj.code), name: cityObj.name, uf: cityUf, region: cityReg };
+    options(field('city'), [{ id: selectedCity.code, name: `${selectedCity.name} / ${selectedCity.uf}` }], 'Todos');
+    field('city').value = selectedCity.code;
+    if (syncGeo && cityUf) {
+      field('region').value = cityReg;
+      syncNativeUfOptions(cityReg);
+      field('uf').value = cityUf;
+      updateGeoTriggerLabel();
+    }
+    updateCityTriggerLabel();
+    updateRadiusPills();
+    renderActiveChips();
+    if (triggerSearch) search();
+  }
+
+  function clearCitySelection({ triggerSearch = true } = {}) {
+    selectedCity = null;
+    selectedRadius = 0;
+    options(field('city'), [], 'Todos');
+    field('city').value = '';
+    updateCityTriggerLabel();
+    updateRadiusPills();
+    renderActiveChips();
+    if (triggerSearch) search();
+  }
+
+  let cityFetchSeq = 0;
+  let citySearchTimer = null;
+
+  async function loadCityOptions(queryText = '') {
+    const host = $('ev-city-options');
+    if (!host) return;
+    const seq = ++cityFetchSeq;
+    host.replaceChildren(el('p', 'Buscando municípios…', 'ev-combo-empty'));
+    try {
+      const qs = new URLSearchParams();
+      if (queryText.trim()) qs.set('q', queryText.trim());
+      if (field('uf').value) qs.set('uf', field('uf').value);
+      else if (field('region').value) qs.set('region', field('region').value);
+      const rows = await get('/api/events/municipalities?' + qs);
+      if (seq !== cityFetchSeq) return;
+
+      host.replaceChildren();
+      const allBtn = el('button', undefined, `ev-combo-opt${!selectedCity ? ' is-selected' : ''}`);
+      allBtn.type = 'button';
+      allBtn.setAttribute('role', 'option');
+      allBtn.setAttribute('aria-selected', String(!selectedCity));
+      allBtn.append(el('span', 'Todos'), el('span', field('uf').value || field('region').value || 'Brasil', 'ev-combo-opt-meta'));
+      allBtn.addEventListener('click', () => {
+        closeAllPopovers();
+        clearCitySelection({ triggerSearch: true });
+      });
+      host.append(allBtn);
+
+      if (!rows.length) {
+        host.append(el('p', 'Nenhum município encontrado para esta busca.', 'ev-combo-empty'));
+        return;
+      }
+
+      for (const r of rows) {
+        const isSel = selectedCity && selectedCity.code === String(r.code);
+        const opt = el('button', undefined, `ev-combo-opt${isSel ? ' is-selected' : ''}`);
+        opt.type = 'button';
+        opt.setAttribute('role', 'option');
+        opt.setAttribute('aria-selected', String(Boolean(isSel)));
+        opt.append(el('span', r.name), el('span', r.uf, 'ev-combo-opt-meta'));
+        opt.addEventListener('click', () => {
+          closeAllPopovers();
+          selectCity(r, { triggerSearch: true, syncGeo: true });
+        });
+        host.append(opt);
+      }
+    } catch (e) {
+      if (seq === cityFetchSeq) {
+        host.replaceChildren(el('p', e.message || 'Erro ao buscar municípios.', 'ev-combo-empty'));
+      }
+    }
+  }
+
+  function openCityMenu() {
+    const menu = $('ev-city-menu');
+    if (!menu) return;
+    closeAllPopovers('ev-city-menu');
+    menu.hidden = false;
+    $('ev-city-trigger')?.setAttribute('aria-expanded', 'true');
+    const inp = $('ev-city-search-input');
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    loadCityOptions('');
+  }
+
+  $('ev-city-trigger')?.addEventListener('click', () => {
+    const menu = $('ev-city-menu');
+    if (!menu) return;
+    if (menu.hidden) openCityMenu();
+    else closeAllPopovers();
+  });
+
+  $('ev-city-search-input')?.addEventListener('input', e => {
+    clearTimeout(citySearchTimer);
+    const val = e.target.value;
+    citySearchTimer = setTimeout(() => loadCityOptions(val), 200);
+  });
+
+  document.querySelectorAll('.ev-radius-pills [data-radius]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedRadius = Number(btn.dataset.radius) || 0;
+      updateRadiusPills();
+      renderActiveChips();
+      if (selectedRadius > 0 && !selectedCity) {
+        openCityMenu();
+        return;
+      }
+      search();
+    });
+  });
+
+  // Submodalidades em cascata com Modalidade
   function subs() {
+    const modVal = field('modality').value;
     options(
       field('submodality'),
       mods
-        .filter(m => !field('modality').value || field('modality').value === m.id)
-        .flatMap(m => m.submodalities.map(s => ({ id: String(s.id), name: m.name + ' / ' + s.name }))),
+        .filter(m => !modVal || modVal === m.id)
+        .flatMap(m => m.submodalities.map(s => ({ id: String(s.id), name: modVal ? s.name : `${m.name} / ${s.name}` }))),
       'Todas'
     );
   }
+
+  // =========================================================================
+  // Linha de Filtros Ativos (chips removíveis com ×)
+  // =========================================================================
+  function getSelectLabel(selectName) {
+    const sel = field(selectName);
+    if (!sel || !sel.value) return '';
+    const opt = sel.options[sel.selectedIndex];
+    return opt ? opt.textContent : sel.value;
+  }
+
+  function renderActiveChips() {
+    const host = $('ev-active-chips');
+    if (!host) return;
+    host.replaceChildren();
+    const chips = [];
+
+    const artistVal = (field('artist')?.value || '').trim();
+    if (artistVal) {
+      chips.push({
+        label: `Artista: ${artistVal}`,
+        clear: () => {
+          field('artist').value = '';
+          renderActiveChips();
+          search();
+        }
+      });
+    }
+
+    const modVal = field('modality')?.value || '';
+    const subVal = field('submodality')?.value || '';
+    if (subVal) {
+      const rawSub = getSelectLabel('submodality');
+      const shortSub = rawSub.includes(' / ') ? rawSub.split(' / ').slice(1).join(' / ') : rawSub;
+      chips.push({
+        label: shortSub,
+        clear: () => {
+          field('submodality').value = '';
+          field('modality').value = '';
+          subs();
+          renderActiveChips();
+          search();
+        }
+      });
+    } else if (modVal) {
+      chips.push({
+        label: getSelectLabel('modality'),
+        clear: () => {
+          field('modality').value = '';
+          field('submodality').value = '';
+          subs();
+          renderActiveChips();
+          search();
+        }
+      });
+    }
+
+    if (field('platform')?.value) {
+      chips.push({
+        label: getSelectLabel('platform'),
+        clear: () => {
+          field('platform').value = '';
+          renderActiveChips();
+          search();
+        }
+      });
+    }
+
+    const statusVal = field('status')?.value || 'all';
+    if (statusVal !== 'all') {
+      chips.push({
+        label: STATUS_LABELS[statusVal] || statusVal,
+        clear: () => {
+          field('status').value = 'all';
+          renderActiveChips();
+          search();
+        }
+      });
+    }
+
+    // Chip geográfico unificado (ex.: GO · Goiânia +100 km)
+    const regionVal = field('region')?.value || '';
+    const ufVal = field('uf')?.value || '';
+    if (selectedCity) {
+      const radiusTxt = selectedRadius > 0 ? ` +${selectedRadius} km` : '';
+      chips.push({
+        label: `${selectedCity.uf} · ${selectedCity.name}${radiusTxt}`,
+        clear: () => {
+          clearCitySelection({ triggerSearch: false });
+          applyGeoSelection('', '', { closeMenu: true, triggerSearch: false });
+          search();
+        }
+      });
+    } else if (ufVal) {
+      chips.push({
+        label: `${ufVal} · ${UF_NAMES[ufVal] || ufVal}`,
+        clear: () => {
+          applyGeoSelection('', '', { closeMenu: true, triggerSearch: false });
+          search();
+        }
+      });
+    } else if (regionVal) {
+      chips.push({
+        label: `Região ${regionVal}`,
+        clear: () => {
+          applyGeoSelection('', '', { closeMenu: true, triggerSearch: false });
+          search();
+        }
+      });
+    }
+
+    // Chip de período
+    const startIso = getDateIso('start');
+    const endIso = getDateIso('end');
+    if (activePreset === 'next30') {
+      chips.push({
+        label: 'Próximos 30 dias',
+        clear: () => applyPreset('all', { triggerSearch: true })
+      });
+    } else if (activePreset === 'next90') {
+      chips.push({
+        label: 'Próximos 90 dias',
+        clear: () => applyPreset('all', { triggerSearch: true })
+      });
+    } else if (activePreset === 'year') {
+      chips.push({
+        label: 'Ano vigente',
+        clear: () => applyPreset('all', { triggerSearch: true })
+      });
+    } else if (startIso || endIso) {
+      const dateLabel =
+        startIso && endIso
+          ? `${formatDateBr(startIso)} – ${formatDateBr(endIso)}`
+          : startIso
+            ? `A partir de ${formatDateBr(startIso)}`
+            : `Até ${formatDateBr(endIso)}`;
+      chips.push({
+        label: dateLabel,
+        clear: () => applyPreset('all', { triggerSearch: true })
+      });
+    }
+
+    const basisVal = field('basis')?.value || 'event_date';
+    if (basisVal !== 'event_date') {
+      chips.push({
+        label: `Data: ${BASIS_LABELS[basisVal] || basisVal}`,
+        clear: () => {
+          field('basis').value = 'event_date';
+          renderActiveChips();
+          search();
+        }
+      });
+    }
+
+    if (!chips.length) {
+      host.append(el('span', 'Nenhum filtro ativo', 'ev-active-empty'));
+      return;
+    }
+
+    for (const c of chips) {
+      const btn = el('button', undefined, 'ev-active-chip');
+      btn.type = 'button';
+      btn.title = `Remover filtro: ${c.label}`;
+      btn.append(el('span', c.label), el('span', '×', 'ev-active-chip-x'));
+      btn.addEventListener('click', c.clear);
+      host.append(btn);
+    }
+  }
+
+  // =========================================================================
+  // Visões Salvas (integração com /api/profile/views + fallback localStorage)
+  // =========================================================================
+  function getCurrentFilterSnapshot() {
+    return {
+      artist: (field('artist')?.value || '').trim(),
+      modality: field('modality')?.value || '',
+      submodality: field('submodality')?.value || '',
+      platform: field('platform')?.value || '',
+      status: field('status')?.value || 'all',
+      region: field('region')?.value || '',
+      uf: field('uf')?.value || '',
+      city: selectedCity?.code || '',
+      cityName: selectedCity?.name || '',
+      cityUf: selectedCity?.uf || '',
+      radius: selectedCity ? selectedRadius : 0,
+      basis: field('basis')?.value || 'event_date',
+      preset: activePreset,
+      start: getDateIso('start'),
+      end: getDateIso('end')
+    };
+  }
+
+  function buildShareableQuery(snap) {
+    const qs = new URLSearchParams();
+    if (snap.artist) qs.set('artist', snap.artist);
+    if (snap.modality) qs.set('modality', snap.modality);
+    if (snap.submodality) qs.set('submodality', snap.submodality);
+    if (snap.platform) qs.set('platform', snap.platform);
+    if (snap.status && snap.status !== 'all') qs.set('status', snap.status);
+    if (snap.region) qs.set('region', snap.region);
+    if (snap.uf) qs.set('uf', snap.uf);
+    if (snap.city) qs.set('city', snap.city);
+    if (snap.city && snap.radius > 0) qs.set('radius', String(snap.radius));
+    if (snap.basis && snap.basis !== 'event_date') qs.set('basis', snap.basis);
+    if (snap.preset && snap.preset !== 'all') qs.set('preset', snap.preset);
+    if (snap.preset === 'custom') {
+      if (snap.start) qs.set('start', snap.start);
+      if (snap.end) qs.set('end', snap.end);
+    }
+    const str = qs.toString();
+    return str ? `?${str}` : '';
+  }
+
+  function describeSnapshot(snap = {}) {
+    const parts = [];
+    if (snap.artist) parts.push(snap.artist);
+    if (snap.modality) {
+      const m = mods.find(x => x.id === snap.modality);
+      parts.push(m ? m.name : snap.modality);
+    }
+    if (snap.cityName) parts.push(`${snap.cityUf ? snap.cityUf + ' · ' : ''}${snap.cityName}${snap.radius > 0 ? ` +${snap.radius} km` : ''}`);
+    else if (snap.uf) parts.push(snap.uf);
+    else if (snap.region) parts.push(snap.region);
+    if (snap.preset === 'next30') parts.push('30 dias');
+    else if (snap.preset === 'next90') parts.push('90 dias');
+    else if (snap.preset === 'year') parts.push('Ano vigente');
+    else if (snap.start || snap.end) parts.push(`${snap.start ? formatDateBr(snap.start) : 'Sem início'} – ${snap.end ? formatDateBr(snap.end) : 'Sem fim'}`);
+    return parts.join(' · ') || 'Todo o catálogo · Brasil inteiro';
+  }
+
+  async function applyFilterSnapshot(snap = {}, { triggerSearch = true } = {}) {
+    field('artist').value = snap.artist || '';
+    field('modality').value = snap.modality || '';
+    subs();
+    field('submodality').value = snap.submodality || '';
+    field('platform').value = snap.platform || '';
+    field('status').value = ['all', 'active', 'cancelled'].includes(snap.status) ? snap.status : 'all';
+    field('basis').value = ['event_date', 'first_seen', 'published_on'].includes(snap.basis) ? snap.basis : 'event_date';
+
+    applyGeoSelection(snap.region || '', snap.uf || '', { closeMenu: true, triggerSearch: false });
+
+    if (snap.city) {
+      let cityObj = snap.cityName
+        ? { code: snap.city, name: snap.cityName, uf: snap.cityUf || snap.uf || '', region: snap.region || '' }
+        : null;
+      if (!cityObj) {
+        try {
+          const rows = await get('/api/events/municipalities?' + new URLSearchParams({ q: snap.city }));
+          const hit = rows.find(r => String(r.code) === String(snap.city));
+          if (hit) cityObj = hit;
+        } catch {}
+      }
+      if (cityObj) {
+        selectedRadius = [0, 50, 100, 200].includes(Number(snap.radius)) ? Number(snap.radius) : 0;
+        selectCity(cityObj, { triggerSearch: false, syncGeo: true });
+      } else {
+        clearCitySelection({ triggerSearch: false });
+      }
+    } else {
+      clearCitySelection({ triggerSearch: false });
+    }
+
+    const preset = snap.preset || (cleanDateValue(snap.start) || cleanDateValue(snap.end) ? 'custom' : 'all');
+    if (preset === 'custom') {
+      setActivePreset('custom');
+      syncDateInputVisual(startInput, cleanDateValue(snap.start), true);
+      syncDateInputVisual(endInput, cleanDateValue(snap.end), true);
+    } else {
+      applyPreset(preset, { triggerSearch: false });
+    }
+
+    renderActiveChips();
+    if (triggerSearch) await search();
+  }
+
+  function readLocalViews() {
+    try {
+      const raw = localStorage.getItem(SAVED_VIEWS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeLocalViews(list) {
+    try {
+      localStorage.setItem(SAVED_VIEWS_STORAGE_KEY, JSON.stringify(list.slice(0, 40)));
+    } catch {}
+  }
+
+  function renderSavedViewsList() {
+    const listHost = $('ev-saved-views-list');
+    const countBadge = $('ev-saved-views-count');
+    if (countBadge) {
+      countBadge.textContent = String(savedViews.length);
+      countBadge.hidden = savedViews.length === 0;
+    }
+    if (!listHost) return;
+    listHost.replaceChildren();
+    if (!savedViews.length) {
+      listHost.append(el('p', 'Nenhuma visão salva ainda. Configure seus filtros e salve acima para reabrir em 1 clique.', 'ev-combo-empty'));
+      return;
+    }
+    for (const v of savedViews) {
+      const row = el('div', undefined, 'ev-saved-view-row');
+      const applyBtn = el('button', undefined, 'ev-saved-view-apply');
+      applyBtn.type = 'button';
+      const titleSpan = el('span', v.name);
+      const subSmall = el('small', describeSnapshot(v.filters || {}));
+      applyBtn.append(titleSpan, subSmall);
+      applyBtn.addEventListener('click', () => {
+        closeAllPopovers();
+        applyFilterSnapshot(v.filters || parseSnapshotFromQuery(v.queryString || ''), { triggerSearch: true });
+      });
+
+      const delBtn = el('button', '×', 'ev-saved-view-del');
+      delBtn.type = 'button';
+      delBtn.title = `Excluir visão "${v.name}"`;
+      delBtn.setAttribute('aria-label', `Excluir visão ${v.name}`);
+      delBtn.addEventListener('click', async () => {
+        try {
+          if (savedViewsSource === 'api') {
+            const r = await fetch(`/api/profile/views/${encodeURIComponent(v.id)}`, { method: 'DELETE' });
+            if (!r.ok) throw Error(`HTTP ${r.status}`);
+          }
+          savedViews = savedViews.filter(item => item.id !== v.id);
+          if (savedViewsSource !== 'api') writeLocalViews(savedViews);
+          renderSavedViewsList();
+        } catch (err) {
+          showSavedViewsMsg(err.message || 'Erro ao excluir visão.');
+        }
+      });
+
+      row.append(applyBtn, delBtn);
+      listHost.append(row);
+    }
+  }
+
+  function showSavedViewsMsg(text) {
+    const msg = $('ev-saved-views-msg');
+    if (!msg) return;
+    msg.textContent = text || '';
+    msg.hidden = !text;
+  }
+
+  async function loadSavedViews() {
+    try {
+      const data = await get('/api/profile/views');
+      savedViewsSource = 'api';
+      savedViews = (data.items || []).filter(v => v.page === '/events.html');
+    } catch {
+      savedViewsSource = 'local';
+      savedViews = readLocalViews();
+    }
+    renderSavedViewsList();
+  }
+
+  $('ev-saved-views-btn')?.addEventListener('click', () => {
+    const pop = $('ev-saved-views-popover');
+    if (!pop) return;
+    const willOpen = pop.hidden;
+    closeAllPopovers(willOpen ? 'ev-saved-views-popover' : null);
+    if (willOpen) {
+      showSavedViewsMsg('');
+      pop.hidden = false;
+      $('ev-saved-views-btn')?.setAttribute('aria-expanded', 'true');
+      renderSavedViewsList();
+      $('ev-save-view-name')?.focus();
+    } else {
+      pop.hidden = true;
+      $('ev-saved-views-btn')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  $('ev-saved-views-close')?.addEventListener('click', () => closeAllPopovers());
+
+  $('ev-save-view-submit')?.addEventListener('click', async () => {
+    const nameInp = $('ev-save-view-name');
+    const snap = getCurrentFilterSnapshot();
+    const name = (nameInp?.value || '').trim() || describeSnapshot(snap).slice(0, 60);
+    const queryString = buildShareableQuery(snap);
+    showSavedViewsMsg('Salvando visão…');
+    try {
+      if (savedViewsSource === 'api') {
+        const r = await fetch('/api/profile/views', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, page: '/events.html', queryString, filters: snap })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw Error(d.error || `HTTP ${r.status}`);
+        if (d.view) savedViews = [d.view, ...savedViews.filter(x => x.id !== d.view.id)];
+      } else {
+        const view = {
+          id: 'local:' + Date.now().toString(36),
+          name,
+          page: '/events.html',
+          queryString,
+          filters: snap,
+          createdAt: new Date().toISOString()
+        };
+        savedViews = [view, ...savedViews];
+        writeLocalViews(savedViews);
+      }
+      if (nameInp) nameInp.value = '';
+      showSavedViewsMsg(`✓ Visão "${name}" salva.`);
+      renderSavedViewsList();
+    } catch (err) {
+      // Fallback local se sessão expirou
+      const view = {
+        id: 'local:' + Date.now().toString(36),
+        name,
+        page: '/events.html',
+        queryString,
+        filters: snap,
+        createdAt: new Date().toISOString()
+      };
+      savedViewsSource = 'local';
+      savedViews = [view, ...readLocalViews()];
+      writeLocalViews(savedViews);
+      if (nameInp) nameInp.value = '';
+      showSavedViewsMsg(`✓ Visão "${name}" salva localmente.`);
+      renderSavedViewsList();
+    }
+  });
+
+  $('ev-save-view-name')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('ev-save-view-submit')?.click();
+    }
+  });
+
+  function parseSnapshotFromQuery(queryStr) {
+    const qs = new URLSearchParams(queryStr || '');
+    const start = cleanDateValue(qs.get('start'));
+    const end = cleanDateValue(qs.get('end'));
+    return {
+      artist: qs.get('artist') || '',
+      modality: qs.get('modality') || '',
+      submodality: qs.get('submodality') || '',
+      platform: qs.get('platform') || '',
+      status: qs.get('status') || 'all',
+      region: qs.get('region') || '',
+      uf: qs.get('uf') || '',
+      city: qs.get('city') || qs.get('center') || '',
+      radius: Number(qs.get('radius') || 0),
+      basis: qs.get('basis') || 'event_date',
+      preset: qs.get('preset') || (start || end ? 'custom' : 'all'),
+      start,
+      end
+    };
+  }
+
+  // Botão Limpar na linha de filtros ativos
+  $('ev-reset-filters')?.addEventListener('click', () => {
+    closeAllPopovers();
+    form.reset();
+    field('basis').value = 'event_date';
+    field('status').value = 'all';
+    selectedCity = null;
+    selectedRadius = 0;
+    applyGeoSelection('', '', { closeMenu: true, triggerSearch: false });
+    clearCitySelection({ triggerSearch: false });
+    subs();
+    applyPreset('all', { triggerSearch: false });
+    renderActiveChips();
+    search();
+  });
 
   // Auto-consulta suave ao alterar filtros
   let autoSearchTimer = null;
@@ -201,45 +1106,31 @@
   field('modality').addEventListener('change', () => {
     field('submodality').value = '';
     subs();
+    renderActiveChips();
     scheduleSearch();
   });
 
-  for (const fname of ['submodality', 'platform', 'region', 'uf', 'city', 'center', 'status', 'basis', 'start', 'end']) {
+  for (const fname of ['submodality', 'platform', 'status', 'basis']) {
     field(fname)?.addEventListener('change', () => {
-      if (fname === 'start' || fname === 'end') setActivePreset('');
+      renderActiveChips();
       scheduleSearch();
     });
   }
-  field('artist')?.addEventListener('input', scheduleSearch);
-  field('radius')?.addEventListener('input', scheduleSearch);
 
-  for (const [key, input] of [
-    ['city', 'city-search'],
-    ['center', 'center-search']
-  ]) {
-    let timer;
-    let seq = 0;
-    $(input)?.addEventListener('input', () => {
-      clearTimeout(timer);
-      const n = ++seq;
-      timer = setTimeout(async () => {
-        try {
-          const rows = await get(
-            '/api/events/municipalities?' +
-              new URLSearchParams({ q: $(input).value, uf: key === 'city' ? field('uf').value : '' })
-          );
-          if (n !== seq) return;
-          options(
-            field(key),
-            rows.map(r => ({ id: r.code, name: r.name + ' / ' + r.uf })),
-            key === 'city' ? 'Todos' : 'Sem raio'
-          );
-        } catch (e) {
-          $('message').textContent = e.message;
-        }
-      }, 250);
-    });
-  }
+  // Sincronia caso Ctrl+K (layout.js) altere os selects ocultos de região/estado/município
+  field('region')?.addEventListener('change', () => {
+    applyGeoSelection(field('region').value, '', { closeMenu: true, triggerSearch: true });
+  });
+  field('uf')?.addEventListener('change', () => {
+    const uf = field('uf').value;
+    applyGeoSelection(uf ? UF_TO_REGION[uf] || '' : field('region').value, uf, { closeMenu: true, triggerSearch: true });
+  });
+  field('artist')?.addEventListener('input', () => {
+    renderActiveChips();
+    scheduleSearch();
+  });
+
+  renderActiveChips();
 
   function svg(tag, attrs = {}) {
     const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -274,12 +1165,10 @@
         geo,
         r,
         p => {
-          options(field('city'), [{ id: p.code, name: p.name + ' / ' + p.uf }], 'Todos');
-          field('city').value = p.code;
-          search();
+          selectCity({ code: p.code, name: p.name, uf: p.uf, region: p.region || UF_TO_REGION[p.uf] || '' }, { triggerSearch: true, syncGeo: true });
         },
         uf => {
-          field('uf').value = uf;
+          applyGeoSelection(UF_TO_REGION[uf] || '', uf, { closeMenu: true, triggerSearch: false });
           search();
         }
       );
@@ -300,9 +1189,7 @@
       t.textContent = `${p.name} / ${p.uf}: ${fmt(p.value)} evento(s)`;
       c.append(t);
       c.addEventListener('click', () => {
-        options(field('city'), [{ id: p.code, name: p.name + ' / ' + p.uf }], 'Todos');
-        field('city').value = p.code;
-        search();
+        selectCity({ code: p.code, name: p.name, uf: p.uf, region: p.region || UF_TO_REGION[p.uf] || '' }, { triggerSearch: true, syncGeo: true });
       });
       s.append(c);
     }
@@ -365,6 +1252,7 @@
     b.type = 'button';
     b.addEventListener('click', () => {
       field('artist').value = a.name;
+      renderActiveChips();
       search();
     });
     wrap.append(b);
@@ -381,21 +1269,60 @@
     if (!keepPage) offset = 0;
     const n = ++request;
     const message = $('message');
+    const resultCount = $('ev-result-count');
     message.className = 'query-status';
     message.textContent = 'Consultando…';
+    if (resultCount) resultCount.textContent = 'Consultando…';
     try {
-      const p = new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== ''));
-      if (!p.get('center') || !p.get('radius') || Number(p.get('radius')) <= 0) {
-        p.delete('center');
-        p.delete('radius');
+      const p = new URLSearchParams();
+      const artistVal = (field('artist')?.value || '').trim();
+      const modVal = field('modality')?.value || '';
+      const subVal = field('submodality')?.value || '';
+      const platVal = field('platform')?.value || '';
+      const statusVal = field('status')?.value || 'all';
+      const basisVal = field('basis')?.value || 'event_date';
+      const startVal = getDateIso('start') || DEFAULT_START;
+      const endVal = getDateIso('end') || DEFAULT_END;
+
+      if (startVal > endVal) {
+        message.className = 'error';
+        message.textContent = 'A data de início deve ser anterior ou igual à data de fim.';
+        if (resultCount) resultCount.textContent = 'Período inválido';
+        return;
       }
+
+      if (artistVal) p.set('artist', artistVal);
+      if (modVal) p.set('modality', modVal);
+      if (subVal) p.set('submodality', subVal);
+      if (platVal) p.set('platform', platVal);
+      if (statusVal) p.set('status', statusVal);
+      p.set('basis', basisVal);
+      p.set('start', startVal);
+      p.set('end', endVal);
+
+      if (selectedCity && selectedRadius > 0) {
+        p.set('center', selectedCity.code);
+        p.set('radius', String(selectedRadius));
+      } else if (selectedCity) {
+        p.set('city', selectedCity.code);
+        if (field('uf')?.value) p.set('uf', field('uf').value);
+        if (field('region')?.value) p.set('region', field('region').value);
+      } else {
+        if (field('uf')?.value) p.set('uf', field('uf').value);
+        if (field('region')?.value) p.set('region', field('region').value);
+      }
+
       p.set('offset', String(offset));
       const r = await get('/api/events/trends?' + p);
       if (n !== request) return;
 
+      if (resultCount) {
+        resultCount.textContent = `${fmt(r.total)} ${r.total === 1 ? 'evento' : 'eventos'}`;
+      }
+
       message.textContent = r.total
         ? `${fmt(r.total)} evento(s) único(s) no recorte. ${r.notice}`
-        : 'Nenhum evento encontrado neste recorte. Clique em "Todo o catálogo" ou importe um lote na aba Catálogo & Ticketeiras.';
+        : 'Nenhum evento encontrado neste recorte. Clique em "Tudo" ou importe um lote na aba Catálogo & Ticketeiras.';
 
       // Atualiza badges das abas
       if ($('badge-hot-dates')) $('badge-hot-dates').textContent = fmt(r.hotDatesCount ?? 0);
@@ -450,7 +1377,7 @@
 
       // Aba 1: Mapa, regiões, modalidades, plataformas, lacunas, sazonalidade, estados/cidades
       bars('regions', r.byRegion, row => {
-        field('region').value = row.name;
+        applyGeoSelection(row.name, '', { closeMenu: true, triggerSearch: false });
         search();
       });
       bars('modality-bars', r.ranking.filter(x => x.value > 0));
@@ -458,7 +1385,7 @@
       renderMarketGaps(r.marketGaps || []);
       bars('calendar', r.seasonality);
       bars('states', r.byState, row => {
-        field('uf').value = row.name;
+        applyGeoSelection(UF_TO_REGION[row.name] || '', row.name, { closeMenu: true, triggerSearch: false });
         search();
       });
       bars('cities', r.byCity.slice(0, 20));
@@ -599,6 +1526,7 @@
       if (n === request) {
         message.className = 'error';
         message.textContent = e.message + ' — resultados anteriores não atualizados.';
+        if (resultCount) resultCount.textContent = 'Erro na consulta';
       }
     }
   }
@@ -1202,10 +2130,15 @@
       }
       options(field('modality'), m, 'Todas');
       subs();
-      await Promise.all([search(), status(), loadConnectorsPanel()]);
+      if (window.location.search && window.location.search.length > 1) {
+        await applyFilterSnapshot(parseSnapshotFromQuery(window.location.search), { triggerSearch: false });
+      } else {
+        renderActiveChips();
+      }
+      await Promise.all([search(), status(), loadConnectorsPanel(), loadSavedViews()]);
     } catch (e) {
       $('message').textContent = e.message;
-      await Promise.all([status(), loadConnectorsPanel()]);
+      await Promise.all([status(), loadConnectorsPanel(), loadSavedViews()]);
     }
   })();
 })();

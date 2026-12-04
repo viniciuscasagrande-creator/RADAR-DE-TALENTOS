@@ -6,8 +6,8 @@
   <title>Radar de Talentos | Eventos e Bilheterias</title>
   <link rel="stylesheet" href="/style.css"/>
   <link rel="stylesheet" href="/rising.css"/>
-  <link rel="stylesheet" href="/events.css?v=20261203c"/>
-  <script defer src="/dashboard.js?v=20261203c"></script>
+  <link rel="stylesheet" href="/events.css?v=20261204a"/>
+  <script defer src="/dashboard.js?v=20261204a"></script>
   <script defer src="/layout.js"></script>
   <script defer src="/rising-notifications.js"></script>
 </head>
@@ -69,39 +69,190 @@
         </div>
       </div>
 
-      <div class="ev-quick-bar">
-        <div class="ev-period-pills" role="group" aria-label="Atalhos de período">
-          <button class="ev-pill is-active" id="all-periods" data-preset="all" type="button">Todo o catálogo</button>
-          <button class="ev-pill" data-preset="next30" type="button">Próximos 30 dias</button>
-          <button class="ev-pill" data-preset="next90" type="button">Próximos 90 dias</button>
-          <button class="ev-pill" data-preset="year" type="button">Ano vigente</button>
-        </div>
-        <div class="ev-period-pills">
-          <button class="ev-secondary-btn" id="ev-reset-filters" type="button">Limpar filtros</button>
-        </div>
-      </div>
+      <section class="ev-filter-card" aria-label="Filtros de eventos">
+        <form id="filters" class="ev-filter-form" autocomplete="off">
+          <div class="ev-filter-top">
+            <div class="ev-artist-search">
+              <svg class="ev-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.75" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <input id="ev-artist-input" name="artist" type="search" placeholder="Artista ou atração (Gusttavo Lima)" value="" aria-label="Artista ou atração"/>
+            </div>
 
-      <details class="filter-panel">
-        <summary>Filtros avançados de recorte (Artista, Modalidade, Plataforma, Estado, Município e Raio)</summary>
-        <form id="filters">
-          <div class="filters">
-            <label>Artista ou atração<input name="artist" placeholder="Ex.: Gusttavo Lima" value=""/></label>
-            <label>Modalidade<select name="modality"><option value="">Todas</option></select></label>
-            <label>Submodalidade<select name="submodality"><option value="">Todas</option></select></label>
-            <label>Plataforma<select name="platform"><option value="">Todas</option></select></label>
-            <label>Região<select name="region"><option value="">Brasil inteiro</option></select></label>
-            <label>Estado<select name="uf"><option value="">Todos</option></select></label>
-            <label>Município<select name="city"><option value="">Todos</option></select><input aria-label="Pesquisar município" id="city-search" placeholder="Filtrar cidade..." value=""/></label>
-            <label>Centro do raio<select name="center"><option value="">Sem raio</option></select><input aria-label="Pesquisar centro" id="center-search" placeholder="Cidade centro..." value=""/></label>
-            <label>Raio (km)<input max="10000" min="0" name="radius" placeholder="Ex.: 100" type="number" value=""/></label>
-            <label>Situação<select name="status"><option value="all">Todas as publicações</option><option value="active">Não cancelados</option><option value="cancelled">Cancelados em todas as fontes</option></select></label>
-            <label>Data analisada<select name="basis"><option value="event_date" selected>Realização do evento</option><option value="first_seen">Primeira detecção</option><option value="published_on">Publicação informada</option></select></label>
-            <label>Início<input name="start" required type="date"/></label>
-            <label>Fim<input name="end" required type="date"/></label>
+            <div class="ev-filter-top-actions">
+              <div class="ev-saved-views-wrap" id="ev-saved-views-wrap">
+                <button class="ev-btn-ghost" id="ev-saved-views-btn" type="button" aria-expanded="false" aria-controls="ev-saved-views-popover">
+                  <svg class="ev-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M5.5 3.75h9a1 1 0 0 1 1 1v11.5l-5.5-3.4-5.5 3.4V4.75a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Visões salvas</span>
+                  <span class="ev-views-count" id="ev-saved-views-count" hidden>0</span>
+                </button>
+                <div class="ev-popover ev-saved-views-popover" id="ev-saved-views-popover" role="dialog" aria-label="Visões salvas" hidden>
+                  <div class="ev-popover-head">
+                    <strong>Visões salvas</strong>
+                    <button type="button" class="ev-popover-close" id="ev-saved-views-close" aria-label="Fechar">×</button>
+                  </div>
+                  <div class="ev-saved-views-create">
+                    <input id="ev-save-view-name" type="text" placeholder="Nome desta visão (ex.: Sertanejo GO +100 km)" maxlength="90"/>
+                    <button type="button" class="ev-btn-save-view" id="ev-save-view-submit">Salvar</button>
+                  </div>
+                  <p class="ev-saved-views-msg" id="ev-saved-views-msg" role="status" hidden></p>
+                  <div class="ev-saved-views-list" id="ev-saved-views-list"></div>
+                </div>
+              </div>
+
+              <button class="ev-btn-primary" id="ev-submit-btn" type="submit">Consultar</button>
+            </div>
           </div>
-          <button type="submit">Consultar</button>
+
+          <div class="ev-filter-columns">
+            <!-- BLOCO 1: O QUÊ -->
+            <div class="ev-filter-group">
+              <div class="ev-group-title">
+                <svg class="ev-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3.5 10.2V4.75A1.25 1.25 0 0 1 4.75 3.5h5.45a1.25 1.25 0 0 1 .88.37l5.05 5.05a1.25 1.25 0 0 1 0 1.76l-5.45 5.45a1.25 1.25 0 0 1-1.76 0L3.87 11.08a1.25 1.25 0 0 1-.37-.88Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <circle cx="7.25" cy="7.25" r="1.1" fill="currentColor"/>
+                </svg>
+                <span>O quê</span>
+              </div>
+
+              <label class="ev-field">
+                <span>Modalidade</span>
+                <select name="modality"><option value="">Todas</option></select>
+              </label>
+
+              <label class="ev-field">
+                <span>Submodalidade</span>
+                <select name="submodality"><option value="">Todas</option></select>
+              </label>
+
+              <label class="ev-field">
+                <span>Plataforma</span>
+                <select name="platform"><option value="">Todas</option></select>
+              </label>
+
+              <label class="ev-field">
+                <span>Situação</span>
+                <select name="status">
+                  <option value="all">Todas as publicações</option>
+                  <option value="active">Não cancelados</option>
+                  <option value="cancelled">Cancelados em todas as fontes</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- BLOCO 2: ONDE -->
+            <div class="ev-filter-group">
+              <div class="ev-group-title">
+                <svg class="ev-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M10 17s5.25-4.65 5.25-8.5a5.25 5.25 0 1 0-10.5 0C4.75 12.35 10 17 10 17Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <circle cx="10" cy="8.5" r="1.75" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+                <span>Onde</span>
+              </div>
+
+              <!-- Campos nativos sincronizados para FormData e busca global Ctrl+K -->
+              <select name="region" hidden aria-hidden="true" tabindex="-1"><option value="">Brasil inteiro</option></select>
+              <select name="uf" hidden aria-hidden="true" tabindex="-1"><option value="">Todos</option></select>
+              <select name="city" hidden aria-hidden="true" tabindex="-1"><option value="">Todos</option></select>
+              <input name="radius" type="hidden" value="0"/>
+
+              <div class="ev-field">
+                <span class="ev-field-label" id="ev-geo-label">Região / estado</span>
+                <div class="ev-combo" id="ev-geo-combo">
+                  <button type="button" class="ev-combo-trigger" id="ev-geo-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ev-geo-label ev-geo-value">
+                    <span class="ev-combo-value" id="ev-geo-value">Brasil inteiro</span>
+                    <svg class="ev-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="ev-popover ev-geo-menu" id="ev-geo-menu" hidden>
+                    <div class="ev-geo-regions" id="ev-geo-regions" role="group" aria-label="Regiões do Brasil"></div>
+                    <div class="ev-geo-states-head" id="ev-geo-states-head">Estados</div>
+                    <div class="ev-geo-states" id="ev-geo-states" role="listbox" aria-label="Estados"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ev-field">
+                <span class="ev-field-label" id="ev-city-label">Município (com busca)</span>
+                <div class="ev-combo" id="ev-city-combo">
+                  <button type="button" class="ev-combo-trigger" id="ev-city-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ev-city-label ev-city-value">
+                    <span class="ev-combo-value" id="ev-city-value">Todos</span>
+                    <svg class="ev-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="ev-popover ev-city-menu" id="ev-city-menu" hidden>
+                    <div class="ev-combo-search-wrap">
+                      <svg class="ev-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="9" cy="9" r="5.75" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                      </svg>
+                      <input id="ev-city-search-input" type="search" placeholder="Buscar município..." autocomplete="off" aria-label="Pesquisar município"/>
+                    </div>
+                    <div class="ev-city-options" id="ev-city-options" role="listbox" aria-label="Lista de municípios"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ev-pill-group ev-radius-pills" role="group" aria-label="Raio a partir do município">
+                <button class="ev-chip-btn is-active" data-radius="0" type="button">Só a cidade</button>
+                <button class="ev-chip-btn" data-radius="50" type="button">+50 km</button>
+                <button class="ev-chip-btn" data-radius="100" type="button">+100 km</button>
+                <button class="ev-chip-btn" data-radius="200" type="button">+200 km</button>
+              </div>
+              <p class="ev-field-hint" id="ev-radius-hint" hidden>Escolha um município acima para aplicar o raio.</p>
+            </div>
+
+            <!-- BLOCO 3: QUANDO -->
+            <div class="ev-filter-group">
+              <div class="ev-group-title">
+                <svg class="ev-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <rect x="3.25" y="4.5" width="13.5" height="12.25" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M6.75 2.75v3M13.25 2.75v3M3.25 8.25h13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <span>Quando</span>
+              </div>
+
+              <label class="ev-field">
+                <span>Data analisada</span>
+                <select name="basis">
+                  <option value="event_date" selected>Realização do evento</option>
+                  <option value="first_seen">Primeira detecção</option>
+                  <option value="published_on">Publicação informada</option>
+                </select>
+              </label>
+
+              <div class="ev-pill-group ev-period-pills" role="group" aria-label="Atalhos de período">
+                <button class="ev-chip-btn is-active" id="all-periods" data-preset="all" type="button">Tudo</button>
+                <button class="ev-chip-btn" data-preset="next30" type="button">30 dias</button>
+                <button class="ev-chip-btn" data-preset="next90" type="button">90 dias</button>
+                <button class="ev-chip-btn" data-preset="year" type="button">Ano vigente</button>
+                <button class="ev-chip-btn" data-preset="custom" type="button">Personalizado</button>
+              </div>
+
+              <div class="ev-date-pair">
+                <input id="ev-start-date" class="ev-date-input is-locked" name="start" type="text" placeholder="Sem início" aria-label="Data de início" readonly/>
+                <input id="ev-end-date" class="ev-date-input is-locked" name="end" type="text" placeholder="Sem fim" aria-label="Data de fim" readonly/>
+              </div>
+            </div>
+          </div>
+
+          <div class="ev-active-bar">
+            <div class="ev-active-chips-wrap">
+              <span class="ev-active-label">Ativos:</span>
+              <div class="ev-active-chips" id="ev-active-chips" aria-live="polite"></div>
+            </div>
+            <div class="ev-active-meta">
+              <span class="ev-result-count" id="ev-result-count" role="status">Carregando…</span>
+              <button class="ev-btn-ghost ev-clear-btn" id="ev-reset-filters" type="button">Limpar</button>
+            </div>
+          </div>
         </form>
-      </details>
+      </section>
 
       <div class="ev-scope-banner" id="ev-scope-wrap">
         <p class="query-status" id="data-scope" role="status"></p>

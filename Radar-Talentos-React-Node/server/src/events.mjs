@@ -553,10 +553,11 @@ export function getArtistTicketingAgenda(db, params) {
 export function eventQuery(db, path, p) {
   if (path === '/api/events/municipalities') {
     const q = (p.get('q') ?? '').trim().slice(0, 100);
-    const uf = p.get('uf') ?? '';
+    const uf = (p.get('uf') ?? '').trim().toUpperCase();
+    const region = (p.get('region') ?? '').trim();
     return db
-      .prepare("SELECT code,name,uf FROM municipalities WHERE (?='' OR uf=?) ORDER BY name")
-      .all(uf, uf)
+      .prepare("SELECT code,name,uf,region FROM municipalities WHERE (?='' OR uf=?) AND (?='' OR region=?) ORDER BY name")
+      .all(uf, uf, region, region)
       .filter(m => !q || norm(m.name).includes(norm(q)) || m.code === q)
       .slice(0, 100);
   }
@@ -591,8 +592,8 @@ export function eventQuery(db, path, p) {
   const get = k => p.get(k) || '';
   const offset = get('offset') ? Number(get('offset')) : 0;
   const status = get('status');
-  const start = get('start');
-  const end = get('end');
+  const start = get('start') || '1900-01-01';
+  const end = get('end') || '2199-12-31';
   const basis = get('basis') || 'first_seen';
   const platform = get('platform');
   const mod = get('modality');

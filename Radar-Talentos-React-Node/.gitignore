@@ -19,3 +19,10 @@ data/*
 /android-app/build/apk-build/
 /android-app/*.jks
 
+
+# Python
+__pycache__/
+
+# Saidas locais de tools/google_events_ticketeiras.py
+/tools/.cache_serpapi/
+/saida/

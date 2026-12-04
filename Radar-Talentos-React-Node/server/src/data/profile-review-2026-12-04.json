@@ -1,0 +1,4457 @@
+{
+ "generatedAt": "2026-12-04T13:46:13.135Z",
+ "corrections": [
+  {
+   "talentId": "t-3-palavrinhas",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/3CIIaeZuFYrAD6PRVyuO4U"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Felipe Amorim\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/5019732"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Abner Santos\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tabnerdantas0000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@abnerdantas"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCmOrj8GnHicFjRhh9Gn4VaA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"F*cking Comedy Jam\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCr3EZ1nN1V_GONulhDWSRwQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Lives do Abner (CORTES)\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCDJmiiF-jofHD3fzC_It90w"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Abner Henrique\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@abnerdantas"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-afonso-padilha",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tafonsopadilha00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-alex-atala",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/2086164"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-alex-atala",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/talexatala000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-andrea-vermont",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/2399541"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"NazarRAF 30\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-andrea-vermont",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/3261281"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"ANDREA VERONA\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-andrea-vermont",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/5202760"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Andrea Belmonte\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-andrea-vermont",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/6v7w8x9y0z1a2b3c4d5e6f"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCZ-ryrrKRkb2AGeVthOZ9PA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Colegio Diocesano San Antonio de Padua II\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCJ7ElMcFSleXDOKtdDN2sfA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Sérgio António II | Galvão \")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC1Eae_Tlu0bvmVVwBH-fyCQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Orlando António 2\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCUbMXyFvCj-KUL55BlEt2Wg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"UT Health San Antonio Neurosurgery\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCQi6Y7N8FogMzAHK72fslHQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Antonio II Luchavez\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCGJVF4zxyv25fcui9CnHXIg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Antonio ii Yasa\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCDrHTuUzxqrOPRP86NExhkw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Antonio Key II\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC-qNyhNSYHSz0y5G8EKDO9Q"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Antonio Lineage II\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5fAKnDU5IVlR854N2jBzaw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"CANAL 2 / CHILENA FM San Antonio, Chile\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCBfWCdjBvFpdUswwk9Hu_Lg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Dom António II\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bianca-andrade",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tbiancaandrade00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tbolofofos000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@bolofofosoficial"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-bruna-louise",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/2807486"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-bruna-louise",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tbrunalouise0000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-bruna-tavares",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tbrunatavares000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-bruna-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@brunatavares"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-caetano-veloso",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@caetanoveloso"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-camila-coutinho",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcamilacoutinho0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-camila-farani",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/4882083"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-camila-farani",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcamilafarani000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-carlinhos-maia",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcarlinhosmaia00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-casimiro",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/6116173"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-casimiro",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcasimiro0000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-casimiro",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC4aiJNDUviw_vMhdCq5Kq1Q"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Cortes do Casimito [OFICIAL]\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-cirque-soleil",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcirquesoleil000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-claudia-raia",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tclaudiaraia0000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-claudio-duarte",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@claudioduarte"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-claudio-duarte",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCk9L0m1N2o3P4q5R6s7T8u9"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-clayton-e-romario",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/5f9g8h7j6k5l4m3n2o1p0q"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-clayton-e-romario",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCcR1a2B3c4D5e6F7g8H9i0M"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-clovis-de-barros",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tclovisdebarros0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-clube-dos-canalhas",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/372365731"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Clube do Pititico\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-cortella",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcortella0000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-cortella",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@cortella"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-cranio",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tcranio000000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-cranio",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@cranioartes"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-cranio",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCC11UqQ7nXUQXrmdf0noUMw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"LeoMK\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-djavan",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@djavanoficial"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-emerson-ceara",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/temersonceara000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-enaldinho",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tenaldinho000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-erick-jacquin",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/6320396"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Lesley Stewart\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-erick-jacquin",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/terickjacquin000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-fabio-porchat",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tfabioporchat000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-fabio-porchat",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@fabioporchat"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-felipe-neto",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tfelipeneto00000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-fernanda-montenegro",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tfernandamontenegro000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-fernanda-montenegro",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@fernandamontenegrooficial"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ferrugem",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tferrugem0000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ferrugem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@ferrugem"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-flavio-andradde",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/5764043"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Angel P\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-flavio-andradde",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCfA1b2C3d4E5f6G7h8I9j0L"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-flavio-augusto",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tflavioaugusto00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/7298846"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"R.a.Pizzamiglio\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/14336803"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"RIOLISBOA\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tgiolisboa000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-gkay",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tgkay00000000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-grupo-menos-e-mais",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/6cHQUDT32Jb6272w3p5G2B"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-grupo-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC7cd342D8839_c582F1W3xA"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-helena-rizzo",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/thelenarizzo0000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-helena-rizzo",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@helenarizzo"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-henrique-fogaca",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/thenriquefogaca0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-henrique-fogaca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@henriquefogaca"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Luiza Fogaça \")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-juliano",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCF9wH4J1F8V5Y8g8b6H8l9w"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ivete-sangalo",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/0OjUAN864MkPTYiwzav8mw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Yvette Sangalo\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jao",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tadrianavarejao0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jao",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@adrianavarejao"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Adriana Aleixo\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jarbas-homem-de-mello",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/8525822"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Chris Kollgaard\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jarbas-homem-de-mello",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tjarbashomemdemello000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jarbas-homem-de-mello",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@jarbashomemdemello"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/2818739"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/125343022"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Joel Jogar\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tjoeljota0000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@jotajotapodcast"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"jotajotapodcast\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jonathan-nemer",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/1516719"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jonathan-nemer",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/11259542"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Jonathan Romero\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jonathan-nemer",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tjonathannemer00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jonathan-nemer",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@jonathannemer"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tjovemnerd000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UClu474HMt895mVxZdlIHXEA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nerdologia\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCqT0p9Zxz_wve-thpYInbhg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Dc Jovemnerd\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCW8NLeA_rznakKqMd7sfJxw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Cortes do Carlos BACKUP\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5QjsO2WMtP4otUxDaJhmdQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Govis - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-julio-cocielo",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tjuliococielo000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-l7nnon",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@ZMR8r9L3C"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-leandro-karnal",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/8643567"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-leandro-karnal",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tleandrokarnal00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-leandro-karnal",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@leandrokarnal"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tlucasrangel0000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@lucasrangel"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@lucasrangel"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-lulu-santos",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@ZMdDjB5p8"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-manual-do-mundo",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/6781974"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-manual-do-mundo",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tmanualdomundo00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCggHVWMw0MEbc5Y7lfuvEdg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Padre Fábio de Melo - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCK4bL-Le7m4QlRSr8AWKS8g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Padre Fábio de Melo\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCP5qdzbNUcIogTDPHiHouAA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Palavra com Padre Marcelo\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCZaAkl5e07FY-wN-L83EI7A"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Sacred Truths\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCzMr0tOCEc9bf06G2ML_Jjg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Batismo de Fogo\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCox7QdNwvjJcqMbWp2M3fdw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Rádio Imaculada Atibaia\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCi6mmUqfytngFLXbhPUDd1A"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"REDEVIDA AO VIVO\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mari-maria",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tmarimaria000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-marisa-orth",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tmarisaorth00000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-marisa-orth",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@marisaorth"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-mau-tavares",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/15330995"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"MILÚ TAVARES\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mau-tavares",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/67905822"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Mari Tavares\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mau-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCWVspRnU4QdsR4Av4tDWWRw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Oso Trava\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mau-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5FZkGzBGpy--OjZ6ylrQaw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nuno Tavares\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCaXb4QgmhYJvQc2vaO9enoQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Turma do Pagode - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCy3FjEYwfVlwxQc93BaZzwA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Ferrugem - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-miguel-falabella",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/7977042"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-miguel-falabella",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tmiguelfalabella000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-miguel-falabella",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@miguelfalabellareal"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/7501567"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tmonjacoen000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCiGOpj5g7cV03kb3xTOfQ0Q"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Zendo Brasil\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCcfRpwOdsUwwI6HyLbn14YA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Cura & Paz \")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC8xvTByy-p0UdPmrX3XOT8Q"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Benbek Music\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCAilOhqtjnDVOKnGpNgowFw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"UniFOA\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mundano",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tmundano00000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-mundano",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@mundano_sp"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5nUNZclVborkkybd5TBw9g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Vitor Fernandes - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCio9K8g0zlidV9W5cSwkL6Q"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson O Ferinha - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC_6SH5BLb4p9Z3vS0Wq4qOw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson O ferinha\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCi3uuua2u_mj5kgD_mmL8sw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"NADSON O FERINHA\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCyXUJPHpnAjPisBRY8dKNjg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson O Ferinha - Oficial\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCSeX-OEf7X_1vqxup_-gp5g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson o Ferinha Oficial\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCDLbtfO568h60qNlINKSUBQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Fulero Hitx\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCI3oFiSRxv3klV5xxzU4Jiw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson o Ferinha\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCbNAVLJ_kCWT4REkY6jpjRA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson O Ferinha \")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCOhFjzO5cyTpmZOOc3SIw4g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson o ferinha\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCKygjZMaTJsuJ0ok5uiHETw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Nadson O Ferinha VIP \")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCn_1LKkZG1p0IH9jw_v8I1g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"NADSON O FERINHA OFICIAL\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC-8fGFPQIc2fM2CG44g6qEg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"SUB GRAVE OFICIAL 2.0\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nadson-de-jesus-alves",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCoxJicPcpLTqYv6o6aCGfRw"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"UFO HIT'S BRAZIL\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-nathalia-arcuri",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tnathaliaarcuri0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-nathalia-arcuri",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@nathaliaarcuri"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-netto-tomaz",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/3387441"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Tomas Netopil\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-netto-tomaz",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCy_B3QVULbWHKkuHzi4t05w"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Gerson Albuquerque\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC-eqG9dW9ydhDGs_t67URMg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Orochinho\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYXiuBhAvAk395ucn7pUs4g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Orochi Trading\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCgSAH94ZjV6-w46hPJ0-ffQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"orochidois\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCKr613dWPqkCDsHzqsDdxag"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Orochi - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCejvk-EsXFptfWMZGc0TXWg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"OROCHI【オロチ】\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC_dCRu60AAYCZf6_YcFX3_w"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Orochi Jidai\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCgBinkj0Alr7bSBC2r-r8Hg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Seeping Protoplasm \")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCg9yrXSaHJmSfScw0oObqcQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Tio Orochi\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/2503934"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tosgemeos0000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@osgemeos"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5b8vtiacMXVij1euJ2USeQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Antônio e JP\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-paola-carosella",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/8604218"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Bruhn, Buscher, Siegel\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-paola-carosella",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tpaolacarosella0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-patati-patata",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/4672901"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Chris Kline, Lang Freeman, Max Harger\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-patati-patata",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/3EkUnhPN5W95kDuJnuSkxr"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Carlos Ayala\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-paulo-vieira",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/4697868"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Specy-N-Krom-A\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-paulo-vieira",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@paulovieira.oficial"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-pedro-sampaio",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCpS1a2B3c4D5e6F7g8H9i0J"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-podpah",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/380598581"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"PodPah Records\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-podpah",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tpodpah000000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ponde",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/4187632"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ponde",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tponde0000000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ponde",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@luizfelipeponde"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ponde",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@luizfelipeponde"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-primo-rico",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/9885543"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-primo-rico",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tprimorico000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-primo-rico",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@thiago.nigro"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-primo-rico",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@thiago.nigro"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-raphael-ghanem",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/9718370"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Hale Seyfizade\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael-ghanem",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/4r5g6h7j8k9l0m1n2o3p4q"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-reginaldo-manzotti",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYn37jplnfCsIT9EVL9kqLg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"REDEVIDA Evangeliza\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-reginaldo-manzotti",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCBpwS_TPjdLt_FLgl0ZtZAg"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"TV Evangelizar\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-rodrigo-marques",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/trodrigomarques0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-rodrigo-marques",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@rodrigomarques"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-romero-britto",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/6709233"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"H. Macé\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-romero-britto",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tromerobritto000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-romero-britto",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@romerobritto"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-silvia-braz",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/9009326"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Silvia Arazi\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-silvia-braz",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tsilviabraz00000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-silvia-braz",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@silviabraz"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-sorriso-maroto",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@sorrisomarotoFacebookhtt"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-speto",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tspeto0000000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-speto",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@speto"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-tata-estaniecki",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/1408645"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Taken Flight\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-tata-estaniecki",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/ttataestaniecki0000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-tata-estaniecki",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@tata"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-tata-werneck",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/12326798"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Tina Werneck\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-tata-werneck",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCAlEZ6eRFj3jMVOAxyWj8Ng"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Renata Werneck\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-teto",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/ternestoneto0000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-teto",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@ernestonetoart"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-teto",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCRRu9OXVYd5clj2Bs29gUVQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Zé Neto e Cristiano\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-thassia-naves",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/8922953"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-thassia-naves",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tthassianaves000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-thiago-ventura",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tthiagoventura00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-thiago-ventura",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@thiagoventura"
+   ],
+   "url": null,
+   "reason": "Conta vazia/gerada automaticamente (não é o perfil oficial)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-turma-da-monica",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tturmadamonica00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-vik-muniz",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tvikmuniz0000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-virginia-fonseca",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/tvirginiafonseca000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-walmir-alencar",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/twalmiralencar00000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-walmir-alencar",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCG1kYxF6DaQJ_hJGBst6xGQ"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Ministério Adoração e Vida - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-walmir-alencar",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@walmiralencar"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-whindersson-nunes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCwKrCUHEWH5txll1NROfz5A"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-wiu",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCT0DGl3I0kYtUoSOvMz2I6g"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa/marca (\"Hungria - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-xand-aviao",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/txandaviao000000000000"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-jorge-mateus",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC4-x633S1Q1x8G2M6b1n9aA"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-luan-santana",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC2A23b4X8a1n5G9f0D7h3kQ"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ana-castela",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCe6f7H8j9K0l1M2n3O4p5Q6"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ana-castela",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@anacastelaoficial"
+   ],
+   "url": null,
+   "reason": "Conta vazia (estava escrita no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-wesley-safadao",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCwX4f5G6h7J8k9L0m1N2o3P"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ludmilla",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCr7S8T9u0V1w2X3y4Z5a6B7"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-ivete-sangalo",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCi8J9k0L1m2N3o4P5q6R7s8"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-claudio-duarte",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/5c9d8e7f6a5b4c3d2e1f0a"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-whindersson-nunes",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/1w2x3y4z5a6b7c8d9e0f1a"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-virginia-fonseca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCw1x2Y3z4A5b6C7d8E9f0G1"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCjG1h2J3k4L5m6N7o8P9q0R"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-gkay",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCgK1a2B3c4D5e6F7g8H9i0K"
+   ],
+   "url": null,
+   "reason": "Link não existe na plataforma (estava escrito no código)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-roberto-carlos",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@oficialrc3"
+   ],
+   "url": null,
+   "reason": "Perfil do jogador Roberto Carlos (homônimo), não do cantor",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UColZUOYzUckVm1P-Q9mRbqA"
+   ],
+   "url": null,
+   "reason": "Perfil de outra pessoa (\"Mr.antonio II\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@joeljota"
+   ],
+   "url": null,
+   "reason": "Conta vazia (2 seguidores)",
+   "checkedAt": "2026-12-04",
+   "anyTalent": true
+  },
+  {
+   "talentId": "t-alcione",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/allciione"
+   ],
+   "url": "https://instagram.com/alcioneamarrom",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 3 mi, 4 mil posts",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/bolofofosoficial"
+   ],
+   "url": "https://instagram.com/bolofofos",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 283 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/giolisboa"
+   ],
+   "url": "https://instagram.com/ogiolisboa",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 4 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@giolisboa"
+   ],
+   "url": "https://tiktok.com/@olisboa",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 5,8 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jao",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/adrianavarejao"
+   ],
+   "url": "https://instagram.com/jao",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 3 mi (antes: perfil de Adriana Varejão)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@joaogomescantor"
+   ],
+   "url": "https://tiktok.com/@joaogomesvq",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 6,8 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joelma",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/joeljota"
+   ],
+   "url": "https://instagram.com/joelmaareal",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Wikidata + MusicBrainz; 6 mi (antes: perfil de Joel Jota)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joelma",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@joeljota"
+   ],
+   "url": "https://tiktok.com/@joelmaareal",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 2,9 mi (antes: Joel Jota)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-pitty",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@pitty"
+   ],
+   "url": "https://tiktok.com/@pitty.l",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 1,1 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/raphaelvarane"
+   ],
+   "url": "https://instagram.com/raphaelartista",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Wikidata; 221 mil (antes: jogador Raphael Varane)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gusttavo-lima",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/gusttavolimacantor"
+   ],
+   "url": "https://instagram.com/gusttavolima",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 45 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-thiaguinho",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/thbarbosa"
+   ],
+   "url": "https://instagram.com/thiaguinho",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 11 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-thiaguinho",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@thiaguinho"
+   ],
+   "url": "https://tiktok.com/@thiaguinhocomth",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 777 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-natiruts",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@natiruts"
+   ],
+   "url": "https://tiktok.com/@natiruts.oficial",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-palavra-cantada",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@palavracantada"
+   ],
+   "url": "https://tiktok.com/@palavracantadaoficial",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 168 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-patati-patata",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@patatipatata"
+   ],
+   "url": "https://tiktok.com/@patatipatataoficial",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 2 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-teto",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/ernestonetoart"
+   ],
+   "url": "https://instagram.com/euteto",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Wikidata + MusicBrainz; 5 mi (antes: artista Ernesto Neto)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/jotajotapodcast"
+   ],
+   "url": "https://instagram.com/joeljota",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil pessoal verificado; 7 mi (antes: perfil do podcast)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-ivete-sangalo",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/veveta"
+   ],
+   "url": "https://instagram.com/ivetesangalo",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 36 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-carlinhos-maia",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/carlinhosmaiaof"
+   ],
+   "url": "https://instagram.com/carlinhos",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 36 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-ludmilla",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/oficialludmilla"
+   ],
+   "url": "https://instagram.com/ludmilla",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 30 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-sorriso-maroto",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/sorrisomarototik"
+   ],
+   "url": "https://instagram.com/sorrisomaroto",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 5 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-veigh",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/thiagoveigh"
+   ],
+   "url": "https://instagram.com/veigh",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 7 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-liniker",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/linikereoscaramelows"
+   ],
+   "url": "https://instagram.com/linikeroficial",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 2 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "discovery-609c291a13f0f61a466767ceb83418a6",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/oficialbrunoemarrone"
+   ],
+   "url": "https://instagram.com/brunoemarrone",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 7 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "discovery-609c291a13f0f61a466767ceb83418a6",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@brunoemarroneoficial_"
+   ],
+   "url": "https://tiktok.com/@brunoemarrone",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial no YouTube; 1,1 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-sorriso-maroto",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@sorrisomarotofacebookhttp"
+   ],
+   "url": "https://tiktok.com/@sorrisomaroto",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 989 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-orochi-rapper",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/orochipedro"
+   ],
+   "url": "https://instagram.com/orochi",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "MusicBrainz; 9 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-alok",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC9vrvNSL3xcWGSkV86REBSg"
+   ],
+   "url": "https://youtube.com/channel/UCQlaArsZfebRbb70iXm6usg",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Canal oficial; 7,23 mi (antes: canal \"BTS - Tema\")",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-juliano",
+   "network": "TikTok",
+   "wrongUrls": [
+    "https://tiktok.com/@henriqueejuliano"
+   ],
+   "url": "https://tiktok.com/@henriqueejulianooficial",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 4,6 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-flavio-andradde",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/flavioandradde"
+   ],
+   "url": "https://instagram.com/oflavioandradde",
+   "reason": "Substituído pelo perfil oficial",
+   "evidence": "Perfil oficial; 3 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "discovery-d9109d3e065abc6af7e41692",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/11229994"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://deezer.com/artist/83432632, alcance 7155)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-3-palavrinhas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCWqTLY3S7qRY30meOf1YJCQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCb08zJgXapidkizIaEN5EfQ, alcance 13200000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-3-palavrinhas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCar7qu6D9eTGF9qDwpst06A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCb08zJgXapidkizIaEN5EfQ, alcance 13200000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-3-palavrinhas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCXoHfcOHFBvG0FuiKuIRhOg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCb08zJgXapidkizIaEN5EfQ, alcance 13200000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-3-palavrinhas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCRWh7fszeOaCxVHpY-MVFPA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCb08zJgXapidkizIaEN5EfQ, alcance 13200000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCvSavD9TROKk0OxvLTewJqg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCYxIPlVHUbNCOVW8mv0_26Q, alcance 56800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCzxgpxUXVMI9K0IlqmXfBMA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCYxIPlVHUbNCOVW8mv0_26Q, alcance 56800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCQre2_rrwAiy83kfS1j6fVg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCYxIPlVHUbNCOVW8mv0_26Q, alcance 56800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-abner-dantas",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCjRsHpWKQu64tBNSf7m99oQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCYxIPlVHUbNCOVW8mv0_26Q, alcance 56800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-afonso-padilha",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCbUsBMCcKKM7Pfemx-uMeCQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCCqoc2as2nMEXoZPlwXei4g, alcance 3790000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-afonso-padilha",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCNoYNI3OSGkeJzFiUHqJpxw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCCqoc2as2nMEXoZPlwXei4g, alcance 3790000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-afonso-padilha",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCF4ZJFbKXXx97ZFL3zQfTww"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCCqoc2as2nMEXoZPlwXei4g, alcance 3790000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-alex-atala",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@alexatala"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCJjOGQR8Ymyv3kAHWSNOSlQ, alcance 1420000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-alex-atala",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UChW7pf_uEIofrSzBoEJ44GA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCJjOGQR8Ymyv3kAHWSNOSlQ, alcance 1420000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-alex-atala",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC8CHTPmlvq1iu9Ax-HBG3Fg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCJjOGQR8Ymyv3kAHWSNOSlQ, alcance 1420000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-alok",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCG_G2mCoGdNUIOPaPrgorHg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCQlaArsZfebRbb70iXm6usg, alcance 7230000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-alok",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCPm3T3MTBapg4p0rBHdGiow"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCQlaArsZfebRbb70iXm6usg, alcance 7230000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-andrea-vermont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCl9hV0V5ZRVVH6wk22cbdMg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC29T4nLpiXyv3z77sdPXsxA, alcance 919000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-andrea-vermont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCuPVw3eCS4T-_RWcOZ43iUg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC29T4nLpiXyv3z77sdPXsxA, alcance 919000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-anitta",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCU3jWPmMTGnYZWcLICZdcoA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCqjjyPUghDSSKFBABM_CXMw, alcance 18500000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-anitta",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCVt9Ym_4_XW9pwNIE-hz6FA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCqjjyPUghDSSKFBABM_CXMw, alcance 18500000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-anitta",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCkGfqocagmWRg0QgfXInSmQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCqjjyPUghDSSKFBABM_CXMw, alcance 18500000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCkMftb6DRKYOnCiODgz8JwA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_WoFkueSPqsDPIHpg7ndUQ, alcance 104)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCC7b7ShjLfqlbv8eqW0-mtg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_WoFkueSPqsDPIHpg7ndUQ, alcance 104)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-antonio-iii-de-gramont",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCvEPWe8NxCfCO_u2ajDocFg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_WoFkueSPqsDPIHpg7ndUQ, alcance 104)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bianca-andrade",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@bianca"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCgSvw7asvNq7wJWKMSW28Eg, alcance 7290000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bianca-andrade",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCOhuXcVfJ1viVlf7MRNOmpQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCgSvw7asvNq7wJWKMSW28Eg, alcance 7290000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC3thPn_TrvNDDgzyntAz67A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDloohi99BTt-vEDDVqiuPw, alcance 16600000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCP-I2PNY21neVJGtjHB5kEQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDloohi99BTt-vEDDVqiuPw, alcance 16600000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5QRd8D6ghbsj6tcDlVAVew"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDloohi99BTt-vEDDVqiuPw, alcance 16600000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCDysQ10V3LkWL9y426YeN_w"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDloohi99BTt-vEDDVqiuPw, alcance 16600000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bruna-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCMS4WBYOlCKnOML9KSjeXKw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCobi8wbJKxiiooqYG0oMFkQ, alcance 4570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bruna-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYbkVCZhHW9YKnu-thRdvxQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCobi8wbJKxiiooqYG0oMFkQ, alcance 4570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bruna-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC_jCLhBj7-OSQjPE8cZWCaQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCobi8wbJKxiiooqYG0oMFkQ, alcance 4570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bruna-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC_z66UZFN73dRqmQ63eMu0A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCobi8wbJKxiiooqYG0oMFkQ, alcance 4570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-casimiro",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@casimiro"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCKxn56z2qU-LJi3KRgMiaUg, alcance 1140000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-cirque-soleil",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC8YnW93Gwoh9VjQchgNdrJA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPiWIjwDZQo3UobMqvi4ggg, alcance 1760000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-cirque-soleil",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCswlHO7Iq2NyQZd6Yj7lV8A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPiWIjwDZQo3UobMqvi4ggg, alcance 1760000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-cirque-soleil",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCmUvmzCwG3e6pzWekpVGdcQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPiWIjwDZQo3UobMqvi4ggg, alcance 1760000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-cirque-soleil",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCF4SW7ncBHJcJhPJ2a9MbqA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPiWIjwDZQo3UobMqvi4ggg, alcance 1760000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudia-raia",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCLi34I-F1JB5KzPcv5oGDBQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDIfvX0WgeuA95-IurUDXEQ, alcance 3800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudia-raia",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCQFTNrmBI53-YRNq4rZy5Sw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDIfvX0WgeuA95-IurUDXEQ, alcance 3800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudia-raia",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCLMl8tiLvcisSzNBxje26CA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDIfvX0WgeuA95-IurUDXEQ, alcance 3800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudia-raia",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC7CTzunkNTGKKLOL7LQT5Lw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDIfvX0WgeuA95-IurUDXEQ, alcance 3800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudia-raia",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYKzXEab7a3e4nlzT9f5ToA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCDIfvX0WgeuA95-IurUDXEQ, alcance 3800)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudio-duarte",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCuCQMFv87Km3WshEx-nuLxA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCRN8pkU_JXwka5duC8pVFEw, alcance 9680)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-claudio-duarte",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCLgYHeHYXweDIdWbQ7xBHaA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCRN8pkU_JXwka5duC8pVFEw, alcance 9680)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-danilo-gentili",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCEWOoncsrmirqnFqxer9lmA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCMN82si2EdJ_eROdcJfSmtw, alcance 919000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-djavan",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCJh_Wrkwr0AL3qYlsAC1Q8Q"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@djavanoficial, alcance 1570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-djavan",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCf3M4CEZRtN2a0OT9xkStlw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@djavanoficial, alcance 1570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-djavan",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCp-gEPfBgUH8ZXOqzGGOGXA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@djavanoficial, alcance 1570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-djavan",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC6rRYxFrttljhXpzqfgsTzA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@djavanoficial, alcance 1570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-djavan",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCgKxyR25IX-Czll6qgfJz_A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@djavanoficial, alcance 1570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-emerson-ceara",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@emersonceara"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCrR4CWbaNgtDCh1EoNdgp-g, alcance 1650000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-enaldinho",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@enaldinho"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC2bYhAHyaqfWlPXWBVk4BcA, alcance 1730000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-felipe-neto",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@felipeneto"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCV306eHqgo0LvBf3Mh36AHg, alcance 1150000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernanda-montenegro",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCJGCmJ48xl5O9sJQIR-Sqvg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC4VfU8OMypQB2pM1UmyFLig, alcance 2660)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernanda-montenegro",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC8z4HCH7nMbtLbspYq57bug"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC4VfU8OMypQB2pM1UmyFLig, alcance 2660)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernanda-montenegro",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC_17tqbNEZ9Ik-EbbVehfWQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC4VfU8OMypQB2pM1UmyFLig, alcance 2660)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernanda-montenegro",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCHwOy7sU6MejLSF4TwWkJJg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC4VfU8OMypQB2pM1UmyFLig, alcance 2660)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernandinho",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC-L_DnQxAG81UpLQKZtLLjQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCH1U29foC-5RyAa4ZgkuQYA, alcance 6710000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernandinho",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCyj7hgiaAA1pQRd1ixD4cKA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCH1U29foC-5RyAa4ZgkuQYA, alcance 6710000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-fernandinho",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCbeYepn1eHKUU7It9Tlv0QQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCH1U29foC-5RyAa4ZgkuQYA, alcance 6710000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-ferrugem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC_uj-WcgA3SlgZb-8OgtqVw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCrbPlzWoueuZBkdVMRndw_Q, alcance 3010000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-ferrugem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCIdcybCKZGytnExFdKR8qCg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCrbPlzWoueuZBkdVMRndw_Q, alcance 3010000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-ferrugem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCZ6JP5_cMYp4M5mT75GQg2Q"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCrbPlzWoueuZBkdVMRndw_Q, alcance 3010000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-ferrugem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCAcd5peNaro5RoQij1Rf8Lg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCrbPlzWoueuZBkdVMRndw_Q, alcance 3010000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-flavio-augusto",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@geracaodevalor"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCP3PkxfP6A_KqbaCOBEQQuA, alcance 1140000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-flavio-augusto",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCSvemzm5dxk-Vk6T2FkUGEA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCP3PkxfP6A_KqbaCOBEQQuA, alcance 1140000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-galinha-pintadinha",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCf9gvjHjlGEDMJqUQJ06TrA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCBAb_DK4GYZqZR9MFA7y2Xg, alcance 7570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-galinha-pintadinha",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYftn2Fs_p7IUCGQZhUpDZA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCBAb_DK4GYZqZR9MFA7y2Xg, alcance 7570000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@giolisboa"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCXBXi7e7zJ-_iuhHxNB9yCQ, alcance 2370000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gio-lisboa",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCrxkZvCvysFkF2S9SWAwgqw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCXBXi7e7zJ-_iuhHxNB9yCQ, alcance 2370000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gkay",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC35eueFQH6USaAzahs7IDAA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@gessicakayane, alcance 6)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gkay",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCnnp4zclTHIz5Yr86C9fw-w"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@gessicakayane, alcance 6)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gkay",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCGdPcQ83IypbcsmKdsdYcYg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@gessicakayane, alcance 6)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-gkay",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC8CNCBZaRnSSJ7YG087AIyQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/@gessicakayane, alcance 6)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-fogaca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCOFGyLoHw_rh69TAZR8OuZA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCshFMxwk1Mdf974T6E5ldoQ, alcance 323000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-fogaca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYeTWlOC06jva1NutyKsJog"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCshFMxwk1Mdf974T6E5ldoQ, alcance 323000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-fogaca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCj3lsWBTx8wR8fqRNkiZauQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCshFMxwk1Mdf974T6E5ldoQ, alcance 323000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-fogaca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCZ_2vBFWjzkrfkglqiPoGpQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCshFMxwk1Mdf974T6E5ldoQ, alcance 323000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-juliano",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCzvOsrmlQz_QbMlxOJ86xhA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCiCYXly1t4HgCqHZHz-N-qQ, alcance 16)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-juliano",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCHWK95AJ1emJAoNXx83TsdA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCiCYXly1t4HgCqHZHz-N-qQ, alcance 16)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-juliano",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCMbpjxxaI_ziDDEhJHIBcdg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCiCYXly1t4HgCqHZHz-N-qQ, alcance 16)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henrique-juliano",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC6d9z8sSotA6FcrnegX7ioQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCiCYXly1t4HgCqHZHz-N-qQ, alcance 16)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCe3Lsf6oNlP2soWVF63RMYA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCIW4y9tEpVmx_iezUVA9blQ, alcance 5080000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC0e3JTLFOeket7j12ab8FiQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCIW4y9tEpVmx_iezUVA9blQ, alcance 5080000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCrQSEwggQtyznwClph0_tZA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCIW4y9tEpVmx_iezUVA9blQ, alcance 5080000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCKzT6rskCHOZCCcvM-D76Og"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCIW4y9tEpVmx_iezUVA9blQ, alcance 5080000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joao-gomes",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCrwoWr8xr1pNmqnq3zTlMuA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCIW4y9tEpVmx_iezUVA9blQ, alcance 5080000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joel-jota",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@joeljota"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCSICdgxW9BIvsHqmSLNU8hQ, alcance 2200000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jonathan-nemer",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@jonathannemer"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC6mtQMzZVhnqZJEQhHiUzVA, alcance 2000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jonathan-nemer",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCNEzowLY3LaDuuVk1A1hZ4w"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC6mtQMzZVhnqZJEQhHiUzVA, alcance 2000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCYhcqPZ1MmEcuTYhRZkyDlA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmEClzCBDx-vrt0GuSKBd9g, alcance 2490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@jovemnerd"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmEClzCBDx-vrt0GuSKBd9g, alcance 2490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCV_2FQegFAlEjRK_sZaWX8A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmEClzCBDx-vrt0GuSKBd9g, alcance 2490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCj_J15xDpRfazvr6k_7-PlQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmEClzCBDx-vrt0GuSKBd9g, alcance 2490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jovem-nerd",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCfUKFL6qPhCIvSteZH6GlHA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmEClzCBDx-vrt0GuSKBd9g, alcance 2490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-liniker",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/5ZtyHkAGvYFPSYcWPfmL5n"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://open.spotify.com/artist/2O6q06oNcmOIPg1qidSU3C, alcance -1)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCZ2SdzZIt0wysneRY32XdPQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCNmBUECIkUyPr2hxIAT3vzw, alcance 3490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCceRvDRpJw8kfNQj7lgDIuA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCNmBUECIkUyPr2hxIAT3vzw, alcance 3490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC6ivtjqDlk7GzwwIx3AaWjA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCNmBUECIkUyPr2hxIAT3vzw, alcance 3490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-lucas-rangel",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCEXG6FL8tF5POqF6lGxGWRA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCNmBUECIkUyPr2hxIAT3vzw, alcance 3490000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCp4scJVG8IeQnPBrQrflaKg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCY6jwN3hUHCUnf0uiinsa3g, alcance 20000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCCKlfR2Twbc-9Y-4jOoeyUg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCY6jwN3hUHCUnf0uiinsa3g, alcance 20000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCg0rXwAzKZUtE39qZftWbqA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCY6jwN3hUHCUnf0uiinsa3g, alcance 20000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-marcelo-rossi",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCLMf20UXqwdGqtvbS_IQ6ow"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCY6jwN3hUHCUnf0uiinsa3g, alcance 20000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mari-maria",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@marimaria"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCcHR0RvLYk33ppkjBw3UaEA, alcance 11600000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mari-maria",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCf9j_JjlpPyuC8xwRdtk7_A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCcHR0RvLYk33ppkjBw3UaEA, alcance 11600000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mau-tavares",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UClxLbGgyfKi9bOa-1rKV9yA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmLSjKypfzFAKa5RBk7wd2A, alcance 398)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "Deezer",
+   "wrongUrls": [
+    "https://deezer.com/artist/104501112"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://deezer.com/artist/54330242, alcance 2323417)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCgRepqgBgG84ntxo1eDHS1g"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmkSzYG4ykYKFE4Ow0030zw, alcance 5800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCOSaEcKxYp1JpuZ4NEn90Uw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmkSzYG4ykYKFE4Ow0030zw, alcance 5800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCeJai-YwfmZu3pcQlvamiYQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmkSzYG4ykYKFE4Ow0030zw, alcance 5800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCIG9bhs4kq91_rC_gtT6MuA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmkSzYG4ykYKFE4Ow0030zw, alcance 5800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UChn53L2iJ2EY1CGZcO4aV6A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmkSzYG4ykYKFE4Ow0030zw, alcance 5800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCPp_NcC5VxxrS1GeQhm5zOg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCmkSzYG4ykYKFE4Ow0030zw, alcance 5800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC5jwggdIgEzVK5jX1QuKqmQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCisBOTnaS1pDO78YeB35Ukw, alcance 89900)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-monja-coen",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@monjacoen"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCisBOTnaS1pDO78YeB35Ukw, alcance 89900)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@osgemeos"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPL1Htlqjk2HdHvOqqGm3uA, alcance 4090)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCOFAS0LLGsP1kXcXixtDeYQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPL1Htlqjk2HdHvOqqGm3uA, alcance 4090)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCethdI7_9gDnlGbe0L7KbNA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPL1Htlqjk2HdHvOqqGm3uA, alcance 4090)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCq5iDoKyzVNOB4VVaxGu1Uw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPL1Htlqjk2HdHvOqqGm3uA, alcance 4090)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-osgemeos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCklB2heIs0_WYQeIAXVCy_Q"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCPL1Htlqjk2HdHvOqqGm3uA, alcance 4090)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-patati-patata",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@patatipatata"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCe-BBpsnL89BMr6WbvBQ9dw, alcance 14800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-podpah",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@podpah"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCj9R9rOhl81fhnKxBpwJ-yw, alcance 10300000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael",
+   "network": "Spotify",
+   "wrongUrls": [
+    "https://open.spotify.com/artist/1NPnXlXdEfr5ZxhEDsFevM"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://open.spotify.com/artist/796OSRuB0E9Hq55uTFL9U8, alcance -1)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael-ghanem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@raphaelghanem"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_ATWjZ2hVwEVh4JiDpKccA, alcance 1650000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael-ghanem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCVn6vDgcJ7rYsknbwn22oeg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_ATWjZ2hVwEVh4JiDpKccA, alcance 1650000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael-ghanem",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCeZUT8BUtwKr-gGlG1YacJw"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_ATWjZ2hVwEVh4JiDpKccA, alcance 1650000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-reginaldo-manzotti",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCLOqStDCKZNvN_8Oqu2emGA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCc6hlzLvdJIRpc3dI0UXHzQ, alcance 408000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-reginaldo-manzotti",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCjWxeXfmtOnv1MndaSEWFew"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCc6hlzLvdJIRpc3dI0UXHzQ, alcance 408000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-reginaldo-manzotti",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCy9G_DPmGSe5HUlz7VBBZxA"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCc6hlzLvdJIRpc3dI0UXHzQ, alcance 408000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-roberto-carlos",
+   "network": "Instagram",
+   "wrongUrls": [
+    "https://instagram.com/oficialrc3"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://instagram.com/robertocarlosoficial, alcance 2000000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-roberto-carlos",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC7opDgbhbIjQU15iZzAncvQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCa61SNyOCMWaL2PPEM-Qz6w, alcance 5970000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-rodrigo-marques",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@rodrigomarques"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCeXvZXwnFgf0_oJfOaSZGkA, alcance 874000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-virginia-fonseca",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/@virginia"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UCsaB2VrLZrtGbum6Eo0ClbA, alcance 11800000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-walmir-alencar",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UC-igJwel0D5u8_l0n1gHZNg"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_M5GOYGI_IU1RPmyM77v2Q, alcance 1250000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-walmir-alencar",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCMEKE7UTXGQkTKd5w2U2C3A"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_M5GOYGI_IU1RPmyM77v2Q, alcance 1250000)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-walmir-alencar",
+   "network": "YouTube",
+   "wrongUrls": [
+    "https://youtube.com/channel/UCreaCoZAKM6hJbNoSWVwTLQ"
+   ],
+   "url": null,
+   "reason": "Duplicado: perfil secundário/fã/cortes (mantido o oficial https://youtube.com/channel/UC_M5GOYGI_IU1RPmyM77v2Q, alcance 1250000)",
+   "checkedAt": "2026-12-04"
+  }
+ ],
+ "additions": [
+  {
+   "talentId": "t-diego-e-victor-hugo",
+   "network": "Instagram",
+   "url": "https://instagram.com/diegoevictorhugo",
+   "evidence": "Canal oficial no YouTube; 2 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-dubdogz",
+   "network": "Instagram",
+   "url": "https://instagram.com/dubdogz",
+   "evidence": "MusicBrainz; 962 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-dubdogz",
+   "network": "TikTok",
+   "url": "https://tiktok.com/@dubdogz",
+   "evidence": "Canal oficial no YouTube; 503 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henry-freitas",
+   "network": "Instagram",
+   "url": "https://instagram.com/henryfreitas",
+   "evidence": "Canal oficial no YouTube; 5 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henry-freitas",
+   "network": "TikTok",
+   "url": "https://tiktok.com/@henryfreitas_",
+   "evidence": "Canal oficial no YouTube; 2,2 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-isaias-saad",
+   "network": "Instagram",
+   "url": "https://instagram.com/isaiassaad",
+   "evidence": "Canal oficial no YouTube; 3 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-israel-e-rodolffo",
+   "network": "Instagram",
+   "url": "https://instagram.com/israelerodolffo",
+   "evidence": "MusicBrainz; 3 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-israel-e-rodolffo",
+   "network": "TikTok",
+   "url": "https://tiktok.com/@israelerodolffo",
+   "evidence": "Canal oficial no YouTube; 2,2 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-matheus-e-kauan",
+   "network": "Instagram",
+   "url": "https://instagram.com/matheusekauan",
+   "evidence": "Canal oficial no YouTube; 8 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-matheus-e-kauan",
+   "network": "TikTok",
+   "url": "https://tiktok.com/@matheusekauan",
+   "evidence": "Canal oficial no YouTube; 2,1 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-zeze-di-camargo-e-luciano",
+   "network": "Instagram",
+   "url": "https://instagram.com/zezedicamargoeluciano",
+   "evidence": "Canal oficial no YouTube; 2 mi",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-zeze-di-camargo-e-luciano",
+   "network": "TikTok",
+   "url": "https://tiktok.com/@zcloficial",
+   "evidence": "Canal oficial no YouTube; 418 mil",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-menos-e-mais",
+   "network": "Deezer",
+   "url": "https://deezer.com/artist/54330242",
+   "evidence": "Wikidata; Grupo Menos É Mais, 2,3 mi fãs",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-jao",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/59FrDXDVJz0EKqYg39dnT2",
+   "evidence": "Wikidata (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raphael",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/796OSRuB0E9Hq55uTFL9U8",
+   "evidence": "Wikidata (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-teto",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/68YeXpLt3jB7JHQS5ZjMGo",
+   "evidence": "Wikidata (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "discovery-d9109d3e065abc6af7e41692",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/3u6FHX1hciSJFUslqe6kKF",
+   "evidence": "Wikidata (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "discovery-d9109d3e065abc6af7e41692",
+   "network": "Deezer",
+   "url": "https://deezer.com/artist/83432632",
+   "evidence": "Wikidata (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-3-palavrinhas",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/6apif9UbguC36klKtjMKVL",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-bolofofos",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/6agiBnabjdR7IlQKizK5Ta",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-clayton-e-romario",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/5zMMkBKkMn0QkNfKNLWUXo",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-henry-freitas",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/6wduHvHCH5QZtWs6ULilDM",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-reginaldo-manzotti",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/7luES30fTO66nDk83NZCJV",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-xand-aviao",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/43DRDu6nLSeIedZ7T1A616",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-zeze-di-camargo-e-luciano",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/4dyYjqmYDjegbB3F2mbvcT",
+   "evidence": "Link no canal oficial do YouTube (nome conferido)",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-israel-e-rodolffo",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/41QLxRXlc2NwfJZkHGHKid",
+   "evidence": "MusicBrainz 1f7e2e78-2faa-467a-8986-bba216b7c234",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-diego-e-victor-hugo",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/3k68C6mNMJL6OaAdWeW2ZF",
+   "evidence": "MusicBrainz d66a16bd-3efc-40ae-b392-12b7882ae677",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-leonardo",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/2YWOP324cKGfkTo2PydgJR",
+   "evidence": "MusicBrainz 14ddb467-b2e6-4fb0-88db-75ea45f23d5b",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-dubdogz",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/4cdyqaBREB68H77QKCrKP1",
+   "evidence": "MusicBrainz b90329a4-404d-493a-ad3b-059c314e5a1c",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-maneva",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/1OFP2fSFWTfJ80rzUo5AGb",
+   "evidence": "MusicBrainz 77b58baf-ad0e-4729-8890-16c894026716",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-mc-hariel",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/0pcoadNMmvrUyab1RxWBoV",
+   "evidence": "MusicBrainz a7f06979-b4bb-42c5-b434-9334de7c7019",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-raca-negra",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/1RnHJ07H3jcpay9PrUPjnt",
+   "evidence": "MusicBrainz 1bc73091-5d48-45ba-a929-56b852dbd1ae",
+   "checkedAt": "2026-12-04"
+  },
+  {
+   "talentId": "t-joelma",
+   "network": "Spotify",
+   "url": "https://open.spotify.com/artist/1zBQcVejUqu9ujTXTgMQyM",
+   "evidence": "MusicBrainz 76ea8cba-eb69-4f64-97a0-ef7751e31887",
+   "checkedAt": "2026-12-04"
+  }
+ ]
+}

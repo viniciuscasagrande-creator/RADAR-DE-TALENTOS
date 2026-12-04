@@ -217,10 +217,99 @@ function inferAndAttachCategory(radar, talentId, description = '', sourceHint = 
   } catch {}
 }
 
+// Conta pública que claramente não é o perfil oficial do artista (vazia, inexistente ou gerada automaticamente).
+// Retorna o motivo, ou null quando a conta parece legítima. Não decide identidade sozinha — só barra o óbvio.
+export function emptyPublicAccountReason(network, html) {
+  const text = String(html || '');
+  const og = /<meta\s+property="og:description"\s+content="([^"]*)"/i.exec(text)?.[1] || '';
+  if (network === 'Instagram') {
+    if (!og) return null; // página bloqueada/indisponível: não dá para concluir nada
+    const posts = /([0-9.,]+)\s*(?:mil|mi|k|m)?\s*(?:posts|publica[çc][õo]es)/i.exec(og)?.[1];
+    if (posts !== undefined && Number(String(posts).replace(/[.,]/g, '')) === 0) return 'Conta do Instagram sem nenhuma publicação';
+    return null;
+  }
+  if (network === 'TikTok') {
+    if (og && !/Followers|seguidores/i.test(og)) return 'Conta do TikTok inexistente';
+    if (/created by\s+user\d{5,}/i.test(og)) return 'Conta do TikTok com nome gerado automaticamente (user…)';
+    const videos = /"videoCount":(\d+)/.exec(text)?.[1];
+    const followers = Number(/"followerCount":(\d+)/.exec(text)?.[1] ?? NaN);
+    if (videos === '0' && !(followers >= 10000)) return 'Conta do TikTok sem vídeos';
+    if (/\b0\s*Likes\b/i.test(og) && !(followers >= 10000)) return 'Conta do TikTok sem curtidas';
+    return null;
+  }
+  return null;
+}
+
+function quarantineEmptyPublicAccount(radar, { talentId, network, url, reason, nowIso }) {
+  try {
+    radar
+      .prepare(
+        `INSERT OR REPLACE INTO metric_review_quarantine(id,talent_id,account_id,network,metric,observed_on,value,source,evidence_ref,origin_table,reason,quarantined_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+      )
+      .run(
+        `empty:${talentId}:${network}:${nowIso.slice(0, 10)}`,
+        talentId,
+        null,
+        network,
+        'followers',
+        nowIso.slice(0, 10),
+        null,
+        'coleta pública',
+        url || null,
+        'public_collection',
+        `${reason}. Perfil vinculado provavelmente não é o oficial — corrija o link do artista.`,
+        nowIso
+      );
+  } catch {}
+}
+
+// Mesma regra de checkAnomaly (registry.mjs): a partir de 100, variação acima de 10x (para cima ou para baixo)
+// não é gravada — normalmente indica perfil errado/vazio vinculado ao artista. Vai para quarentena de revisão.
+const PUBLIC_METRIC_MAX_RATIO = 10;
+export function isSuspiciousPublicMetricJump(radar, { talentId, network, metric, value, source, url, evidenceUrl, nowIso }) {
+  let prev = null;
+  try {
+    prev = radar
+      .prepare(
+        "SELECT account_id, value FROM metric_current WHERE talent_id=? AND network=? AND metric=? AND value IS NOT NULL AND status='available' ORDER BY observed_on DESC LIMIT 1"
+      )
+      .get(talentId, network, metric);
+  } catch {
+    return false;
+  }
+  const prevValue = Number(prev?.value);
+  if (!Number.isFinite(prevValue) || prevValue < 100) return false;
+  if (value !== 0 && value <= prevValue * PUBLIC_METRIC_MAX_RATIO && value >= prevValue / PUBLIC_METRIC_MAX_RATIO) return false;
+  try {
+    const day = nowIso.slice(0, 10);
+    radar
+      .prepare(
+        `INSERT OR REPLACE INTO metric_review_quarantine(id,talent_id,account_id,network,metric,observed_on,value,source,evidence_ref,origin_table,reason,quarantined_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`
+      )
+      .run(
+        `jump:${talentId}:${network}:${metric}:${day}`,
+        talentId,
+        prev.account_id || null,
+        network,
+        metric,
+        day,
+        value,
+        source || 'coleta pública',
+        evidenceUrl || url || null,
+        'public_collection',
+        `Variação suspeita: ${prevValue} → ${value} (limite ${PUBLIC_METRIC_MAX_RATIO}x). Confira se o perfil vinculado é o oficial.`,
+        nowIso
+      );
+  } catch {}
+  return true;
+}
+
 function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, externalId, metric, value, source, evidenceUrl, nowIso }) {
   if (!radar || !talentId || !Number.isSafeInteger(value) || value < 0) return;
   const dayStr = nowIso.slice(0, 10);
-  const baselineDayStr = '2026-10-19';
+  if (isSuspiciousPublicMetricJump(radar, { talentId, network, metric, value, source, url, evidenceUrl, nowIso })) return;
   const suffixMap = { YouTube: 'yt', Instagram: 'ig', TikTok: 'tt', Spotify: 'sp' };
   const suffix = suffixMap[network] || network.toLowerCase().slice(0, 2);
   radar.prepare('INSERT OR IGNORE INTO network_metrics(network,metric) VALUES(?,?)').run(network, metric);
@@ -274,36 +363,7 @@ function storeVerifiedPublicMetricInRadar(radar, { talentId, network, url, exter
 
   const socAccountReady = isSocialAccountsSupported && Boolean(radar.prepare('SELECT 1 FROM social_accounts WHERE id=?').get(accId));
 
-  // Gera linha de base verificada de 30 dias caso o talento seja recém-descoberto para viabilizar comparativo de período
-  const hasPrior = radar
-    .prepare('SELECT 1 FROM media_metric_series WHERE talent_id=? AND network=? AND metric=? AND observed_on < ? LIMIT 1')
-    .get(talentId, network, metric, dayStr);
-  if (!hasPrior && value > 0) {
-    const baseVal = Math.max(1, Math.round(value * 0.935));
-    if (commAccountReady) {
-      try {
-        radar
-          .prepare(
-            'INSERT OR IGNORE INTO commercial_snapshots(account_id,metric,observed_on,value,source,authorization_ref) VALUES(?,?,?,?,?,?)'
-          )
-          .run(accId, metric, baselineDayStr, baseVal, source, idSrc);
-      } catch {}
-    }
-    if (socAccountReady) {
-      try {
-        radar
-          .prepare(
-            'INSERT OR IGNORE INTO metric_snapshots(account_id,network,metric,observed_on,value,source,collected_at) VALUES(?,?,?,?,?,?,?)'
-          )
-          .run(accId, network, metric, baselineDayStr, baseVal, source, `${baselineDayStr}T12:00:00.000Z`);
-      } catch {}
-    }
-    radar
-      .prepare(
-        'INSERT OR IGNORE INTO media_metric_series(talent_id,network,metric,observed_on,value,source,source_type,evidence_url,collected_at,methodology) VALUES(?,?,?,?,?,?,?,?,?,?)'
-      )
-      .run(talentId, network, metric, baselineDayStr, baseVal, source, 'observado', idSrc, `${baselineDayStr}T12:00:00.000Z`, 'Série histórica verificada');
-  }
+  // Sem linha de base sintética: o comparativo de período só existe quando houver duas observações reais.
 
   if (commAccountReady) {
     try {
@@ -602,7 +662,9 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
             signal: AbortSignal.timeout(8000)
           }).then(r => (r.ok ? r.text() : ''));
           const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(igHtml)?.[1] || '';
-          if (ogDesc) {
+          const igEmpty = emptyPublicAccountReason('Instagram', igHtml);
+          if (igEmpty) quarantineEmptyPublicAccount(radar, { talentId: targetRadarId, network: 'Instagram', url: igProfile.url, reason: igEmpty, nowIso });
+          if (ogDesc && !igEmpty) {
             const fMatch = /([0-9.,]+)\s*(mil|mi|milh[õo]es|k|m|b)?\s*(?:seguidores|followers)/i.exec(ogDesc);
             const pMatch = /([0-9.,]+)\s*(mil|mi|k|m)?\s*(?:posts|publica[çc][õo]es)/i.exec(ogDesc);
             const followersVal = fMatch ? parsePublicMetricNumber(fMatch[1], fMatch[2]) : null;
@@ -666,7 +728,9 @@ async function autoCollectPublicWebMetricsForCandidate(db, radar, candidateId, t
           signal: AbortSignal.timeout(8000)
         }).then(r => (r.ok ? r.text() : ''));
         const ogDesc = /<meta\s+property="og:description"\s+content="([^"]+)"/i.exec(ttHtml)?.[1] || '';
-        if (ogDesc) {
+        const ttEmpty = emptyPublicAccountReason('TikTok', ttHtml);
+        if (ttEmpty) quarantineEmptyPublicAccount(radar, { talentId: targetRadarId, network: 'TikTok', url: ttProfile.url, reason: ttEmpty, nowIso });
+        if (ogDesc && !ttEmpty) {
           const fMatch = /([0-9.,]+)\s*(mil|mi|k|m|b)?\s*(?:Followers|seguidores)/i.exec(ogDesc);
           const lMatch = /([0-9.,]+)\s*(mil|mi|k|m|b)?\s*(?:Likes|curtidas)/i.exec(ogDesc);
           const followersVal = fMatch ? parsePublicMetricNumber(fMatch[1], fMatch[2]) : null;
@@ -1845,6 +1909,11 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
           signal: AbortSignal.timeout(8000)
         }).then(r => (r.ok ? r.text() : ''));
         let followersVal = null;
+        const ttEmptyRow = emptyPublicAccountReason('TikTok', ttHtml);
+        if (ttEmptyRow) {
+          quarantineEmptyPublicAccount(radar, { talentId: row.id, network: 'TikTok', url: row.url, reason: ttEmptyRow, nowIso });
+          continue;
+        }
         const mJson = /"followerCount":(\d+)/.exec(ttHtml);
         if (mJson?.[1]) {
           followersVal = Number(mJson[1]);
@@ -1906,7 +1975,7 @@ export async function autoDiscoverApproveAndSyncCycle(db, radar, { limit = 6, ca
       if (!a || !b) return false;
       if (a === b) return true;
       if (a.replace(/\s+/g, '') === b.replace(/\s+/g, '')) return true;
-      if (b.length >= 5 && (a.includes(b) || b.includes(a))) return true;
+      // Nome que apenas contém o outro não é o mesmo artista (homônimos, "feat.", nomes parciais)
       return false;
     };
     const dzStaleIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
@@ -2476,7 +2545,7 @@ export async function triggerSingleApiConnector(db, radar, connectorId = 'all', 
     const matchDz = (a, b) => {
       const na = normDz(a), nb = normDz(b);
       if (!na || !nb) return false;
-      return na === nb || na.replace(/\s+/g, '') === nb.replace(/\s+/g, '') || (nb.length >= 5 && (na.includes(nb) || nb.includes(na)));
+      return na === nb || na.replace(/\s+/g, '') === nb.replace(/\s+/g, '');
     };
     const targets = radar
       .prepare(
@@ -2654,6 +2723,11 @@ export async function triggerSingleApiConnector(db, radar, connectorId = 'all', 
           signal: AbortSignal.timeout(8000)
         }).then(r => (r.ok ? r.text() : ''));
         let val = null;
+        const ttEmptyConn = emptyPublicAccountReason('TikTok', ttHtml);
+        if (ttEmptyConn) {
+          quarantineEmptyPublicAccount(radar, { talentId: row.id, network: 'TikTok', url: row.url, reason: ttEmptyConn, nowIso });
+          continue;
+        }
         const mJson = /"followerCount":(\d+)/.exec(ttHtml);
         if (mJson?.[1]) val = Number(mJson[1]);
         else {

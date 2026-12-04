@@ -9,6 +9,7 @@ x-common: &common
   environment: &radar-env
     NODE_ENV: production
     RADAR_PERSISTENT_REQUIRED: "1"
+    RADAR_REQUIRE_SESSION: "1"
     RADAR_DATABASE_PATH: /app/data/radar.sqlite
     DISCOVERY_DB: /app/data/discovery.sqlite
     RADAR_DATA_DIR: /app/data

@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Radar de Talentos — Documentação Completa de Arquitetura, Produto e Evolução</title>
+<style>
+  :root {
+    --bg: #080512;
+    --surface: #120c24;
+    --surface-2: #191130;
+    --border: rgba(168, 85, 247, 0.28);
+    --border-strong: rgba(56, 189, 248, 0.45);
+    --text: #f3effc;
+    --muted: #b6a8d4;
+    --purple: #a855f7;
+    --cyan: #38bdf8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --pink: #ec4899;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+
+  .toc {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 22px 16px;
+    background: #0d081c;
+    border-right: 1px solid var(--border);
+  }
+  .toc-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .toc-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #7e22ce, #0284c7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    color: #fff;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .toc-brand strong { display: block; font-size: 13px; color: #fff; letter-spacing: .04em; }
+  .toc-brand small { display: block; font-size: 10.5px; color: var(--cyan); }
+  .toc nav a {
+    display: block;
+    padding: 7px 10px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background .15s, color .15s;
+  }
+  .toc nav a:hover { background: rgba(168, 85, 247, 0.16); color: #fff; }
+  .toc-meta {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .print-btn {
+    margin-top: 12px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--cyan);
+    border-radius: 9px;
+    background: linear-gradient(135deg, #7e22ce, #0284c7);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .print-btn:hover { filter: brightness(1.1); }
+
+  main {
+    max-width: 1080px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 28px 34px 56px;
+  }
+
+  /* Cover / Hero */
+  .cover {
+    background: linear-gradient(135deg, #1b0b38 0%, #0e1633 55%, #0c2638 100%);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 18px;
+    padding: 32px 34px;
+    margin-bottom: 26px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover-eyebrow {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #bae6fd;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+  .cover h1 {
+    margin: 12px 0 8px;
+    font-size: 30px;
+    line-height: 1.18;
+    color: #fff;
+  }
+  .cover p.lead {
+    margin: 0 0 20px;
+    font-size: 14px;
+    color: #d8cef2;
+    max-width: 820px;
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi {
+    background: rgba(10, 6, 24, 0.65);
+    border: 1px solid rgba(168, 85, 247, 0.34);
+    border-radius: 12px;
+    padding: 11px 13px;
+  }
+  .kpi span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #7dd3fc; font-weight: 700; }
+  .kpi strong { display: block; font-size: 19px; color: #fff; margin: 3px 0 2px; }
+  .kpi small { display: block; font-size: 10.5px; color: var(--muted); }
+
+  section.chapter {
+    margin-top: 28px;
+    padding-top: 8px;
+  }
+  .chapter-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 4px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 21px;
+    color: #fff;
+    border-bottom: 1.5px solid var(--border);
+    padding-bottom: 7px;
+  }
+  h3 {
+    margin: 16px 0 8px;
+    font-size: 14.5px;
+    color: #e9d5ff;
+  }
+  p { margin: 0 0 10px; font-size: 13px; color: #e2daf5; }
+  ul { margin: 0 0 12px; padding-left: 18px; }
+  li { margin-bottom: 5px; font-size: 12.8px; color: #dfd7f3; }
+  code {
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 11.5px;
+    background: rgba(168, 85, 247, 0.16);
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    padding: 1px 5px;
+    border-radius: 5px;
+    color: #bae6fd;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 15px;
+    break-inside: avoid;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 13.5px; color: #fff; }
+  .card p, .card li { font-size: 12px; }
+
+  .diagram-box {
+    margin: 16px 0 20px;
+    background: #0d081d;
+    border: 1.5px solid rgba(56, 189, 248, 0.38);
+    border-radius: 14px;
+    padding: 14px;
+    break-inside: avoid;
+  }
+  .diagram-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(168, 85, 247, 0.22);
+  }
+  .diagram-title strong { font-size: 13px; color: #fff; }
+  .diagram-title span { font-size: 10.5px; color: #7dd3fc; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .diagram-box svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 10px;
+    background: #080513;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 16px;
+    font-size: 11.8px;
+    break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    padding: 7px 9px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #1b1136;
+    color: #e9d5ff;
+    font-weight: 800;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  td { background: rgba(18, 12, 36, 0.6); color: #e8e2f8; }
+  tr:nth-child(even) td { background: rgba(25, 17, 48, 0.55); }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    border: 1px solid transparent;
+  }
+  .pill-ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+  .pill-cyan { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+  .pill-purple { background: rgba(168, 85, 247, 0.18); border-color: rgba(168, 85, 247, 0.45); color: #e9d5ff; }
+  .pill-warn { background: rgba(234, 179, 8, 0.16); border-color: rgba(234, 179, 8, 0.45); color: #fde047; }
+
+  .swatch-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+  .swatch { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); break-inside: avoid; }
+  .swatch-color { height: 34px; }
+  .swatch-meta { padding: 6px 8px; font-size: 10px; }
+  .swatch-meta strong { display: block; color: #fff; font-size: 10.5px; }
+  .swatch-meta span { color: var(--muted); font-family: Consolas, monospace; }
+
+  .callout {
+    border-left: 4px solid var(--cyan);
+    background: rgba(14, 116, 144, 0.14);
+    border-radius: 0 10px 10px 0;
+    padding: 11px 14px;
+    margin: 12px 0;
+    font-size: 12.4px;
+    break-inside: avoid;
+  }
+
+  footer.doc-foot {
+    margin-top: 32px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .page-break { page-break-before: always; break-before: page; }
+
+  @media screen and (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .swatch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 10mm 10mm 11mm 10mm;
+  }
+
+  @media print {
+    html, body { background: #ffffff !important; color: #111827 !important; font-size: 10.5px; }
+    .layout { display: block; }
+    .toc { display: none !important; }
+    main { max-width: 100%; padding: 0; }
+    .cover {
+      background: linear-gradient(135deg, #1b0b38 0%, #0e1633 55%, #0c2638 100%) !important;
+      color: #ffffff !important;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+    .cover h1 { font-size: 21px; margin: 8px 0 6px; }
+    .cover p.lead { color: #e9e2fb !important; font-size: 11px; margin-bottom: 12px; line-height: 1.45; }
+    .cover p.lead strong { color: #ffffff !important; }
+    .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px; }
+    .kpi { background: rgba(10, 6, 24, 0.78) !important; padding: 7px 9px; }
+    .kpi strong { font-size: 14.5px; color: #ffffff !important; }
+    .kpi small { color: #cbd5e1 !important; font-size: 9.2px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px; }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 9px; }
+    .swatch-grid { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 7px; }
+    section.chapter { margin-top: 14px; padding-top: 2px; }
+    h2 { color: #1e1b4b !important; border-bottom-color: #c4b5fd !important; font-size: 15.5px; margin: 2px 0 7px; padding-bottom: 5px; break-after: avoid; }
+    h3 { color: #4c1d95 !important; font-size: 12.2px; margin: 10px 0 5px; break-after: avoid; }
+    .chapter-tag { color: #0284c7 !important; }
+    p, li { color: #1f2937 !important; font-size: 10.6px; line-height: 1.45; }
+    .card p, .card li { font-size: 10.2px; }
+    code { background: #f3e8ff !important; border-color: #d8b4fe !important; color: #5b21b6 !important; font-size: 9.6px; }
+    .card { background: #faf8ff !important; border-color: #d8b4fe !important; padding: 9px 11px; }
+    .card h4 { color: #1e1b4b !important; font-size: 11.4px; }
+    .callout { background: #f0f9ff !important; border-left-color: #0284c7 !important; color: #0f172a !important; font-size: 10.8px; padding: 9px 12px; }
+    th { background: #1e1b4b !important; color: #ffffff !important; font-size: 9.4px; padding: 5px 6px; }
+    td { background: #ffffff !important; color: #111827 !important; border-color: #cbd5e1 !important; font-size: 9.8px; padding: 5px 6px; }
+    tr:nth-child(even) td { background: #f8fafc !important; }
+    .pill-ok { background: #dcfce7 !important; color: #166534 !important; border-color: #86efac !important; }
+    .pill-cyan { background: #e0f2fe !important; color: #075985 !important; border-color: #7dd3fc !important; }
+    .pill-purple { background: #f3e8ff !important; color: #5b21b6 !important; border-color: #d8b4fe !important; }
+    .pill-warn { background: #fef9c3 !important; color: #854d0e !important; border-color: #fde047 !important; }
+    .diagram-box { background: #0d081d !important; border-color: #7c3aed !important; padding: 9px 10px; margin: 8px 0 11px; }
+    .diagram-title { margin-bottom: 7px; padding-bottom: 5px; }
+    .diagram-title strong { color: #ffffff !important; font-size: 11px; }
+    .diagram-title span { color: #7dd3fc !important; font-size: 9.5px; }
+    .swatch { background: #ffffff !important; border-color: #cbd5e1 !important; }
+    .swatch-meta strong { color: #111827 !important; }
+    .swatch-meta span { color: #475569 !important; }
+    footer.doc-foot { color: #475569 !important; border-top-color: #cbd5e1 !important; margin-top: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <div class="toc-brand">
+      <div class="toc-mark">◎</div>
+      <div>
+        <strong>RADAR DE TALENTOS</strong>
+        <small>Documentação Oficial · v3.1</small>
+      </div>
+    </div>
+    <nav>
+      <a href="#sec-resumo">0. Visão Executiva &amp; KPIs</a>
+      <a href="#sec-jornada">1. Linha do Tempo (208 Commits)</a>
+      <a href="#sec-arquitetura">2. Arquitetura Cloud &amp; Rede</a>
+      <a href="#sec-motor">3. Motor 3.0, 5 APIs &amp; Incubadora</a>
+      <a href="#sec-visual">4. Estrutura Visual, Mapa &amp; APK</a>
+      <a href="#sec-dados">5. Banco de Dados &amp; Meu Espaço</a>
+      <a href="#sec-seguranca">6. Segurança, RBAC &amp; Performance</a>
+      <a href="#sec-operacao">7. Guia Operacional &amp; Deploy</a>
+    </nav>
+    <button class="print-btn" type="button" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+    <div class="toc-meta">
+      <div><strong>Domínio:</strong> radardetalentos.net.br</div>
+      <div><strong>Commit Base:</strong> <code>6f901cf</code></div>
+      <div><strong>Data:</strong> 03/12/2026</div>
+      <div><strong>Testes:</strong> 164/164 aprovados</div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- CAPA / HERO -->
+    <section class="cover" id="sec-resumo">
+      <span class="cover-eyebrow">DOCUMENTAÇÃO EXECUTIVA &amp; TÉCNICA COMPLETA · RADAR DE TALENTOS</span>
+      <h1>Radar de Talentos — Arquitetura, Evolução, Inteligência Territorial e Escala em Produção</h1>
+      <p class="lead">
+        Documento oficial consolidando toda a jornada de construção da plataforma <strong>Radar de Talentos</strong>
+        (<strong>17/11/2026 a 03/12/2026</strong>): da inicialização do repositório até a infraestrutura de produção
+        em larga escala no Google Cloud + Cloudflare CDN/WAF, Motor de Dados 3.0 em 5 APIs oficiais, Incubadora
+        Silenciosa, Mapa de Inteligência Territorial com 5.571 municípios IBGE, App Android APK v3.1.0 e Espaço
+        Pessoal Privado por Login.
+      </p>
+      <div class="kpi-strip">
+        <div class="kpi">
+          <span>Evolução Validada</span>
+          <strong>208 Commits</strong>
+          <small>17 dias · 100% versionado no GitHub</small>
+        </div>
+        <div class="kpi">
+          <span>Qualidade &amp; Testes</span>
+          <strong>164 / 164</strong>
+          <small>42 suítes automatizadas (0 falhas)</small>
+        </div>
+        <div class="kpi">
+          <span>Base &amp; Integrações</span>
+          <strong>5 APIs + 5.571</strong>
+          <small>IG, YT, SP, TT, DZ + malha IBGE</small>
+        </div>
+        <div class="kpi">
+          <span>Infra Produção</span>
+          <strong>e2-standard-4</strong>
+          <small>4 vCPUs · 16 GB RAM · Cloudflare GRU</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 1: JORNADA -->
+    <section class="chapter" id="sec-jornada">
+      <span class="chapter-tag">CAPÍTULO 1 · HISTÓRIA E RESULTADO</span>
+      <h2>Como Chegamos a Esse Resultado — Linha do Tempo Completa (8 Fases)</h2>
+      <p>
+        O Radar de Talentos evoluiu de um protótipo local de mapeamento geográfico para uma plataforma corporativa
+        completa de inteligência artística, territorial e comercial pronta para centenas de usuários simultâneos.
+        Cada marco abaixo foi construído de forma incremental, com testes automatizados e deploy contínuo na VM de produção.
+      </p>
+
+      <!-- DIAGRAMA 5: LINHA DO TEMPO -->
+      <div class="diagram-box">
+        <div class="diagram-title">
+          <strong>Diagrama 1 — Linha do Tempo Evolutiva do Radar de Talentos (17/11/2026 → 03/12/2026 · 208 Commits)</strong>
+          <span>Evolução de Produto &amp; Engenharia</span>
+        </div>
+        <svg viewBox="0 0 1000 340" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="tlGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#7e22ce"/>
+              <stop offset="50%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#22c55e"/>
+            </linearGradient>
+          </defs>
+          <!-- Eixo principal -->
+          <rect x="30" y="162" width="940" height="8" rx="4" fill="url(#tlGrad)"/>
+          <!-- Nós superiores (Fases 1, 3, 5, 7) -->
+          <!-- Fase 1 -->
+          <circle cx="95" cy="166" r="10" fill="#a855f7" stroke="#fff" stroke-width="2.5"/>
+          <line x1="95" y1="156" x2="95" y2="122" stroke="#a855f7" stroke-width="2"/>
+          <rect x="20" y="18" width="215" height="104" rx="10" fill="#170f2e" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="32" y="38" fill="#d8b4fe" font-size="10.5" font-weight="800">FASE 1 · 17–18/11 (34 commits)</text>
+          <text x="32" y="55" fill="#fff" font-size="12" font-weight="800">Fundação, IBGE &amp; Visual 2.0</text>
+          <text x="32" y="73" fill="#cbd5e1" font-size="10">• Node + SQLite + 5.571 municípios IBGE</text>
+          <text x="32" y="88" fill="#cbd5e1" font-size="10">• 10 ticketeiras + malha das 27 UFs</text>
+          <text x="32" y="103" fill="#cbd5e1" font-size="10">• Identidade visual Dark Neon &amp; Ctrl+K</text>
+
+          <!-- Fase 3 -->
+          <circle cx="345" cy="166" r="10" fill="#818cf8" stroke="#fff" stroke-width="2.5"/>
+          <line x1="345" y1="156" x2="345" y2="122" stroke="#818cf8" stroke-width="2"/>
+          <rect x="255" y="18" width="225" height="104" rx="10" fill="#170f2e" stroke="#818cf8" stroke-width="1.5"/>
+          <text x="267" y="38" fill="#c7d2fe" font-size="10.5" font-weight="800">FASE 3 · 26–28/11 (32 commits)</text>
+          <text x="267" y="55" fill="#fff" font-size="12" font-weight="800">Mapa 8 Níveis, IA &amp; Relatórios</text>
+          <text x="267" y="73" fill="#cbd5e1" font-size="10">• Domínio radardetalentos.net.br + APK</text>
+          <text x="267" y="88" fill="#cbd5e1" font-size="10">• Radar IA, Central PDF/CSV &amp; Login</text>
+          <text x="267" y="103" fill="#cbd5e1" font-size="10">• Camada pré-inauguração + E-mail SMTP</text>
+
+          <!-- Fase 5 -->
+          <circle cx="595" cy="166" r="10" fill="#38bdf8" stroke="#fff" stroke-width="2.5"/>
+          <line x1="595" y1="156" x2="595" y2="122" stroke="#38bdf8" stroke-width="2"/>
+          <rect x="500" y="18" width="230" height="104" rx="10" fill="#101b33" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="512" y="38" fill="#7dd3fc" font-size="10.5" font-weight="800">FASE 5 · 01/12 (10 commits)</text>
+          <text x="512" y="55" fill="#fff" font-size="12" font-weight="800">Incubadora &amp; OAuth Instagram</text>
+          <text x="512" y="73" fill="#cbd5e1" font-size="10">• Incubadora Silenciosa (incubator.sqlite)</text>
+          <text x="512" y="88" fill="#cbd5e1" font-size="10">• OAuth 2.0 Instagram (60d + cota Meta)</text>
+          <text x="512" y="103" fill="#cbd5e1" font-size="10">• Carteira de Monitorados &amp; Evolução</text>
+
+          <!-- Fase 7 -->
+          <circle cx="845" cy="166" r="10" fill="#22c55e" stroke="#fff" stroke-width="2.5"/>
+          <line x1="845" y1="156" x2="845" y2="122" stroke="#22c55e" stroke-width="2"/>
+          <rect x="750" y="18" width="230" height="104" rx="10" fill="#0d231c" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="762" y="38" fill="#86efac" font-size="10.5" font-weight="800">FASE 7 · 02/12 (Níveis 1 e 2)</text>
+          <text x="762" y="55" fill="#fff" font-size="12" font-weight="800">Segurança, Escala &amp; Cloudflare</text>
+          <text x="762" y="73" fill="#cbd5e1" font-size="10">• Blindagem API/WS 401/403 + CSRF</text>
+          <text x="762" y="88" fill="#cbd5e1" font-size="10">• VM e2-standard-4 + GCS Backup 30d</text>
+          <text x="762" y="103" fill="#cbd5e1" font-size="10">• Cloudflare CDN/WAF GRU + Full (strict)</text>
+
+          <!-- Nós inferiores (Fases 2, 4, 6, 8) -->
+          <!-- Fase 2 -->
+          <circle cx="220" cy="166" r="10" fill="#c084fc" stroke="#fff" stroke-width="2.5"/>
+          <line x1="220" y1="176" x2="220" y2="212" stroke="#c084fc" stroke-width="2"/>
+          <rect x="95" y="212" width="225" height="108" rx="10" fill="#170f2e" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="107" y="232" fill="#e9d5ff" font-size="10.5" font-weight="800">FASE 2 · 19–25/11 (79 commits)</text>
+          <text x="107" y="249" fill="#fff" font-size="12" font-weight="800">Motor 4.0, Docker, IAM &amp; Simulador</text>
+          <text x="107" y="267" fill="#cbd5e1" font-size="10">• Descoberta automática + 110 polos IBGE</text>
+          <text x="107" y="282" fill="#cbd5e1" font-size="10">• Simulador P&amp;L de Shows + Dossiê PDF</text>
+          <text x="107" y="297" fill="#cbd5e1" font-size="10">• Gestão de Usuários, WebSocket &amp; GCP</text>
+
+          <!-- Fase 4 -->
+          <circle cx="470" cy="166" r="10" fill="#60a5fa" stroke="#fff" stroke-width="2.5"/>
+          <line x1="470" y1="176" x2="470" y2="212" stroke="#60a5fa" stroke-width="2"/>
+          <rect x="340" y="212" width="230" height="108" rx="10" fill="#101b33" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="352" y="232" fill="#bfdbfe" font-size="10.5" font-weight="800">FASE 4 · 30/11 (27 commits)</text>
+          <text x="352" y="249" fill="#fff" font-size="12" font-weight="800">Inteligência Territorial &amp; 5 Mídias</text>
+          <text x="352" y="267" fill="#cbd5e1" font-size="10">• Inclusão do Deezer (5 mídias unificadas)</text>
+          <text x="352" y="282" fill="#cbd5e1" font-size="10">• Alertas territoriais &amp; Prospecção</text>
+          <text x="352" y="297" fill="#cbd5e1" font-size="10">• 14 ordenações + Detector de Aceleração</text>
+
+          <!-- Fase 6 -->
+          <circle cx="720" cy="166" r="10" fill="#14b8a6" stroke="#fff" stroke-width="2.5"/>
+          <line x1="720" y1="176" x2="720" y2="212" stroke="#14b8a6" stroke-width="2"/>
+          <rect x="590" y="212" width="215" height="108" rx="10" fill="#0d2226" stroke="#14b8a6" stroke-width="1.5"/>
+          <text x="602" y="232" fill="#99f6e4" font-size="10.5" font-weight="800">FASE 6 · 02/12 (19 commits)</text>
+          <text x="602" y="249" fill="#fff" font-size="12" font-weight="800">Performance, 6h &amp; Regra &gt;100k</text>
+          <text x="602" y="267" fill="#cbd5e1" font-size="10">• Gzip/ETag/Cache IBGE (510ms → 2ms)</text>
+          <text x="602" y="282" fill="#cbd5e1" font-size="10">• Ciclo APIs 6h + @handle IG &gt;100k</text>
+          <text x="602" y="297" fill="#cbd5e1" font-size="10">• Gráfico Evolução + APK v3.1.0</text>
+
+          <!-- Fase 8 -->
+          <circle cx="935" cy="166" r="10" fill="#facc15" stroke="#fff" stroke-width="2.5"/>
+          <line x1="935" y1="176" x2="935" y2="212" stroke="#facc15" stroke-width="2"/>
+          <rect x="820" y="212" width="165" height="108" rx="10" fill="#231c0d" stroke="#facc15" stroke-width="1.5"/>
+          <text x="830" y="232" fill="#fde047" font-size="10.5" font-weight="800">FASE 8 · 03/12 (Hoje)</text>
+          <text x="830" y="249" fill="#fff" font-size="12" font-weight="800">Meu Espaço &amp; Mapa Pro</text>
+          <text x="830" y="267" fill="#cbd5e1" font-size="10">• Isolamento 100% / login</text>
+          <text x="830" y="282" fill="#cbd5e1" font-size="10">• Faixas 100k–200k–500k</text>
+          <text x="830" y="297" fill="#cbd5e1" font-size="10">• Autocomplete + Top #1</text>
+        </svg>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Principais Saltos Estruturais</h4>
+          <ul>
+            <li><strong>De local para Cloud Corporativo:</strong> migração para VM dedicada no Google Cloud com Docker Compose, IP estático, TLS automático no Caddy e proteção de borda na Cloudflare (São Paulo <code>GRU</code>).</li>
+            <li><strong>De coleta bruta para Inteligência Auditada:</strong> 5 APIs oficiais com quarentena anti-outlier, controle de cota da Meta Graph API e promoção automática via Incubadora Silenciosa (&gt;= 100 mil em qualquer mídia).</li>
+            <li><strong>De app único para Multiusuário Privado:</strong> 8 tabelas dedicadas por <code>user_id</code> garantindo que cada cliente tenha sua watchlist, listas, simulações P&amp;L, pipeline, preferências e histórico de buscas isolados.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Principais Saltos Visuais e de UX</h4>
+          <ul>
+            <li><strong>Modo Simples &amp; Modo Avançado:</strong> interface limpa por padrão e modo analítico completo com gráfico de <em>Evolução Histórica</em> suave ocupando 100% do card.</li>
+            <li><strong>Mapa Territorial Inteligente:</strong> cards compactos proporcionais ao zoom, 3 faixas de seguidores (iniciando em <code>100k–200k</code>), autocomplete <code>MODO / ARTISTA NO MAPA</code> sincronizado com a busca do topo, 5 cards de Top #1 por mídia e Top 10 nas cidades.</li>
+            <li><strong>Multiplataforma real:</strong> Web Desktop, Mobile responsivo e aplicativo nativo Android <strong>APK v3.1.0</strong> com limpeza automática de cache WebView.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 2: ARQUITETURA CLOUD & REDE -->
+    <section class="chapter page-break" id="sec-arquitetura">
+      <span class="chapter-tag">CAPÍTULO 2 · INFRAESTRUTURA E REDE</span>
+      <h2>Arquitetura Completa do Sistema em Produção (End-to-End)</h2>
+      <p>
+        Toda a comunicação entre usuários (navegadores Web e aplicativo Android) e o servidor passa por camadas
+        especializadas de CDN, WAF, TLS ponta a ponta (<code>Full strict</code>), proxy reverso com compressão
+        Zstd/Gzip, containers Docker isolados, persistência em SQLite WAL e backup diário fora da VM no Google Cloud Storage.
+      </p>
+
+      <!-- DIAGRAMA 2: ARQUITETURA END-TO-END -->
+      <div class="diagram-box">
+        <div class="diagram-title">
+          <strong>Diagrama 2 — Arquitetura Completa de Produção (Clientes → Cloudflare → Caddy → GCP VM → Docker → SQLite + GCS)</strong>
+          <span>Infraestrutura Nível 2 · Escala 150–500+ Usuários</span>
+        </div>
+        <svg viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/>
+            </marker>
+            <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/>
+            </marker>
+          </defs>
+
+          <!-- COLUNA 1: CLIENTES -->
+          <rect x="18" y="20" width="165" height="255" rx="12" fill="#130c29" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="30" y="42" fill="#d8b4fe" font-size="11" font-weight="800">CAMADA DE CLIENTES</text>
+          <rect x="30" y="56" width="141" height="58" rx="8" fill="#1d133c" stroke="#c084fc"/>
+          <text x="40" y="76" fill="#fff" font-size="11.5" font-weight="700">💻 Web Desktop</text>
+          <text x="40" y="92" fill="#cbd5e1" font-size="9.5">Chrome / Edge / Safari</text>
+          <text x="40" y="105" fill="#7dd3fc" font-size="9.5">HTTP/3 + WSS Tempo Real</text>
+
+          <rect x="30" y="126" width="141" height="58" rx="8" fill="#1d133c" stroke="#c084fc"/>
+          <text x="40" y="146" fill="#fff" font-size="11.5" font-weight="700">📱 Mobile Web</text>
+          <text x="40" y="162" fill="#cbd5e1" font-size="9.5">Layout 100dvh responsivo</text>
+          <text x="40" y="175" fill="#7dd3fc" font-size="9.5">Cookie HttpOnly Seguro</text>
+
+          <rect x="30" y="196" width="141" height="64" rx="8" fill="#1d133c" stroke="#38bdf8"/>
+          <text x="40" y="216" fill="#fff" font-size="11.5" font-weight="700">🤖 APK Android v3.1.0</text>
+          <text x="40" y="232" fill="#cbd5e1" font-size="9.5">WebView LOAD_NO_CACHE</text>
+          <text x="40" y="245" fill="#86efac" font-size="9.5">Auto-limpeza de cache</text>
+
+          <!-- SETA CLIENTES -> CLOUDFLARE -->
+          <line x1="183" y1="145" x2="218" y2="145" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrCyan)"/>
+
+          <!-- COLUNA 2: CLOUDFLARE -->
+          <rect x="220" y="20" width="175" height="255" rx="12" fill="#1d140a" stroke="#f59e0b" stroke-width="1.8"/>
+          <text x="232" y="42" fill="#fcd34d" font-size="11" font-weight="800">CLOUDFLARE CDN / WAF</text>
+          <text x="232" y="58" fill="#fff" font-size="11" font-weight="700">radardetalentos.net.br</text>
+          <text x="232" y="73" fill="#fde68a" font-size="9.5">Borda São Paulo (CF-RAY: GRU)</text>
+          <rect x="232" y="85" width="151" height="175" rx="8" fill="#120d07" stroke="rgba(245,158,11,0.45)"/>
+          <text x="242" y="104" fill="#fff" font-size="10" font-weight="700">• DNS Anycast (IP oculto)</text>
+          <text x="242" y="121" fill="#cbd5e1" font-size="9.5">  104.21.86.78 / 172.67.216.232</text>
+          <text x="242" y="140" fill="#86efac" font-size="10" font-weight="700">• SSL/TLS Full (strict) + TLS 1.3</text>
+          <text x="242" y="158" fill="#86efac" font-size="10" font-weight="700">• Always Use HTTPS (301)</text>
+          <text x="242" y="176" fill="#7dd3fc" font-size="10" font-weight="700">• Cache Edge Estático (?v=)</text>
+          <text x="242" y="194" fill="#fcd34d" font-size="10" font-weight="700">• Anti-DDoS + Leaked Creds</text>
+          <text x="242" y="212" fill="#cbd5e1" font-size="9.5">• WebSockets &amp; HTTP/3 (h3)</text>
+          <text x="242" y="230" fill="#cbd5e1" font-size="9.5">• Cabeçalho CF-Connecting-IP</text>
+          <text x="242" y="248" fill="#cbd5e1" font-size="9.5">• Brotli na borda</text>
+
+          <!-- SETA CLOUDFLARE -> VM -->
+          <line x1="395" y1="145" x2="430" y2="145" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrCyan)"/>
+
+          <!-- COLUNA 3-4: GCP VM RADAR-PRODUCAO -->
+          <rect x="432" y="14" width="550" height="315" rx="14" fill="#0d1526" stroke="#38bdf8" stroke-width="2"/>
+          <text x="448" y="36" fill="#7dd3fc" font-size="11.5" font-weight="800">GOOGLE CLOUD VM: radar-producao (us-central1-a · IP Estático 34.70.140.94)</text>
+          <text x="448" y="51" fill="#94a3b8" font-size="10">Hardware: e2-standard-4 (4 vCPUs dedicadas · 16 GB RAM · 2 GB Swap · 14 GB RAM livres em produção)</text>
+
+          <!-- CADDY -->
+          <rect x="446" y="64" width="136" height="198" rx="10" fill="#132238" stroke="#38bdf8" stroke-width="1.4"/>
+          <text x="456" y="84" fill="#fff" font-size="11" font-weight="800">🔒 Caddy Proxy</text>
+          <text x="456" y="100" fill="#7dd3fc" font-size="9.5">Portas 80 / 443</text>
+          <text x="456" y="119" fill="#cbd5e1" font-size="9.5">• Let's Encrypt Auto</text>
+          <text x="456" y="135" fill="#cbd5e1" font-size="9.5">• encode zstd gzip</text>
+          <text x="456" y="151" fill="#cbd5e1" font-size="9.5">• HSTS 1 ano</text>
+          <text x="456" y="167" fill="#cbd5e1" font-size="9.5">• X-Content-Type</text>
+          <text x="456" y="183" fill="#cbd5e1" font-size="9.5">• -Server (oculto)</text>
+          <text x="456" y="199" fill="#cbd5e1" font-size="9.5">• X-Real-IP → :3000</text>
+          <text x="456" y="215" fill="#86efac" font-size="9.5">• Raiz + www OK</text>
+
+          <line x1="582" y1="150" x2="606" y2="150" stroke="#c084fc" stroke-width="2" marker-end="url(#arrPurple)"/>
+
+          <!-- DOCKER COMPOSE -->
+          <rect x="608" y="64" width="360" height="252" rx="10" fill="#140f29" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="620" y="84" fill="#e9d5ff" font-size="11" font-weight="800">🐳 DOCKER COMPOSE (/opt/radar)</text>
+
+          <!-- Container radar-1 -->
+          <rect x="620" y="96" width="164" height="114" rx="8" fill="#1e1440" stroke="#c084fc"/>
+          <text x="630" y="114" fill="#fff" font-size="10.5" font-weight="800">radar-talentos-radar-1</text>
+          <text x="630" y="130" fill="#86efac" font-size="9.5">Node 22 · ~99 MB · 0.2% CPU</text>
+          <text x="630" y="146" fill="#cbd5e1" font-size="9.2">• HTTP API + Static + Gzip</text>
+          <text x="630" y="160" fill="#cbd5e1" font-size="9.2">• WebSocket E2E (/ws)</text>
+          <text x="630" y="174" fill="#cbd5e1" font-size="9.2">• Cache RAM IBGE/Summary</text>
+          <text x="630" y="188" fill="#cbd5e1" font-size="9.2">• Sessões, RBAC &amp; Perfil</text>
+          <text x="630" y="202" fill="#7dd3fc" font-size="9.2">• Healthcheck /api/health</text>
+
+          <!-- Container worker-1 -->
+          <rect x="794" y="96" width="162" height="114" rx="8" fill="#1e1440" stroke="#38bdf8"/>
+          <text x="804" y="114" fill="#fff" font-size="10.5" font-weight="800">radar-talentos-worker-1</text>
+          <text x="804" y="130" fill="#86efac" font-size="9.5">Node 22 · ~85 MB · 0.0% CPU</text>
+          <text x="804" y="146" fill="#cbd5e1" font-size="9.2">• Motor Automático 6h (4x/d)</text>
+          <text x="804" y="160" fill="#cbd5e1" font-size="9.2">• Lote 40 artistas / ciclo</text>
+          <text x="804" y="174" fill="#cbd5e1" font-size="9.2">• Incubadora &amp; Promoção</text>
+          <text x="804" y="188" fill="#cbd5e1" font-size="9.2">• Cota Meta Graph (120/h)</text>
+          <text x="804" y="202" fill="#7dd3fc" font-size="9.2">• Quarentena Anti-Outlier</text>
+
+          <!-- Volume SQLite -->
+          <rect x="620" y="222" width="336" height="82" rx="8" fill="#0d2226" stroke="#14b8a6" stroke-width="1.4"/>
+          <text x="632" y="241" fill="#99f6e4" font-size="10.5" font-weight="800">🗄️ Volume Persistente SQLite WAL (/app/data)</text>
+          <text x="632" y="259" fill="#fff" font-size="9.8">1. radar.sqlite — Catálogo, Métricas, IBGE, IAM e 8 Tabelas Privadas por Login</text>
+          <text x="632" y="275" fill="#cbd5e1" font-size="9.8">2. discovery.sqlite — Candidatos, Perfis Oficiais, Jobs e Logs de Coleta</text>
+          <text x="632" y="291" fill="#cbd5e1" font-size="9.8">3. incubator.sqlite — Talentos &lt;100k em observação silenciosa p/ promoção</text>
+
+          <!-- RODAPÉ DE SERVIÇOS EXTERNOS -->
+          <!-- 5 APIs -->
+          <rect x="18" y="348" width="330" height="106" rx="12" fill="#170f2e" stroke="#ec4899" stroke-width="1.5"/>
+          <text x="32" y="370" fill="#f9a8d4" font-size="11" font-weight="800">🌐 APIS OFICIAIS &amp; FONTES DE DADOS</text>
+          <text x="32" y="390" fill="#fff" font-size="10">• Instagram Graph / OAuth 2.0 (60d + @handle)</text>
+          <text x="32" y="406" fill="#fff" font-size="10">• YouTube Data API v3 · Spotify Web API (OAuth)</text>
+          <text x="32" y="422" fill="#fff" font-size="10">• TikTok Public/Feed · Deezer Simple API</text>
+          <text x="32" y="438" fill="#cbd5e1" font-size="10">• Wikidata + MusicBrainz + Base Oficial IBGE</text>
+
+          <!-- GCS Backup -->
+          <rect x="366" y="348" width="305" height="106" rx="12" fill="#0d231c" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="380" y="370" fill="#86efac" font-size="11" font-weight="800">☁️ BACKUP OFF-VM (GOOGLE CLOUD STORAGE)</text>
+          <text x="380" y="390" fill="#fff" font-size="10">• Bucket: gs://radar-talentos-backups-0023634133</text>
+          <text x="380" y="406" fill="#cbd5e1" font-size="10">• Cron diário 03:15 UTC via VACUUM INTO online</text>
+          <text x="380" y="422" fill="#cbd5e1" font-size="10">• Upload direto via Metadata OAuth2 (~18,4 MB)</text>
+          <text x="380" y="438" fill="#86efac" font-size="10">• Retenção: 14 dias local + 30 dias automático GCS</text>
+
+          <!-- Cloud Monitoring -->
+          <rect x="688" y="348" width="294" height="106" rx="12" fill="#101b33" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="702" y="370" fill="#7dd3fc" font-size="11" font-weight="800">📡 MONITORAMENTO 24/7 (CLOUD MONITORING)</text>
+          <text x="702" y="390" fill="#fff" font-size="10">• Uptime Check: radar-producao-health</text>
+          <text x="702" y="406" fill="#cbd5e1" font-size="10">• Alvo: https://radardetalentos.net.br/api/health</text>
+          <text x="702" y="422" fill="#cbd5e1" font-size="10">• Checagem a cada 1 min + validação SSL</text>
+          <text x="702" y="438" fill="#7dd3fc" font-size="10">• 4 regiões: América do Sul, Virgínia, Iowa, Europa</text>
+
+          <!-- Conexões inferiores -->
+          <line x1="875" y1="210" x2="875" y2="222" stroke="#38bdf8" stroke-width="1.5"/>
+          <line x1="702" y1="210" x2="702" y2="222" stroke="#c084fc" stroke-width="1.5"/>
+          <path d="M 348 395 L 415 395 L 415 268 L 620 268" fill="none" stroke="#ec4899" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrPurple)"/>
+          <line x1="518" y1="329" x2="518" y2="348" stroke="#22c55e" stroke-width="2" marker-end="url(#arrGreen)"/>
+          <line x1="835" y1="348" x2="835" y2="329" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)"/>
+        </svg>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Camada</th>
+            <th>Componente / Recurso</th>
+            <th>Especificação em Produção</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>DNS &amp; Borda CDN/WAF</strong></td>
+            <td>Cloudflare (Plano Free)</td>
+            <td>NS <code>felicity</code> / <code>harlee.ns.cloudflare.com</code> · Borda <code>GRU</code> · SSL <code>Full (strict)</code> · <code>Always Use HTTPS</code> · HTTP/3 · Anti-DDoS</td>
+            <td><span class="pill pill-ok">ATIVO</span></td>
+          </tr>
+          <tr>
+            <td><strong>Proxy Reverso</strong></td>
+            <td>Caddy (<code>/etc/caddy/Caddyfile</code>)</td>
+            <td>TLS Let's Encrypt automático para raiz e <code>www</code> · <code>encode zstd gzip</code> · HSTS 1 ano · <code>nosniff</code> · <code>X-Real-IP</code></td>
+            <td><span class="pill pill-ok">ATIVO</span></td>
+          </tr>
+          <tr>
+            <td><strong>Computação GCP</strong></td>
+            <td>VM <code>radar-producao</code> (<code>us-central1-a</code>)</td>
+            <td><code>e2-standard-4</code> · 4 vCPUs dedicadas · 16 GB RAM · 2 GB Swap · IP estático <code>34.70.140.94</code> (14 GB livres)</td>
+            <td><span class="pill pill-ok">ATIVO</span></td>
+          </tr>
+          <tr>
+            <td><strong>Aplicação &amp; Worker</strong></td>
+            <td>Docker Compose (<code>radar-1</code> + <code>worker-1</code>)</td>
+            <td>Node 22 Alpine/Slim com <code>node:sqlite</code> nativo · WebSocket RFC 6455 · Ciclo automático 6h · Healthcheck <code>/api/health</code></td>
+            <td><span class="pill pill-ok">HEALTHY</span></td>
+          </tr>
+          <tr>
+            <td><strong>Backup &amp; Observabilidade</strong></td>
+            <td>GCS + Cloud Monitoring</td>
+            <td>Bucket privado <code>gs://radar-talentos-backups-0023634133</code> (30d lifecycle) + Uptime Check 1 min em 4 regiões</td>
+            <td><span class="pill pill-ok">VALIDADO</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- CAPÍTULO 3: MOTOR DE DADOS & INCUBADORA -->
+    <section class="chapter page-break" id="sec-motor">
+      <span class="chapter-tag">CAPÍTULO 3 · INTELIGÊNCIA E INGESTÃO</span>
+      <h2>Motor de Dados 3.0, 5 APIs Oficiais, Regra &ge; 100 mil e Incubadora Silenciosa</h2>
+      <p>
+        A credibilidade do Radar de Talentos nasce da política estrita de <strong>dados reais auditáveis</strong>:
+        nenhum número é fabricado, nenhuma métrica incompatível é somada erroneamente e variações anômalas passam por
+        quarentena automática antes de chegar aos painéis executivos.
+      </p>
+
+      <!-- DIAGRAMA 3: PIPELINE DE DADOS -->
+      <div class="diagram-box">
+        <div class="diagram-title">
+          <strong>Diagrama 3 — Pipeline de Ingestão das 5 APIs, Quarentena, Regra &ge; 100 mil e Incubadora Silenciosa</strong>
+          <span>Fluxo de Dados Auditável</span>
+        </div>
+        <svg viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrG2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/>
+            </marker>
+            <marker id="arrY2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#facc15"/>
+            </marker>
+          </defs>
+
+          <!-- 1. Fontes -->
+          <rect x="16" y="24" width="185" height="280" rx="12" fill="#170f2e" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="28" y="46" fill="#e9d5ff" font-size="11" font-weight="800">1. FONTES OFICIAIS</text>
+          <rect x="28" y="60" width="161" height="36" rx="7" fill="#24143e" stroke="#ec4899"/>
+          <text x="38" y="76" fill="#f9a8d4" font-size="10.5" font-weight="700">Instagram (@handle / OAuth)</text>
+          <text x="38" y="90" fill="#cbd5e1" font-size="9">Meta Graph · Cota 120 req/h</text>
+
+          <rect x="28" y="104" width="161" height="36" rx="7" fill="#24143e" stroke="#ef4444"/>
+          <text x="38" y="120" fill="#fca5a5" font-size="10.5" font-weight="700">YouTube Data API v3</text>
+          <text x="38" y="134" fill="#cbd5e1" font-size="9">Inscritos, Views &amp; Vídeos</text>
+
+          <rect x="28" y="148" width="161" height="36" rx="7" fill="#24143e" stroke="#22c55e"/>
+          <text x="38" y="164" fill="#86efac" font-size="10.5" font-weight="700">Spotify Web API</text>
+          <text x="38" y="178" fill="#cbd5e1" font-size="9">Seguidores, Popularidade &amp; Top</text>
+
+          <rect x="28" y="192" width="161" height="36" rx="7" fill="#24143e" stroke="#facc15"/>
+          <text x="38" y="208" fill="#fde047" font-size="10.5" font-weight="700">TikTok + Deezer API</text>
+          <text x="38" y="222" fill="#cbd5e1" font-size="9">Seguidores, Fãs &amp; Repertório</text>
+
+          <rect x="28" y="236" width="161" height="54" rx="7" fill="#131f38" stroke="#38bdf8"/>
+          <text x="38" y="254" fill="#7dd3fc" font-size="10.5" font-weight="700">Identidade &amp; Geografia</text>
+          <text x="38" y="269" fill="#cbd5e1" font-size="9">Wikidata · MusicBrainz</text>
+          <text x="38" y="282" fill="#cbd5e1" font-size="9">IBGE (5.571 municípios)</text>
+
+          <line x1="201" y1="164" x2="232" y2="164" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arr2)"/>
+
+          <!-- 2. Motor + Validação -->
+          <rect x="234" y="24" width="215" height="280" rx="12" fill="#101b33" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="246" y="46" fill="#7dd3fc" font-size="11" font-weight="800">2. MOTOR 6H &amp; AUDITORIA</text>
+          <rect x="246" y="62" width="191" height="68" rx="8" fill="#152647" stroke="#38bdf8"/>
+          <text x="256" y="80" fill="#fff" font-size="10.5" font-weight="700">⏱️ Ciclo Automático de 6h</text>
+          <text x="256" y="96" fill="#cbd5e1" font-size="9.5">• 4 coletas/dia · lote de 40 artistas</text>
+          <text x="256" y="110" fill="#cbd5e1" font-size="9.5">• Prioriza artistas monitorados</text>
+          <text x="256" y="123" fill="#86efac" font-size="9.5">• Disparo manual por API disponível</text>
+
+          <rect x="246" y="142" width="191" height="72" rx="8" fill="#231438" stroke="#a855f7"/>
+          <text x="256" y="160" fill="#fff" font-size="10.5" font-weight="700">🛡️ Validação &amp; Quarentena</text>
+          <text x="256" y="176" fill="#cbd5e1" font-size="9.5">• Bloqueia saltos absurdos (10x / ÷10)</text>
+          <text x="256" y="190" fill="#cbd5e1" font-size="9.5">• Exige identidade confirmada + fonte</text>
+          <text x="256" y="204" fill="#cbd5e1" font-size="9.5">• Deduplica URLs &amp; snapshots do dia</text>
+
+          <rect x="246" y="226" width="191" height="64" rx="8" fill="#1e190d" stroke="#facc15"/>
+          <text x="256" y="244" fill="#fde047" font-size="10.5" font-weight="800">⚖️ REGRA RADAR (&ge; 100 MIL)</text>
+          <text x="256" y="260" fill="#fff" font-size="9.5">Se o artista tiver &ge; 100.000 em</text>
+          <text x="256" y="274" fill="#fff" font-size="9.5">QUALQUER das 5 mídias → ENTRA!</text>
+          <text x="256" y="286" fill="#fde68a" font-size="9">(Preserva dados das mídias &lt; 100k)</text>
+
+          <!-- Bifurcação Regra 100k -->
+          <line x1="449" y1="120" x2="495" y2="95" stroke="#22c55e" stroke-width="2.2" marker-end="url(#arrG2)"/>
+          <line x1="449" y1="230" x2="495" y2="245" stroke="#facc15" stroke-width="2.2" marker-end="url(#arrY2)"/>
+
+          <!-- 3A. Produção Radar -->
+          <rect x="498" y="24" width="225" height="145" rx="12" fill="#0d231c" stroke="#22c55e" stroke-width="1.8"/>
+          <text x="510" y="45" fill="#86efac" font-size="11" font-weight="800">3A. PRODUÇÃO (radar.sqlite)</text>
+          <text x="510" y="64" fill="#fff" font-size="10.2" font-weight="700">✓ Artistas &ge; 100 mil (qualquer mídia)</text>
+          <text x="510" y="82" fill="#cbd5e1" font-size="9.5">• Mantém métricas das 5 mídias</text>
+          <text x="510" y="97" fill="#cbd5e1" font-size="9.5">  (mesmo as redes ainda &lt; 100k)</text>
+          <text x="510" y="112" fill="#cbd5e1" font-size="9.5">• Ex.: Camila Farani (@camilafarani)</text>
+          <text x="510" y="127" fill="#cbd5e1" font-size="9.5">  1,16M IG + 99,9k YT preservados</text>
+          <text x="510" y="146" fill="#86efac" font-size="9.5" font-weight="700">• Séries históricas 7d / 30d / 90d</text>
+
+          <!-- 3B. Incubadora Silenciosa -->
+          <rect x="498" y="186" width="225" height="118" rx="12" fill="#231c0d" stroke="#facc15" stroke-width="1.5"/>
+          <text x="510" y="207" fill="#fde047" font-size="11" font-weight="800">3B. INCUBADORA SILENCIOSA</text>
+          <text x="510" y="225" fill="#fff" font-size="10" font-weight="700">⏳ Talentos &lt; 100 mil em todas mídias</text>
+          <text x="510" y="243" fill="#cbd5e1" font-size="9.5">• Armazenados em incubator.sqlite</text>
+          <text x="510" y="258" fill="#cbd5e1" font-size="9.5">• Monitoramento silencioso contínuo</text>
+          <text x="510" y="273" fill="#fde047" font-size="9.5" font-weight="700">• Ao atingir &ge; 100k → Promoção Auto!</text>
+          <text x="510" y="288" fill="#cbd5e1" font-size="9.2">  (18 grandes artistas já promovidos)</text>
+
+          <!-- Seta Promoção Incubadora -> Produção -->
+          <path d="M 610 186 L 610 172" fill="none" stroke="#22c55e" stroke-width="2.2" marker-end="url(#arrG2)"/>
+
+          <!-- Seta Produção -> Distribuição -->
+          <line x1="723" y1="96" x2="758" y2="155" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arr2)"/>
+
+          <!-- 4. Distribuição -->
+          <rect x="760" y="24" width="224" height="280" rx="12" fill="#170f2e" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="772" y="46" fill="#e9d5ff" font-size="11" font-weight="800">4. DISTRIBUIÇÃO NOS MENUS</text>
+          <rect x="772" y="62" width="200" height="44" rx="7" fill="#221442" stroke="#a855f7"/>
+          <text x="782" y="80" fill="#fff" font-size="10.2" font-weight="700">◉ Visão Geral &amp; Ficha 360°</text>
+          <text x="782" y="95" fill="#cbd5e1" font-size="9.2">Evolução Histórica + 5 APIs</text>
+
+          <rect x="772" y="114" width="200" height="52" rx="7" fill="#10213d" stroke="#38bdf8"/>
+          <text x="782" y="132" fill="#fff" font-size="10.2" font-weight="700">⌖ Mapa Territorial &amp; Top 10</text>
+          <text x="782" y="147" fill="#cbd5e1" font-size="9.2">Faixas 100k–200k–500k–100M</text>
+          <text x="782" y="160" fill="#7dd3fc" font-size="9.2">Top #1 por mídia + Ascensão/Baixa</text>
+
+          <rect x="772" y="174" width="200" height="52" rx="7" fill="#0d2621" stroke="#22c55e"/>
+          <text x="782" y="192" fill="#fff" font-size="10.2" font-weight="700">⚡ Comercial &amp; Simulador P&amp;L</text>
+          <text x="782" y="207" fill="#cbd5e1" font-size="9.2">Score da praça · Break-even</text>
+          <text x="782" y="220" fill="#86efac" font-size="9.2">Dossiê Executivo em PDF</text>
+
+          <rect x="772" y="234" width="200" height="54" rx="7" fill="#231a0e" stroke="#facc15"/>
+          <text x="782" y="252" fill="#fff" font-size="10.2" font-weight="700">🤖 Radar IA &amp; Relatórios</text>
+          <text x="782" y="267" fill="#cbd5e1" font-size="9.2">Consultas naturais + CSV/JSON</text>
+          <text x="782" y="280" fill="#fde047" font-size="9.2">Alertas de Aceleração (WSS)</text>
+        </svg>
+      </div>
+
+      <div class="callout">
+        <strong>Regra de Ouro Consolidada:</strong> Um talento entra no Radar de produção assim que ultrapassa
+        <strong>100.000 seguidores/inscritos/ouvintes em qualquer uma das 5 mídias monitoradas</strong>
+        (inclusive por busca direta de <code>@handle</code> no Instagram). Ao entrar, o sistema preserva e exibe os dados
+        verificados de todas as demais redes — mesmo aquelas em que o artista ainda não atingiu 100 mil.
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 4: ESTRUTURA VISUAL, TELAS E DESIGN SYSTEM -->
+    <section class="chapter page-break" id="sec-visual">
+      <span class="chapter-tag">CAPÍTULO 4 · INTERFACE, EXPERIÊNCIA E VISUAL</span>
+      <h2>Arquitetura Visual, Fluxo de Telas, Mapa Territorial e APK Android</h2>
+      <p>
+        O design do Radar de Talentos combina estética <strong>Dark BI / Geointeligência Neon</strong> de alto
+        contraste com navegação progressiva em duas camadas (<strong>Modo Simples</strong> objetivo para decisão rápida
+        e <strong>Modo Avançado</strong> completo para analistas), garantindo legibilidade tanto em monitores 4K quanto
+        no aplicativo Android nativo.
+      </p>
+
+      <h3>Paleta Visual &amp; Semântica de Cores</h3>
+      <div class="swatch-grid">
+        <div class="swatch"><div class="swatch-color" style="background:#080512"></div><div class="swatch-meta"><strong>Fundo Base</strong><span>#080512</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#a855f7"></div><div class="swatch-meta"><strong>Marca / Radar</strong><span>#A855F7</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#38bdf8"></div><div class="swatch-meta"><strong>Foco / Dados</strong><span>#38BDF8</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#22c55e"></div><div class="swatch-meta"><strong>Em Ascensão</strong><span>#22C55E</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#eab308"></div><div class="swatch-meta"><strong>Estável</strong><span>#EAB308</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#ef4444"></div><div class="swatch-meta"><strong>Em Baixa</strong><span>#EF4444</span></div></div>
+      </div>
+
+      <!-- DIAGRAMA 4: ESTRUTURA VISUAL E FLUXO DE TELAS -->
+      <div class="diagram-box">
+        <div class="diagram-title">
+          <strong>Diagrama 4 — Mapa Estrutural de Telas, Camadas Visuais e Fluxo Completo do Usuário</strong>
+          <span>Arquitetura de Informação &amp; UX</span>
+        </div>
+        <svg viewBox="0 0 1000 410" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrV" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/>
+            </marker>
+          </defs>
+
+          <!-- Entrada -->
+          <rect x="20" y="18" width="210" height="108" rx="12" fill="#1a122e" stroke="#f59e0b" stroke-width="1.6"/>
+          <text x="32" y="38" fill="#fcd34d" font-size="10.5" font-weight="800">PORTA DE ENTRADA (/login.html)</text>
+          <text x="32" y="57" fill="#fff" font-size="10.5" font-weight="700">Camada Neutra Pré-Inauguração</text>
+          <text x="32" y="74" fill="#cbd5e1" font-size="9.5">• Login usuário + senha (scrypt)</text>
+          <text x="32" y="89" fill="#cbd5e1" font-size="9.5">• Troca obrigatória no 1º acesso</text>
+          <text x="32" y="104" fill="#cbd5e1" font-size="9.5">• Cadastre-se → Aprovação Admin</text>
+          <text x="32" y="118" fill="#7dd3fc" font-size="9.2">• Proteção anti brute-force ativa</text>
+
+          <line x1="230" y1="72" x2="268" y2="72" stroke="#c084fc" stroke-width="2" marker-end="url(#arrV)"/>
+
+          <!-- Topbar Global + Meu Espaço -->
+          <rect x="270" y="18" width="710" height="108" rx="12" fill="#101a33" stroke="#38bdf8" stroke-width="1.6"/>
+          <text x="284" y="38" fill="#7dd3fc" font-size="10.5" font-weight="800">BARRA GLOBAL PERSISTENTE EM TODAS AS TELAS (layout.js + rising-notifications.js + user-workspace.js)</text>
+          <rect x="284" y="50" width="160" height="62" rx="8" fill="#182747" stroke="#38bdf8"/>
+          <text x="294" y="68" fill="#fff" font-size="10.5" font-weight="700">🔎 Busca Superior</text>
+          <text x="294" y="84" fill="#cbd5e1" font-size="9.2">Sincroniza auto-fill</text>
+          <text x="294" y="98" fill="#cbd5e1" font-size="9.2">no Mapa + Ctrl+K</text>
+
+          <rect x="454" y="50" width="175" height="62" rx="8" fill="#231442" stroke="#a855f7"/>
+          <text x="464" y="68" fill="#fff" font-size="10.5" font-weight="700">📁 Meu Espaço (Privado)</text>
+          <text x="464" y="84" fill="#cbd5e1" font-size="9.2">Monitorados · Listas · P&amp;L</text>
+          <text x="464" y="98" fill="#86efac" font-size="9.2">Pipeline · Preferências/Hist.</text>
+
+          <rect x="639" y="50" width="160" height="62" rx="8" fill="#182747" stroke="#c084fc"/>
+          <text x="649" y="68" fill="#fff" font-size="10.5" font-weight="700">🎛️ Simples / Avançado</text>
+          <text x="649" y="84" fill="#cbd5e1" font-size="9.2">Sincronizado no banco</text>
+          <text x="649" y="98" fill="#cbd5e1" font-size="9.2">(PC + Mobile + APK)</text>
+
+          <rect x="809" y="50" width="157" height="62" rx="8" fill="#162821" stroke="#22c55e"/>
+          <text x="819" y="68" fill="#fff" font-size="10.5" font-weight="700">🔔 Alertas &amp; Perfil</text>
+          <text x="819" y="84" fill="#cbd5e1" font-size="9.2">WSS Tempo Real</text>
+          <text x="819" y="98" fill="#fde047" font-size="9.2">Impersonate / Sair</text>
+
+          <!-- Setas para os 3 Pilares -->
+          <line x1="360" y1="126" x2="180" y2="156" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrV)"/>
+          <line x1="620" y1="126" x2="515" y2="156" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrV)"/>
+          <line x1="850" y1="126" x2="835" y2="156" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrV)"/>
+
+          <!-- Pilar 1: Visão Geral & Estúdio -->
+          <rect x="20" y="158" width="315" height="232" rx="12" fill="#170f2e" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="32" y="180" fill="#e9d5ff" font-size="11" font-weight="800">A. ESTÚDIO DE INTELIGÊNCIA (index.html)</text>
+          <text x="32" y="200" fill="#fff" font-size="10.2" font-weight="700">• 4 Áreas de Descoberta:</text>
+          <text x="38" y="216" fill="#cbd5e1" font-size="9.5">1. Descobrir Talentos (filtros + 14 ordenações)</text>
+          <text x="38" y="231" fill="#cbd5e1" font-size="9.5">2. Artistas Monitorados (carteira privada)</text>
+          <text x="38" y="246" fill="#cbd5e1" font-size="9.5">3. Rankings e Crescimento + Alertas Outlier</text>
+          <text x="38" y="261" fill="#cbd5e1" font-size="9.5">4. Mapa de Inteligência Territorial</text>
+          <text x="32" y="282" fill="#fff" font-size="10.2" font-weight="700">• Gráfico 5 APIs (Modo Avançado):</text>
+          <text x="38" y="298" fill="#7dd3fc" font-size="9.5">Aba padrão: 📈 Evolução Histórica (curva</text>
+          <text x="38" y="312" fill="#7dd3fc" font-size="9.5">suave Bézier 100% da largura do card)</text>
+          <text x="32" y="333" fill="#fff" font-size="10.2" font-weight="700">• Ficha 360° do Artista:</text>
+          <text x="38" y="349" fill="#cbd5e1" font-size="9.5">Botões ★ Monitorar · 📋 + Lista · 📊 Evolução</text>
+          <text x="38" y="364" fill="#cbd5e1" font-size="9.5">5 plataformas + links oficiais auditados</text>
+          <text x="38" y="379" fill="#86efac" font-size="9.5">Publica filtros ativos para o Mapa</text>
+
+          <!-- Pilar 2: Mapa Territorial -->
+          <rect x="350" y="158" width="335" height="232" rx="12" fill="#0d1b2e" stroke="#38bdf8" stroke-width="1.6"/>
+          <text x="362" y="180" fill="#7dd3fc" font-size="11" font-weight="800">B. MAPA DE INTELIGÊNCIA TERRITORIAL</text>
+          <text x="362" y="200" fill="#fff" font-size="10.2" font-weight="700">• Barra de 6 Filtros Inteligentes:</text>
+          <text x="368" y="216" fill="#fde047" font-size="9.5">1. Faixa: 100k–200k (inicial) | 200k–500k | 500k–100M</text>
+          <text x="368" y="231" fill="#7dd3fc" font-size="9.5">2. Modo / Artista: Autocomplete + Sync Topo + Hist.</text>
+          <text x="368" y="246" fill="#cbd5e1" font-size="9.5">3–6. Plataforma · Estado (UF) · Cidade · Raio km</text>
+          <text x="362" y="267" fill="#fff" font-size="10.2" font-weight="700">• Malha Cartográfica IBGE (5.571 cidades):</text>
+          <text x="368" y="283" fill="#cbd5e1" font-size="9.5">Voronoi sob demanda · Cards proporcionais ao zoom</text>
+          <text x="368" y="298" fill="#86efac" font-size="9.5">Modo Artista: 🟢 Ascensão · 🟡 Estável · 🔴 Baixa</text>
+          <text x="362" y="319" fill="#fff" font-size="10.2" font-weight="700">• Painel Top #1 por Mídia &amp; Top 10 Cidades:</text>
+          <text x="368" y="335" fill="#cbd5e1" font-size="9.5">5 cards com 🏆 líder #1 de cada rede + alta/baixa</text>
+          <text x="368" y="350" fill="#cbd5e1" font-size="9.5">Top 10 sincronizado com os filtros aplicados</text>
+          <text x="362" y="371" fill="#f9a8d4" font-size="10" font-weight="700">• Simulador P&amp;L de Shows + Salvar no Perfil + PDF</text>
+
+          <!-- Pilar 3: Módulos Especializados & Gestão -->
+          <rect x="700" y="158" width="280" height="232" rx="12" fill="#12211c" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="712" y="180" fill="#86efac" font-size="11" font-weight="800">C. MÓDULOS &amp; ADMINISTRAÇÃO</text>
+          <text x="712" y="202" fill="#fff" font-size="10.2" font-weight="700">• Inteligência Comercial (/commercial.html)</text>
+          <text x="718" y="217" fill="#cbd5e1" font-size="9.5">Score 2.0, compatibilidade e argumentário</text>
+          <text x="712" y="236" fill="#fff" font-size="10.2" font-weight="700">• Talentos Emergentes (/rising.html)</text>
+          <text x="718" y="251" fill="#cbd5e1" font-size="9.5">Avaliação 6D e alertas de aceleração</text>
+          <text x="712" y="270" fill="#fff" font-size="10.2" font-weight="700">• Relatórios &amp; Extrações (/reports.html)</text>
+          <text x="718" y="285" fill="#cbd5e1" font-size="9.5">Exportação CSV, JSON e Dossiê A4 PDF</text>
+          <text x="712" y="304" fill="#fff" font-size="10.2" font-weight="700">• Motor &amp; Prospecção (Admin)</text>
+          <text x="718" y="319" fill="#cbd5e1" font-size="9.5">/acquisition.html + /discovery.html + OAuth IG</text>
+          <text x="712" y="338" fill="#fff" font-size="10.2" font-weight="700">• Gestão de Usuários (/users.html)</text>
+          <text x="718" y="353" fill="#cbd5e1" font-size="9.5">7 perfis · 11 permissões · Sessões · Impersonate</text>
+          <text x="712" y="374" fill="#fde047" font-size="9.5" font-weight="700">• APK Android v3.1.0 (/radar-de-talentos.apk)</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 5: MODELO DE DADOS & ISOLAMENTO MULTIUSUÁRIO -->
+    <section class="chapter page-break" id="sec-dados">
+      <span class="chapter-tag">CAPÍTULO 5 · BANCO DE DADOS E PRIVACIDADE POR LOGIN</span>
+      <h2>Modelo de Dados (SQLite WAL) &amp; Espaço Pessoal Privado por Login</h2>
+      <p>
+        Para suportar operação em larga escala com múltiplos produtores, empresários, consultores e administradores
+        simultâneos, a camada de persistência é dividida em <strong>3 camadas isoladas</strong> dentro de
+        <code>radar.sqlite</code> (complementadas por <code>discovery.sqlite</code> e <code>incubator.sqlite</code>):
+        catálogo compartilhado de inteligência, governança IAM e <strong>8 tabelas privadas indexadas por
+        <code>user_id</code></strong> com <code>ON DELETE CASCADE</code>.
+      </p>
+
+      <!-- DIAGRAMA 5: ERD MULTIUSUÁRIO -->
+      <div class="diagram-box">
+        <div class="diagram-title">
+          <strong>Diagrama 5 — Modelo Relacional (ERD) e Isolamento Multiusuário por Login (user_id)</strong>
+          <span>SQLite STRICT · Privacidade 100% por Conta</span>
+        </div>
+        <svg viewBox="0 0 1000 370" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+            </marker>
+          </defs>
+
+          <!-- Camada 1: Catálogo Compartilhado -->
+          <rect x="16" y="18" width="290" height="332" rx="12" fill="#111a33" stroke="#38bdf8" stroke-width="1.6"/>
+          <text x="28" y="40" fill="#7dd3fc" font-size="11" font-weight="800">CATÁLOGO COMPARTILHADO (LEITURA)</text>
+          <text x="28" y="55" fill="#94a3b8" font-size="9.5">Alimentado pelo Motor 3.0 — igual p/ todos</text>
+
+          <rect x="28" y="68" width="266" height="54" rx="8" fill="#18274a" stroke="#38bdf8"/>
+          <text x="38" y="85" fill="#fff" font-size="10.5" font-weight="800">talents + talent_metadata</text>
+          <text x="38" y="100" fill="#cbd5e1" font-size="9.2">PK id · name · entity_type · categories</text>
+          <text x="38" y="113" fill="#cbd5e1" font-size="9.2">wikidata_id · musicbrainz_id · genres</text>
+
+          <rect x="28" y="132" width="266" height="62" rx="8" fill="#18274a" stroke="#a855f7"/>
+          <text x="38" y="149" fill="#fff" font-size="10.5" font-weight="800">social_accounts · commercial_accounts</text>
+          <text x="38" y="164" fill="#cbd5e1" font-size="9.2">metric_current · metric_snapshots</text>
+          <text x="38" y="178" fill="#cbd5e1" font-size="9.2">media_metric_series · repertoire (SP/DZ)</text>
+          <text x="38" y="191" fill="#fde047" font-size="9">metric_review_quarantine (auditoria)</text>
+
+          <rect x="28" y="204" width="266" height="62" rx="8" fill="#18274a" stroke="#22c55e"/>
+          <text x="38" y="221" fill="#fff" font-size="10.5" font-weight="800">municipalities + demographics (IBGE)</text>
+          <text x="38" y="236" fill="#cbd5e1" font-size="9.2">5.571 municípios · lat/lon · UF · região</text>
+          <text x="38" y="250" fill="#cbd5e1" font-size="9.2">População · PIB per capita · Renda média</text>
+          <text x="38" y="263" fill="#86efac" font-size="9">territorial_alerts (sinais detectados)</text>
+
+          <rect x="28" y="276" width="266" height="60" rx="8" fill="#1a122e" stroke="#64748b"/>
+          <text x="38" y="293" fill="#e2e8f0" font-size="10.2" font-weight="700">Bancos Auxiliares Isolados</text>
+          <text x="38" y="309" fill="#cbd5e1" font-size="9.2">• discovery.sqlite (prospecção/jobs)</text>
+          <text x="38" y="324" fill="#cbd5e1" font-size="9.2">• incubator.sqlite (fila silenciosa &lt;100k)</text>
+
+          <!-- Camada 2: IAM / Sessões -->
+          <rect x="336" y="18" width="250" height="332" rx="12" fill="#1b1033" stroke="#a855f7" stroke-width="1.8"/>
+          <text x="348" y="40" fill="#e9d5ff" font-size="11" font-weight="800">IDENTIDADE &amp; ACESSO (IAM)</text>
+          <text x="348" y="55" fill="#94a3b8" font-size="9.5">Núcleo de autenticação e RBAC</text>
+
+          <rect x="348" y="72" width="226" height="100" rx="8" fill="#27154d" stroke="#c084fc"/>
+          <text x="358" y="90" fill="#fff" font-size="11" font-weight="800">👤 radar_users</text>
+          <text x="358" y="106" fill="#7dd3fc" font-size="9.5">PK id · username · email</text>
+          <text x="358" y="121" fill="#cbd5e1" font-size="9.5">role (7 perfis) · active</text>
+          <text x="358" y="136" fill="#cbd5e1" font-size="9.5">password_hash/salt (scrypt)</text>
+          <text x="358" y="151" fill="#fde047" font-size="9.5">permissions_json (11 módulos)</text>
+          <text x="358" y="165" fill="#cbd5e1" font-size="9.2">must_change_password</text>
+
+          <rect x="348" y="184" width="226" height="78" rx="8" fill="#27154d" stroke="#38bdf8"/>
+          <text x="358" y="202" fill="#fff" font-size="10.8" font-weight="800">🔑 radar_sessions</text>
+          <text x="358" y="218" fill="#cbd5e1" font-size="9.5">PK token (Cookie HttpOnly)</text>
+          <text x="358" y="233" fill="#7dd3fc" font-size="9.5">FK user_id → radar_users</text>
+          <text x="358" y="248" fill="#fde047" font-size="9.5">impersonated_user_id (suporte)</text>
+
+          <rect x="348" y="274" width="226" height="62" rx="8" fill="#22143d" stroke="#64748b"/>
+          <text x="358" y="292" fill="#fff" font-size="10.5" font-weight="800">📋 radar_access_logs</text>
+          <text x="358" y="308" fill="#cbd5e1" font-size="9.2">Auditoria de logins, falhas, IP,</text>
+          <text x="358" y="322" fill="#cbd5e1" font-size="9.2">dispositivo (Web/APK) e trocas</text>
+
+          <!-- Seta IAM -> Espaço Privado -->
+          <line x1="586" y1="125" x2="616" y2="125" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrE)"/>
+          <line x1="586" y1="225" x2="616" y2="225" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrE)"/>
+
+          <!-- Camada 3: 8 Tabelas Privadas por Login -->
+          <rect x="618" y="18" width="366" height="332" rx="12" fill="#0d231c" stroke="#22c55e" stroke-width="1.8"/>
+          <text x="630" y="40" fill="#86efac" font-size="11" font-weight="800">ESPAÇO PESSOAL PRIVADO (8 TABELAS / user_id)</text>
+          <text x="630" y="55" fill="#bbf7d0" font-size="9.5">100% isolado por effectiveUser.id · Zero vazamento</text>
+
+          <rect x="630" y="68" width="166" height="60" rx="7" fill="#133329" stroke="#22c55e"/>
+          <text x="639" y="84" fill="#fff" font-size="10" font-weight="800">⭐ user_watchlist</text>
+          <text x="639" y="99" fill="#cbd5e1" font-size="9">PK(user_id, talent_id)</text>
+          <text x="639" y="113" fill="#cbd5e1" font-size="9">status + notas privadas</text>
+
+          <rect x="806" y="68" width="166" height="60" rx="7" fill="#133329" stroke="#38bdf8"/>
+          <text x="815" y="84" fill="#fff" font-size="10" font-weight="800">⚙️ user_profile_preferences</text>
+          <text x="815" y="99" fill="#cbd5e1" font-size="9">Modo Simples/Avançado</text>
+          <text x="815" y="113" fill="#7dd3fc" font-size="9">UF · Mídia · Hist. Buscas</text>
+
+          <rect x="630" y="138" width="166" height="60" rx="7" fill="#133329" stroke="#a855f7"/>
+          <text x="639" y="154" fill="#fff" font-size="10" font-weight="800">📋 user_shortlists</text>
+          <text x="639" y="169" fill="#cbd5e1" font-size="9">+ user_shortlist_items</text>
+          <text x="639" y="183" fill="#cbd5e1" font-size="9">Listas de line-up c/ notas</text>
+
+          <rect x="806" y="138" width="166" height="60" rx="7" fill="#133329" stroke="#facc15"/>
+          <text x="815" y="154" fill="#fff" font-size="10" font-weight="800">💰 user_saved_simulations</text>
+          <text x="815" y="169" fill="#cbd5e1" font-size="9">Cenários P&amp;L completos</text>
+          <text x="815" y="183" fill="#fde047" font-size="9">Reabre sliders em 1 clique</text>
+
+          <rect x="630" y="208" width="166" height="60" rx="7" fill="#133329" stroke="#ec4899"/>
+          <text x="639" y="224" fill="#fff" font-size="10" font-weight="800">🎯 user_territorial_opps</text>
+          <text x="639" y="239" fill="#cbd5e1" font-size="9">Pipeline comercial privado</text>
+          <text x="639" y="253" fill="#cbd5e1" font-size="9">Status + notas p/ cidade</text>
+
+          <rect x="806" y="208" width="166" height="60" rx="7" fill="#133329" stroke="#14b8a6"/>
+          <text x="815" y="224" fill="#fff" font-size="10" font-weight="800">🔔 user_alert_states</text>
+          <text x="815" y="239" fill="#cbd5e1" font-size="9">PK(user_id, alert_id)</text>
+          <text x="815" y="253" fill="#cbd5e1" font-size="9">Workflow individual</text>
+
+          <rect x="630" y="278" width="342" height="58" rx="7" fill="#102920" stroke="#86efac"/>
+          <text x="640" y="295" fill="#fff" font-size="10" font-weight="800">🔖 user_saved_views — Atalhos &amp; Filtros Salvos</text>
+          <text x="640" y="311" fill="#cbd5e1" font-size="8.6">API /api/profile/* (workspace, preferences, simulations, shortlists, views, opps)</text>
+          <text x="640" y="325" fill="#86efac" font-size="8.6">Sincronizado PC, Mobile e APK · Zero vazamento via cache ou WebSocket</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 6: SEGURANÇA, RBAC E PERFORMANCE -->
+    <section class="chapter page-break" id="sec-seguranca">
+      <span class="chapter-tag">CAPÍTULO 6 · BLINDAGEM, GOVERNANÇA E PERFORMANCE</span>
+      <h2>Segurança Nível 1, Matriz de Perfis RBAC e Ganhos de Performance</h2>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4>Blindagem de Segurança (Nível 1 + Cloudflare)</h4>
+          <ul>
+            <li><strong>Sessão Obrigatória (<code>401</code>):</strong> todas as rotas <code>/api/*</code> e conexões WebSocket <code>/ws</code> externas exigem cookie <code>radar_session</code> válido.</li>
+            <li><strong>RBAC Granular no Backend (<code>403</code>):</strong> validação real das 11 permissões tanto nas rotas de API quanto no acesso direto às páginas HTML (redirecionamento <code>?denied=</code>).</li>
+            <li><strong>Anti-CSRF &amp; Anti Brute-Force:</strong> validação estrita do cabeçalho <code>Origin</code> em rotas de escrita, limite de <code>25 req/min</code> no login e bloqueio de 15 min após 6 falhas por usuário ou 20 por IP.</li>
+            <li><strong>IP Real atrás de Proxy:</strong> suporte nativo a <code>CF-Connecting-IP</code> e <code>X-Real-IP</code> para auditoria e rate-limit precisos por cliente.</li>
+            <li><strong>Cabeçalhos Modernos:</strong> HSTS 1 ano, <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> e CSP restrita a <code>'self'</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Otimizações de Performance (Medições Reais)</h4>
+          <ul>
+            <li><strong><code>/api/radar/geography</code> (IBGE):</strong> de <code>652 KB / 510 ms</code> para <strong><code>138 KB / 2 ms</code></strong> (pré-aquecimento RAM + Gzip + ETag <code>304</code> + cache 24h).</li>
+            <li><strong><code>/api/radar/cross-summary</code>:</strong> de <code>415 KB / 210 ms</code> para <strong><code>32,6 KB / 1,7 ms</code></strong> (serialização + gzip pré-computado).</li>
+            <li><strong><code>/api/radar/territorial-map</code>:</strong> de <code>671 KB / 870 ms</code> para <strong><code>33,7 KB / 1,9 ms</code></strong>.</li>
+            <li><strong>Renderização de Mapa:</strong> malha Voronoi municipal carregada sob demanda apenas para a UF ativa (eliminando 11.000+ nós SVG invisíveis).</li>
+            <li><strong>Cache de Borda São Paulo (<code>GRU</code>):</strong> assets versionados (<code>?v=</code>) servidos com <code>cf-cache-status: HIT</code> direto de Guarulhos com <code>max-age=604800, immutable</code>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Matriz dos 7 Perfis de Acesso &amp; 11 Módulos de Permissão</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Perfil (Role)</th>
+            <th>Rota Inicial</th>
+            <th>Módulos Liberados por Padrão</th>
+            <th>Espaço Privado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Superadmin / Admin</strong></td>
+            <td><code>/</code></td>
+            <td>Todos os 11 módulos (incluindo Motor de Dados, Prospecção, Usuários e Impersonação de suporte)</td>
+            <td><span class="pill pill-purple">Próprio + Suporte</span></td>
+          </tr>
+          <tr>
+            <td><strong>Analista</strong> (<code>analyst</code>)</td>
+            <td><code>/acquisition.html</code></td>
+            <td>Visão Geral, Audiência, Comercial, Emergentes, Relatórios, Eventos, Motor de Dados, Prospecção</td>
+            <td><span class="pill pill-ok">100% Privado</span></td>
+          </tr>
+          <tr>
+            <td><strong>Produtor</strong> (<code>producer</code>)</td>
+            <td><code>/audience.html</code></td>
+            <td>Visão Geral, Audiência, Comercial, Emergentes, Relatórios, Simulador P&amp;L, Radar IA, Eventos</td>
+            <td><span class="pill pill-ok">100% Privado</span></td>
+          </tr>
+          <tr>
+            <td><strong>Empresário</strong> (<code>entrepreneur</code>)</td>
+            <td><code>/commercial.html</code></td>
+            <td>Visão Geral, Audiência, Comercial, Emergentes, Relatórios, Simulador P&amp;L, Radar IA</td>
+            <td><span class="pill pill-ok">100% Privado</span></td>
+          </tr>
+          <tr>
+            <td><strong>Consultor</strong> (<code>consultant</code>)</td>
+            <td><code>/</code></td>
+            <td>Visão Geral, Audiência, Comercial, Emergentes, Relatórios, Radar IA</td>
+            <td><span class="pill pill-ok">100% Privado</span></td>
+          </tr>
+          <tr>
+            <td><strong>Visitante</strong> (<code>visitor</code>)</td>
+            <td><code>/</code></td>
+            <td>Visão Geral, Talentos Emergentes, Relatórios (demais bloqueados por API 403 e HTML 302)</td>
+            <td><span class="pill pill-cyan">Restrito</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Inventário Estrutural do Código-Fonte</h3>
+      <div class="grid-3">
+        <div class="card">
+          <h4>Backend (37 módulos <code>.mjs</code>)</h4>
+          <p><code>app.mjs</code>, <code>users.mjs</code>, <code>user-workspace.mjs</code>, <code>database/index.mjs</code>, <code>menu-integration.mjs</code>, <code>territorial-intelligence.mjs</code>, <code>incubator.mjs</code>, <code>acquisition.mjs</code>, <code>instagram-oauth.mjs</code>, <code>discovery/*</code>, <code>commercial*.mjs</code>, <code>reports.mjs</code>, <code>realtime-socket.mjs</code>, <code>rising-discoveries.mjs</code>, <code>acceleration-discoveries.mjs</code>.</p>
+        </div>
+        <div class="card">
+          <h4>Frontend (45 arquivos em <code>dashboard/</code>)</h4>
+          <p>11 páginas HTML (<code>index</code>, <code>audience</code>, <code>commercial</code>, <code>rising</code>, <code>reports</code>, <code>events</code>, <code>acquisition</code>, <code>discovery</code>, <code>users</code>, <code>login</code>, <code>terms/privacy</code>), motores JS (<code>audience-dashboard.js</code>, <code>intelligence-studio.js</code>, <code>user-workspace.js</code>, <code>rising-notifications.js</code>, <code>home3.js</code>, <code>layout.js</code>) e <code>radar-de-talentos.apk</code>.</p>
+        </div>
+        <div class="card">
+          <h4>Qualidade (42 suítes · 164 testes)</h4>
+          <p>Testes automatizados em <code>node:test</code> cobrindo banco SQLite, conectores oficiais, regra &gt;100k da Incubadora, Inteligência Territorial, Segurança Nível 1 (<code>api-security-hardening.test.mjs</code>) e Isolamento Multiusuário (<code>user-workspace-isolation.test.mjs</code>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULO 7: GUIA OPERACIONAL -->
+    <section class="chapter page-break" id="sec-operacao">
+      <span class="chapter-tag">CAPÍTULO 7 · OPERAÇÃO CONTÍNUA E DEPLOY</span>
+      <h2>Rotina Operacional, Contingência e Checklist de Inauguração</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Ciclo Padrão de Atualização (Zero Improviso)</h4>
+          <ol style="margin:0;padding-left:18px;font-size:12px;color:#dfd7f3">
+            <li style="margin-bottom:4px">Executar <code>npm run build</code> e <code>npm test</code> garantindo <strong>100% dos testes aprovados</strong>.</li>
+            <li style="margin-bottom:4px">Atualizar cache-buster <code>?v=</code> em <code>index.html</code> quando alterar CSS/JS (cache imutável na Cloudflare).</li>
+            <li style="margin-bottom:4px">Executar <code>git commit</code> e <code>git push origin main</code>.</li>
+            <li style="margin-bottom:4px">Rodar <code>deploy-gcloud.sh deploy</code> na VM <code>radar-producao</code> (cria backup pré-deploy automático de código + SQLite, reconstrói Docker e valida <code>/api/health</code>).</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h4>Contingência &amp; Abertura ao Público</h4>
+          <ul>
+            <li><strong>Restauração de Backup:</strong> backups diários gravados em <code>/home/develop_diskingressos/radar-backups/daily/</code> (14 dias) e replicados em <code>gs://radar-talentos-backups-0023634133/daily/</code> (30 dias).</li>
+            <li><strong>Tela Pré-Inauguração:</strong> a camada neutra <code>#neutral-prelaunch-overlay</code> em <code>login.html</code> permanece ativa protegendo a marca até autorização expressa de remoção para lançamento oficial.</li>
+            <li><strong>Pronto para Escala:</strong> com 14 GB livres na VM, cache em São Paulo (<code>GRU</code>) e isolamento completo por login, o sistema suporta onboarding imediato de equipes e clientes.</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer class="doc-foot">
+        <span><strong>Radar de Talentos</strong> — Documentação Completa de Arquitetura, Produto e Evolução</span>
+        <span>Commit <code>6f901cf</code> · 164/164 testes · Gerado em 03/12/2026 · https://radardetalentos.net.br</span>
+      </footer>
+    </section>
+  </main>
+</div>
+</body>
+</html>

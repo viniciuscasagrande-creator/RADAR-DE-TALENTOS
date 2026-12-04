@@ -34,7 +34,8 @@ try {
   if (process.env.RADAR_PERSISTENT_REQUIRED === '1' && discoveryDb.prepare('PRAGMA quick_check').get().quick_check !== 'ok') {
     throw Error('Discovery inconsistente');
   }
-  syncAllMenusData(database, discoveryDb, { seedOperationalMetrics: true });
+  // Modo estrito: não semeia séries do catálogo e remove as já fabricadas (purgeFabricatedMetrics).
+  syncAllMenusData(database, discoveryDb, { seedOperationalMetrics: false });
 } finally {
   discoveryDb?.close();
 }

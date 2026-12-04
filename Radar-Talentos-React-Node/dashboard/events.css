@@ -29,14 +29,15 @@
 
 /* ==========================================================================
    Painel de Filtros Redesenhado: Barra Principal + O quê / Onde / Quando + Ativos
+   Alinhado às superfícies e bordas padrão do Radar de Talentos (rising.css)
    ========================================================================== */
 .ev-filter-card {
   margin: 12px 0 14px;
-  padding: 18px;
-  border-radius: 16px;
-  background: #161619;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.34);
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #151122 0%, #0f0c17 100%);
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), 0 0 10px rgba(168, 85, 247, 0.12);
   max-width: 100%;
 }
 
@@ -51,14 +52,14 @@
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
-  color: #9ca3af;
+  color: #94a3b8;
 }
 
 .ev-chevron {
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
-  color: #d4d4d8;
+  color: #cbd5e1;
   transition: transform 0.15s ease;
 }
 
@@ -85,7 +86,7 @@
   position: absolute;
   left: 13px;
   pointer-events: none;
-  color: #71717a;
+  color: #94a3b8;
 }
 
 .ev-artist-search input {
@@ -93,22 +94,26 @@
   height: 40px;
   padding: 0 12px 0 38px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #111114;
-  color: #f4f4f5;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(10, 7, 22, 0.88);
+  color: #f8fafc;
   font-size: 0.9rem;
   font-weight: 400;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ev-artist-search input::placeholder {
-  color: #71717a;
+  color: #94a3b8;
+}
+
+.ev-artist-search input:hover {
+  border-color: rgba(192, 132, 252, 0.6);
 }
 
 .ev-artist-search input:focus {
   outline: none;
-  border-color: rgba(96, 165, 250, 0.65);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
 .ev-filter-top-actions {
@@ -122,39 +127,43 @@
   height: 40px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: #1b1b1f;
-  color: #f4f4f5;
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  background: rgba(24, 16, 46, 0.85);
+  color: #f3e8ff;
   font-size: 0.85rem;
-  font-weight: 500;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ev-filter-card .ev-btn-ghost:hover:not(:disabled) {
-  background: #25252b;
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(56, 189, 248, 0.15);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
 }
 
 .ev-filter-card .ev-btn-primary {
   height: 40px;
   padding: 0 20px;
   border-radius: 10px;
-  border: 1px solid #f4f4f5;
-  background: #f4f4f5;
-  color: #111114;
+  border: 1px solid rgba(233, 213, 255, 0.65);
+  background: linear-gradient(135deg, #9333ea, #6366f1);
+  color: #ffffff;
   font-size: 0.87rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.12s ease;
+  box-shadow: 0 4px 14px rgba(147, 51, 234, 0.34);
+  transition: filter 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
 .ev-filter-card .ev-btn-primary:hover:not(:disabled) {
-  background: #ffffff;
+  filter: brightness(1.08);
+  border-color: #38bdf8;
 }
 
 .ev-filter-card .ev-btn-primary:active:not(:disabled) {
@@ -169,10 +178,10 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.18);
+  background: rgba(56, 189, 248, 0.22);
   color: #7dd3fc;
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Três perguntas: O quê / Onde / Quando */
@@ -188,19 +197,27 @@
   flex-direction: column;
   gap: 11px;
   padding: 14px 16px 16px;
-  border-radius: 12px;
-  background: #1f1f23;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 11px;
+  background: linear-gradient(160deg, rgba(27, 20, 44, 0.92) 0%, rgba(17, 13, 27, 0.94) 100%);
+  border: 1px solid rgba(192, 132, 252, 0.38);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24), 0 0 8px rgba(168, 85, 247, 0.1);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   min-width: 0;
+}
+
+.ev-filter-group:hover,
+.ev-filter-group:focus-within {
+  border-color: rgba(192, 132, 252, 0.65);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), 0 0 12px rgba(168, 85, 247, 0.18);
 }
 
 .ev-group-title {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: #a1a1aa;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #cbd5e1;
   text-transform: none;
   letter-spacing: 0;
   margin-bottom: 2px;
@@ -212,7 +229,7 @@
   gap: 5px;
   font-size: 0.78rem;
   font-weight: 500;
-  color: #a1a1aa;
+  color: #94a3b8;
   text-transform: none;
   letter-spacing: 0;
   white-space: normal;
@@ -224,7 +241,7 @@
 .ev-field-label {
   font-size: 0.78rem;
   font-weight: 500;
-  color: #a1a1aa;
+  color: #94a3b8;
   line-height: 1.25;
 }
 
@@ -234,9 +251,9 @@
   height: 38px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  background: #151518;
-  color: #f4f4f5;
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  background: rgba(10, 7, 22, 0.88);
+  color: #f8fafc;
   font-size: 0.88rem;
   font-weight: 500;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
@@ -244,14 +261,14 @@
 
 .ev-filter-card select:hover,
 .ev-filter-card .ev-date-input:hover:not(.is-locked) {
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(192, 132, 252, 0.62);
 }
 
 .ev-filter-card select:focus,
 .ev-filter-card .ev-date-input:focus {
   outline: none;
-  border-color: rgba(96, 165, 250, 0.65);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
 /* Comboboxes customizados (Região / estado em cascata & Município com busca) */
@@ -265,9 +282,9 @@
   height: 38px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  background: #151518;
-  color: #f4f4f5;
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  background: rgba(10, 7, 22, 0.88);
+  color: #f8fafc;
   font-size: 0.88rem;
   font-weight: 500;
   display: flex;
@@ -276,19 +293,19 @@
   gap: 8px;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .ev-filter-card .ev-combo-trigger:hover {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: #18181c;
+  border-color: rgba(192, 132, 252, 0.62);
+  background: rgba(16, 11, 34, 0.94);
 }
 
 .ev-filter-card .ev-combo-trigger:focus-visible,
 .ev-filter-card .ev-combo-trigger[aria-expanded="true"] {
   outline: none;
-  border-color: rgba(96, 165, 250, 0.65);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
 .ev-combo-value {
@@ -305,10 +322,10 @@
   left: 0;
   z-index: 60;
   min-width: 100%;
-  border-radius: 11px;
-  background: #18181c;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  border-radius: 12px;
+  background: linear-gradient(160deg, #18112b 0%, #100b1d 100%);
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.68), 0 0 14px rgba(168, 85, 247, 0.18);
   padding: 10px;
 }
 
@@ -328,37 +345,38 @@
   gap: 5px;
   padding-bottom: 9px;
   margin-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(168, 85, 247, 0.24);
 }
 
 .ev-filter-card .ev-geo-region-btn {
   height: 27px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #222227;
-  color: #d4d4d8;
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  background: rgba(24, 16, 46, 0.8);
+  color: #cbd5e1;
   font-size: 0.76rem;
   font-weight: 500;
   cursor: pointer;
 }
 
 .ev-filter-card .ev-geo-region-btn:hover {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(192, 132, 252, 0.65);
   color: #ffffff;
-  background: #2b2b32;
+  background: rgba(147, 51, 234, 0.24);
 }
 
 .ev-filter-card .ev-geo-region-btn.is-active {
-  background: rgba(56, 189, 248, 0.15);
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.58);
+  color: #bae6fd;
+  font-weight: 600;
 }
 
 .ev-geo-states-head {
   font-size: 0.73rem;
   font-weight: 500;
-  color: #71717a;
+  color: #94a3b8;
   margin: 0 0 6px 2px;
 }
 
@@ -378,7 +396,7 @@
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
-  color: #e4e4e7;
+  color: #e2e8f0;
   font-size: 0.82rem;
   font-weight: 450;
   display: flex;
@@ -391,20 +409,20 @@
 }
 
 .ev-filter-card .ev-combo-opt:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(168, 85, 247, 0.18);
   color: #ffffff;
 }
 
 .ev-filter-card .ev-combo-opt.is-selected {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.35);
-  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
   font-weight: 600;
 }
 
 .ev-combo-opt-meta {
   font-size: 0.73rem;
-  color: #71717a;
+  color: #94a3b8;
 }
 
 .ev-combo-opt.is-selected .ev-combo-opt-meta {
@@ -430,7 +448,7 @@
   width: 14px;
   height: 14px;
   pointer-events: none;
-  color: #71717a;
+  color: #94a3b8;
 }
 
 .ev-combo-search-wrap input {
@@ -438,14 +456,19 @@
   height: 34px;
   padding: 0 10px 0 32px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #111114;
-  color: #f4f4f5;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(10, 7, 22, 0.9);
+  color: #f8fafc;
   font-size: 0.82rem;
 }
 
 .ev-combo-search-wrap input::placeholder {
-  color: #71717a;
+  color: #94a3b8;
+}
+
+.ev-combo-search-wrap input:focus {
+  outline: none;
+  border-color: #38bdf8;
 }
 
 .ev-city-options {
@@ -460,7 +483,7 @@
   margin: 0;
   padding: 10px 8px;
   font-size: 0.8rem;
-  color: #71717a;
+  color: #94a3b8;
   text-align: center;
 }
 
@@ -476,26 +499,27 @@
   height: 31px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: transparent;
-  color: #a1a1aa;
+  border: 1px solid rgba(168, 85, 247, 0.34);
+  background: rgba(18, 12, 34, 0.72);
+  color: #cbd5e1;
   font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ev-filter-card .ev-chip-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #f4f4f5;
+  background: rgba(147, 51, 234, 0.22);
+  border-color: rgba(192, 132, 252, 0.7);
+  color: #ffffff;
 }
 
 .ev-filter-card .ev-chip-btn.is-active {
-  background: rgba(56, 189, 248, 0.13);
-  border-color: rgba(56, 189, 248, 0.48);
-  color: #7dd3fc;
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.34), rgba(56, 189, 248, 0.24));
+  border-color: #38bdf8;
+  color: #ffffff;
   font-weight: 600;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
 }
 
 .ev-field-hint {
@@ -517,14 +541,14 @@
 }
 
 .ev-filter-card .ev-date-input::placeholder {
-  color: #71717a;
+  color: #94a3b8;
   font-weight: 400;
 }
 
 .ev-filter-card .ev-date-input.is-locked {
-  background: #17171b;
-  color: #a1a1aa;
-  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(14, 10, 28, 0.7);
+  color: #94a3b8;
+  border-color: rgba(168, 85, 247, 0.22);
   cursor: default;
 }
 
@@ -551,7 +575,7 @@
 .ev-popover-head strong {
   font-size: 0.86rem;
   font-weight: 600;
-  color: #f4f4f5;
+  color: #f8fafc;
 }
 
 .ev-filter-card .ev-popover-close {
@@ -559,15 +583,16 @@
   height: 26px;
   padding: 0;
   border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: transparent;
-  color: #a1a1aa;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(24, 16, 46, 0.7);
+  color: #cbd5e1;
   font-size: 1rem;
   line-height: 1;
 }
 
 .ev-filter-card .ev-popover-close:hover {
-  background: rgba(255, 255, 255, 0.08);
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
   color: #ffffff;
 }
 
@@ -583,9 +608,9 @@
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #111114;
-  color: #f4f4f5;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(10, 7, 22, 0.9);
+  color: #f8fafc;
   font-size: 0.8rem;
 }
 
@@ -593,16 +618,16 @@
   height: 34px;
   padding: 0 12px;
   border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  background: rgba(56, 189, 248, 0.16);
-  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(2, 132, 199, 0.4));
+  color: #f8fafc;
   font-size: 0.78rem;
   font-weight: 600;
 }
 
 .ev-filter-card .ev-btn-save-view:hover {
-  background: rgba(56, 189, 248, 0.28);
-  color: #ffffff;
+  border-color: #38bdf8;
+  filter: brightness(1.12);
 }
 
 .ev-saved-views-msg {
@@ -625,8 +650,8 @@
   gap: 6px;
   padding: 4px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(24, 16, 46, 0.55);
+  border: 1px solid rgba(168, 85, 247, 0.22);
 }
 
 .ev-filter-card .ev-saved-view-apply {
@@ -637,7 +662,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #f4f4f5;
+  color: #f8fafc;
   font-size: 0.8rem;
   font-weight: 500;
   display: flex;
@@ -649,7 +674,7 @@
 }
 
 .ev-filter-card .ev-saved-view-apply:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(168, 85, 247, 0.18);
 }
 
 .ev-saved-view-apply span {
@@ -661,7 +686,7 @@
 
 .ev-saved-view-apply small {
   font-size: 0.71rem;
-  color: #71717a;
+  color: #94a3b8;
   font-weight: 400;
   max-width: 100%;
   overflow: hidden;
@@ -676,14 +701,14 @@
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
-  color: #71717a;
+  color: #94a3b8;
   font-size: 0.9rem;
   flex-shrink: 0;
 }
 
 .ev-filter-card .ev-saved-view-del:hover {
   background: rgba(239, 68, 68, 0.16);
-  border-color: rgba(239, 68, 68, 0.35);
+  border-color: rgba(239, 68, 68, 0.4);
   color: #fca5a5;
 }
 
@@ -695,7 +720,7 @@
   justify-content: space-between;
   gap: 10px 14px;
   padding-top: 13px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(168, 85, 247, 0.25);
 }
 
 .ev-active-chips-wrap {
@@ -710,7 +735,7 @@
 .ev-active-label {
   font-size: 0.82rem;
   font-weight: 500;
-  color: #71717a;
+  color: #94a3b8;
 }
 
 .ev-active-chips {
@@ -723,16 +748,16 @@
 
 .ev-active-empty {
   font-size: 0.81rem;
-  color: #71717a;
+  color: #94a3b8;
 }
 
 .ev-filter-card .ev-active-chip {
   height: 29px;
   padding: 0 10px 0 11px;
   border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  background: rgba(56, 189, 248, 0.12);
-  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
   font-size: 0.79rem;
   font-weight: 500;
   display: inline-flex;
@@ -740,13 +765,13 @@
   gap: 7px;
   cursor: pointer;
   max-width: 100%;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .ev-filter-card .ev-active-chip:hover {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: rgba(56, 189, 248, 0.55);
-  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.24);
+  border-color: #38bdf8;
+  color: #ffffff;
 }
 
 .ev-active-chip-x {
@@ -765,7 +790,7 @@
 
 .ev-result-count {
   font-size: 0.83rem;
-  color: #a1a1aa;
+  color: #cbd5e1;
   font-variant-numeric: tabular-nums;
 }
 

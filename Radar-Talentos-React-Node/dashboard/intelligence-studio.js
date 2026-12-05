@@ -59,6 +59,8 @@
   const headerTop = el('div', 'studio-top-row');
   // Alertas Inteligentes de Aceleração (Rankings): oculto por decisão de produto (04/12). Para reativar, troque para true.
   const SHOW_SMART_ALERTS = false;
+  // Panorama visual (Rankings): oculto (04/12) — a informação fica concentrada no card do Ranking. Para reativar, troque para true.
+  const SHOW_PANORAMA = false;
 
   const heading = el('div', 'studio-title-wrap');
   const eyebrowEl = el('span', 'studio-eyebrow', '');
@@ -1018,7 +1020,7 @@
 
   const tableCard = el('article', 'studio-panel studio-table-panel');
   const tt = el('div', 'studio-panel-title');
-  const ttTitle = el('h3', null, 'Ranking Geral & Por Plataforma (5 Mídias + Variação no Período)');
+  const ttTitle = el('h3', null, 'Visão Completa dos Artistas');
   const ttSub = el('span', 'studio-source', 'Indicadores respeitando a métrica original de cada plataforma · Clique no artista para abrir Ficha 360°');
   tt.append(ttTitle, ttSub);
   const tableWrap = el('div', 'studio-table-scroll');
@@ -1140,14 +1142,12 @@
     ro.observe(advChartHost);
   }
 
-  if (SHOW_SMART_ALERTS) {
-    bottomSplit.append(chartCard, emergingPanel);
-  } else {
-    // Sem os alertas, o Panorama ocupa a largura toda
-    bottomSplit.classList.add('is-single');
-    bottomSplit.append(chartCard);
-  }
-  content.append(advVisualChartPanel, mediaComparePanel, tableCard, bottomSplit);
+  // Cada card só entra se a sua chave estiver ligada; com apenas um, ele ocupa a largura toda
+  const bottomCards = [...(SHOW_PANORAMA ? [chartCard] : []), ...(SHOW_SMART_ALERTS ? [emergingPanel] : [])];
+  if (bottomCards.length === 1) bottomSplit.classList.add('is-single');
+  bottomSplit.append(...bottomCards);
+  content.append(advVisualChartPanel, mediaComparePanel, tableCard);
+  if (bottomCards.length) content.append(bottomSplit);
 
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
   status.setAttribute('role', 'status');
@@ -5093,7 +5093,7 @@
     chart.replaceChildren();
     tableWrap.replaceChildren();
 
-    ttTitle.textContent = `Ranking Geral & Multi-Plataforma — ${topLabelTxt} · Período: ${effPeriodLabel}`;
+    ttTitle.textContent = `Visão Completa dos Artistas — ${topLabelTxt} · Período: ${effPeriodLabel}`;
     ttSub.textContent = `Fotografia real verificada na Data Início (${formatBrDate(effStartIso)}) vs. Data Final (${formatBrDate(effEndIso)}) + Variação no período · Clique no artista para abrir Ficha 360°`;
     chartH3.textContent = 'Panorama visual';
 

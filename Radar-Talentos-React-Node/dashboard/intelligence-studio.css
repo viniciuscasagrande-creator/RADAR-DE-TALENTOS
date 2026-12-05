@@ -530,12 +530,54 @@
   font-size: 12px;
 }
 
-.talent-home .studio-found-count {
-  font-size: 12.5px;
-  color: #5eead4;
-  font-weight: 600;
-  white-space: nowrap;
+/* Resumo da pesquisa em destaque (ajuste reunião 04/12) */
+.talent-home .studio-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.talent-home .studio-found-count {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #a7f3d0;
+  white-space: nowrap;
+}
+
+.talent-home .studio-sum-item strong {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.talent-home .studio-sum-item.is-match strong {
+  font-size: 22px;
+  color: #5eead4;
+}
+
+.talent-home .studio-sum-item.is-out,
+.talent-home .studio-sum-item.is-base {
+  color: #a39bb5;
+}
+
+.talent-home .studio-limit-inline {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #a7f3d0;
+  white-space: nowrap;
+}
+
+.talent-home .studio-limit-inline select {
+  height: 30px;
+  min-width: 78px;
 }
 
 /* Botão do Card de Período (Data Início e Data Final) e Modal de Calendário */
@@ -2469,4 +2511,42 @@
   .talent-home .studio-monitored-tiers-bar {
     grid-template-columns: 1fr;
   }
+}
+
+/* Ajuste reunião 04/12: Ficha 360° em tela própria (esconde indicadores do topo e cards de categoria) */
+body.radar-ficha-screen #executive-kpis,
+body.radar-ficha-screen #kpis,
+body.radar-ficha-screen #category-scope,
+body.radar-ficha-screen #audience-kpis,
+body.radar-ficha-screen .overview-20-grid {
+  display: none !important;
+}
+
+body.radar-ficha-screen .studio-ficha-360 {
+  margin-top: 0;
+}
+
+.talent-home .studio-ficha-actions .studio-button {
+  order: -1;
+}
+
+/* Ajuste reunião 04/12: tela de Coletas — uma linha por coleta */
+.exec-collections-table td,
+.exec-collections-table th {
+  white-space: nowrap;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+  vertical-align: middle;
+}
+
+.exec-collections-table td:nth-child(7) {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exec-modal-count-line {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+  color: #a7f3d0;
 }

@@ -3567,6 +3567,55 @@ export function importOfficialAgenda(db, {
  * Cruzamento Inteligente das Informações (4 Mídias + MusicBrainz + Audiência Regional + Demografia IBGE;
  * Ticketeiras mantidas apenas como consulta opcional complementar, sem participar dos rankings).
  */
+// Ajuste reunião 04/12: lista real das coletas recentes (mesma fonte usada no card "Coletas recentes"),
+// para que o número do card e a lista aberta ao clicar sejam idênticos e filtráveis por categoria.
+export function listRecentCollections(db, params = new URLSearchParams()) {
+  const days = Math.min(90, Math.max(1, Number(params.get('days') || 7)));
+  const categoryParam = (params.get('category') || '').trim();
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const categoryClause = `AND (? = '' OR EXISTS (
+      SELECT 1 FROM talent_categories tc WHERE tc.talent_id = t.id
+        AND (CAST(tc.category_id AS TEXT) = ? OR EXISTS (SELECT 1 FROM categories c WHERE c.id = tc.category_id AND lower(c.name) = lower(?)))))`;
+  let source = 'commercial_snapshots';
+  let rows = db.prepare(
+    `SELECT s.observed_on, s.metric, s.value, s.source, a.talent_id, a.network, a.url, t.name
+     FROM commercial_snapshots s
+     JOIN commercial_accounts a ON a.id = s.account_id
+     JOIN talents t ON t.id = a.talent_id
+     WHERE s.observed_on >= ? AND t.blocked = 0 ${categoryClause}
+     ORDER BY s.observed_on DESC, t.name ASC, a.network ASC`
+  ).all(since, categoryParam, categoryParam, categoryParam);
+  if (!rows.length) {
+    source = 'metric_current';
+    rows = db.prepare(
+      `SELECT COALESCE(m.observed_on, substr(m.collected_at, 1, 10)) AS observed_on, m.metric, m.value, m.source,
+              m.talent_id, m.network, NULL AS url, t.name
+       FROM metric_current m
+       JOIN talents t ON t.id = m.talent_id
+       WHERE m.value IS NOT NULL AND (m.observed_on >= ? OR substr(m.collected_at, 1, 10) >= ?) AND t.blocked = 0 ${categoryClause}
+       ORDER BY observed_on DESC, t.name ASC, m.network ASC`
+    ).all(since, since, categoryParam, categoryParam, categoryParam);
+  }
+  const catMap = new Map();
+  for (const r of db.prepare('SELECT tc.talent_id, c.name FROM talent_categories tc JOIN categories c ON c.id = tc.category_id').all()) {
+    if (!catMap.has(r.talent_id)) catMap.set(r.talent_id, []);
+    catMap.get(r.talent_id).push(r.name);
+  }
+  const items = rows.map(r => ({
+    observed_on: r.observed_on,
+    talent_id: r.talent_id,
+    name: r.name,
+    categories: catMap.get(r.talent_id) || [],
+    network: r.network,
+    metric: r.metric,
+    value: r.value,
+    formatted: r.value != null ? formatCompactPtBr(r.value) : '—',
+    source: r.source || null,
+    url: r.url || null
+  }));
+  return { total: items.length, since, days, source, category: categoryParam || null, items };
+}
+
 export function getCrossMenuSummary(db, params = new URLSearchParams(), options = {}) {
   const q = norm(params.get('q') || '');
   const talentParam = (params.get('talent') || '').trim();
@@ -3883,13 +3932,17 @@ export function getCrossMenuSummary(db, params = new URLSearchParams(), options 
     a.name.localeCompare(b.name)
   );
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-  const recentCommSnaps = commSnapshots.filter(s => s.observed_on >= sevenDaysAgo).length;
-  const recentCurMetrics = currentMetrics.filter(c => c.value != null && ((c.observed_on && c.observed_on >= sevenDaysAgo) || (c.collected_at && c.collected_at.slice(0, 10) >= sevenDaysAgo))).length;
-  const recentCollections7d = Math.max(recentCommSnaps, recentCurMetrics);
-  const totalConfirmedProfiles = commAccounts.length;
+  // Ajuste reunião 04/12: com categoria/modalidade escolhida, os cards do topo passam a contar só aquele recorte
+  const isScopedByCategory = Boolean(categoryParam || modalityParam);
+  const scopeIds = new Set(filteredTalents.map(t => t.id));
+  const recentCollections7d = listRecentCollections(db, new URLSearchParams({ days: '7', category: categoryParam })).total;
+  const totalConfirmedProfiles = isScopedByCategory
+    ? commAccounts.filter(a => scopeIds.has(a.talent_id)).length
+    : commAccounts.length;
   const withCollectedCount = items.filter(i => i.hasCollectedMetric).length;
-  const totalTalentsCount = db.prepare('SELECT count(*) n FROM talents WHERE blocked = 0').get().n;
+  const totalTalentsCount = isScopedByCategory
+    ? filteredTalents.length
+    : db.prepare('SELECT count(*) n FROM talents WHERE blocked = 0').get().n;
   const qualityCoveragePct = totalTalentsCount > 0 && withCollectedCount > 0
     ? Number(((withCollectedCount / totalTalentsCount) * 100).toFixed(1))
     : null;

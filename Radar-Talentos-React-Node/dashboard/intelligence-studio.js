@@ -744,6 +744,17 @@
     makeCleanField('Período', periodSelect, 'studio-field-period'),
     makeCleanField('Datas', dateTriggerBtn, 'studio-field-daterange')
   );
+  // Esboço 05/12: "Buscar artista" sai do topo e entra na linha dos filtros, depois do Período
+  const quickSearchInput = document.getElementById('artist-quick-search');
+  const quickSearchBtn = document.getElementById('artist-quick-btn');
+  const quickSearchList = document.getElementById('talent-datalist');
+  if (quickSearchInput && quickSearchBtn) {
+    const searchWrap = el('div', 'studio-search-inline');
+    searchWrap.append(quickSearchInput);
+    if (quickSearchList) searchWrap.append(quickSearchList);
+    searchWrap.append(quickSearchBtn);
+    primaryRow.append(makeCleanField('Buscar artista', searchWrap, 'studio-field-search'));
+  }
   // Menos é mais: o calendário só aparece quando o período é "Personalizado"
   const dateRangeField = primaryRow.querySelector('.studio-field-daterange');
   const syncDateFieldVisibility = () => {
@@ -856,7 +867,28 @@
   advMetricsStrip.id = 'studio-advanced-metrics';
   advCommandBar.append(advTopRow, advMetricsStrip);
 
-  header.append(viewNavBar, headerTop, primaryRow, moreSection, activeFilterBanner, advCommandBar);
+  // Esboço 05/12: cards do Radar (indicadores + categorias) ficam abaixo dos filtros e só aparecem depois do Buscar
+  const resultCardsHost = el('div', 'studio-result-cards');
+  resultCardsHost.id = 'studio-result-cards';
+  header.append(viewNavBar, headerTop, primaryRow, moreSection, resultCardsHost, activeFilterBanner, advCommandBar);
+
+  function mountResultCards() {
+    const execKpisEl = document.getElementById('executive-kpis');
+    if (execKpisEl && execKpisEl.parentElement !== resultCardsHost) resultCardsHost.prepend(execKpisEl);
+    const catBar = document.querySelector('.home3-categories-bar');
+    if (catBar && catBar.parentElement !== resultCardsHost) resultCardsHost.append(catBar);
+  }
+
+  let searchSubmitted = false;
+  function setSearchSubmitted(on) {
+    searchSubmitted = Boolean(on);
+    document.body.classList.toggle('radar-search-submitted', searchSubmitted);
+    if (searchSubmitted) mountResultCards();
+  }
+  quickSearchBtn?.addEventListener('click', () => setSearchSubmitted(true));
+  quickSearchInput?.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') setSearchSubmitted(true);
+  });
 
   // =========================================================================
   // BLOCO 2: FICHA 360° DO ARTISTA (SEÇÃO 8: 4 SEÇÕES ESTRATÉGICAS)
@@ -1039,6 +1071,9 @@
   const ttTitle = el('h3', null, 'Visão Completa dos Artistas');
   const ttSub = el('span', 'studio-source', 'Indicadores respeitando a métrica original de cada plataforma · Clique no artista para abrir Ficha 360°');
   tt.append(ttTitle, ttSub);
+  // 05/12: com um modo só, o Exportar CSV (antes exclusivo do Modo Avançado) fica no card Visão Completa
+  const ttActions = el('div', 'studio-table-actions');
+  tt.append(ttActions);
   const tableWrap = el('div', 'studio-table-scroll');
   tableCard.append(tt, tableWrap);
 
@@ -3366,8 +3401,9 @@
   });
 
   let lastAdvancedFilteredList = [];
+  ttActions.append(advExportCsvBtn);
   advExportCsvBtn.addEventListener('click', () => {
-    const list = lastAdvancedFilteredList.length ? lastAdvancedFilteredList : getFilteredAndSortedArtists();
+    const list = getFilteredAndSortedArtists();
     const escCsv = v => {
       const s = v == null ? '' : String(v);
       return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -5014,6 +5050,7 @@
       geoUfSelect.value
     );
     document.body.classList.toggle('radar-filters-active', userHasFilters);
+    mountResultCards();
 
     // Controla visibilidade das seções conforme a Área Ativa (Seção 4) e o Modo Simples / Avançado (Seção 11)
     const isAdvancedMode = document.body.dataset.radarMode === 'advanced';
@@ -5709,6 +5746,7 @@
     loadFicha360();
   });
   clearFiltersBtn.addEventListener('click', resetAllStudioFilters);
+  clearFiltersBtn.addEventListener('click', () => setSearchSubmitted(false));
   refresh.addEventListener('click', async () => {
     refresh.disabled = true;
     refresh.textContent = '⚙ Coletando APIs...';

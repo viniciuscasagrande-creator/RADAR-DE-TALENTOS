@@ -13,7 +13,9 @@
     if (!main || !overview || !studio || document.getElementById('home3-advanced')) return;
     document.body.classList.add('home3-enabled');
 
-    const savedMode = localStorage.getItem('radar_experience_mode') === 'advanced' ? 'advanced' : 'simple';
+    // 05/12: Modo Simples e Avançado unificados em um modo só (sem seletor no topo)
+    const SHOW_MODE_SWITCHER = false;
+    const savedMode = 'simple';
     document.body.dataset.radarMode = savedMode;
 
     const el = (tag, cls, text) => {
@@ -39,7 +41,7 @@
     }
 
     const topSearchBar = overview.querySelector('.top-search-bar');
-    if (topSearchBar && !document.getElementById('radar-mode-switcher')) {
+    if (SHOW_MODE_SWITCHER && topSearchBar && !document.getElementById('radar-mode-switcher')) {
       const modeGroup = el('div', 'radar2-mode-switcher');
       modeGroup.id = 'radar-mode-switcher';
       modeGroup.setAttribute('role', 'group');

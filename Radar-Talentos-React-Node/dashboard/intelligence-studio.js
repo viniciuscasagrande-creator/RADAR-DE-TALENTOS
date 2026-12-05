@@ -866,9 +866,9 @@
   fichaPanel.hidden = !fichaExplicitlyOpen;
   const fichaHead = el('div', 'studio-panel-title');
   const fichaHeadLeft = el('div');
-  fichaHeadLeft.append(
-    el('h3', null, 'Ficha 360° do Artista')
-  );
+  const fichaHeadTitle = el('h3', null, 'Ficha 360° do Artista');
+  fichaHeadTitle.id = 'studio-ficha-360-title';
+  fichaHeadLeft.append(fichaHeadTitle);
   const fichaHeadRight = el('div', 'studio-ficha-actions');
   fichaHeadRight.style.display = 'flex';
   fichaHeadRight.style.gap = '8px';
@@ -876,18 +876,35 @@
   const scrollToMapBtn = el('button', 'secondary-button', '⌖ Ver no Mapa de Oportunidades ↓');
   scrollToMapBtn.type = 'button';
   scrollToMapBtn.addEventListener('click', () => {
+    closeFichaScreen(false, false);
     switchDiscoveryView('map', true);
   });
-  const closeFichaBtn = el('button', 'studio-button', '← Voltar aos resultados');
+  const closeFichaBtn = el('button', 'studio-ficha-close', '✕');
   closeFichaBtn.type = 'button';
+  closeFichaBtn.title = 'Fechar a Ficha 360° (Esc)';
+  closeFichaBtn.setAttribute('aria-label', 'Fechar a Ficha 360°');
   closeFichaBtn.addEventListener('click', () => closeFichaScreen());
   // "Comparar com 2º artista" removido da Ficha 360° (menos é mais); comparePicker fica só em memória, sem 2º artista
-  fichaHeadRight.append(closeFichaBtn, scrollToMapBtn);
+  fichaHeadRight.append(scrollToMapBtn, closeFichaBtn);
   fichaHead.append(fichaHeadLeft, fichaHeadRight);
   const fichaBody = el('div', 'studio-ficha-body');
   const compareHost = el('div', 'studio-compare-host');
   compareHost.hidden = true;
   fichaPanel.append(fichaHead, fichaBody, compareHost);
+
+  // Ficha 360° em modal: fundo escurecido, fecha no ✕, no Esc ou clicando fora
+  const fichaModal = el('div', 'studio-ficha-modal');
+  fichaModal.id = 'studio-ficha-modal';
+  fichaModal.hidden = !fichaExplicitlyOpen;
+  fichaModal.setAttribute('role', 'dialog');
+  fichaModal.setAttribute('aria-modal', 'true');
+  fichaModal.setAttribute('aria-labelledby', 'studio-ficha-360-title');
+  const fichaBackdrop = el('div', 'studio-ficha-backdrop');
+  fichaBackdrop.addEventListener('click', () => closeFichaScreen());
+  fichaModal.append(fichaBackdrop, fichaPanel);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && fichaExplicitlyOpen) closeFichaScreen();
+  });
 
   // =========================================================================
   // BLOCO 2.1: LISTA OBJETIVA DE RESULTADOS — DESCOBRIR TALENTOS (SEÇÃO 4.1 E SEÇÃO 7)
@@ -1151,7 +1168,8 @@
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
   status.setAttribute('role', 'status');
 
-  section.append(header, fichaPanel, discoveryListPanel, monitoredPanel, content, status);
+  section.append(header, discoveryListPanel, monitoredPanel, content, status);
+  document.body.append(fichaModal);
   const subbar = overview.querySelector('.subbar');
   if (subbar) subbar.after(section);
   else overview.append(section);
@@ -1771,7 +1789,7 @@
     if (!fichaExplicitlyOpen) fichaReturnScrollY = window.scrollY;
     activeFichaTalentId = talentId;
     fichaExplicitlyOpen = true;
-    document.body.classList.add('radar-ficha-screen');
+    document.body.classList.add('radar-ficha-modal-open');
     const wantedHash = `#ficha-${encodeURIComponent(talentId)}`;
     if (location.hash !== wantedHash) {
       try {
@@ -1780,13 +1798,14 @@
     }
     render();
     loadFicha360();
-    if (shouldScroll) section.scrollIntoView({ block: 'start' });
+    fichaPanel.scrollTop = 0;
+    closeFichaBtn.focus({ preventScroll: true });
   }
 
   function closeFichaScreen(fromHistory = false, restoreScroll = true) {
     if (!fichaExplicitlyOpen) return;
     fichaExplicitlyOpen = false;
-    document.body.classList.remove('radar-ficha-screen');
+    document.body.classList.remove('radar-ficha-modal-open');
     if (!fromHistory && location.hash.startsWith('#ficha-')) {
       try {
         history.replaceState(null, '', location.pathname + location.search);
@@ -1843,10 +1862,20 @@
       }
     }
 
-    // SEÇÃO 8.1 — VISÃO GERAL (Identificação, Categoria, Localização, Resumo do desempenho, Situação de crescimento)
-    const secOverviewTitle = el('div', 'studio-ficha-sec-title', '1. Visão Geral do Artista');
-    const banner = el('div', 'studio-artist-banner');
-    const growthPill = el('span', 'studio-badge-pill', sumMeta?.growthClassBadge?.label || 'Monitoramento Ativo');
+    // HERO DO ARTISTA (identificação, selos e ações)
+    const fmtPct = v => `${v > 0 ? '+' : ''}${Number(v).toFixed(1).replace('.', ',')}%`;
+    const hero = el('div', 'fx-hero');
+    const initials = String(stats.name || '?')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(w => w[0].toUpperCase())
+      .join('');
+    const avatar = el('div', 'fx-avatar', initials);
+    const heroInfo = el('div', 'fx-hero-info');
+    const heroName = el('h2', 'fx-name', stats.name);
+    const heroTags = el('div', 'fx-tags');
+    const growthPill = el('span', 'fx-tag', sumMeta?.growthClassBadge?.label || 'Monitoramento ativo');
     if (sumMeta?.growthClassBadge) {
       growthPill.style.color = sumMeta.growthClassBadge.color;
       growthPill.style.background = sumMeta.growthClassBadge.bg;
@@ -1890,22 +1919,35 @@
       openArtistEvolutionReportModal(crossArt || { id: stats.talent_id, name: stats.name });
     });
 
-    banner.append(
-      el('strong', null, stats.name),
-      el('span', 'studio-badge-pill', `Categoria: ${(crossArt?.categories || []).join(' · ') || 'Artista'}`),
+    for (const fb of [fichaWatchBtn, fichaListBtn, fichaEvoBtn]) {
+      fb.style.height = '';
+      fb.style.padding = '';
+      fb.style.fontSize = '';
+      fb.classList.add('fx-action');
+    }
+    heroTags.append(
+      el('span', 'fx-tag fx-tag-cat', (crossArt?.categories || []).join(' · ') || 'Artista'),
+      el('span', 'fx-tag', sumMeta?.stageBadge?.label || 'Porte em apuração'),
       growthPill,
-      el('span', 'studio-badge-pill', `Período: ${effPeriodStr}`),
-      el('span', 'studio-badge-pill', `${verifiedNets.length}/5 plataformas ativas`),
-      fichaWatchBtn,
-      fichaListBtn,
-      fichaEvoBtn,
-      el('small', null, `Localização: ${knownLocation} · Porte: ${sumMeta?.stageBadge?.label || 'Verificado'}`)
+      el('span', 'fx-tag', `${verifiedNets.length}/5 plataformas`)
     );
-    fichaBody.append(secOverviewTitle, banner);
+    heroInfo.append(heroName, heroTags, el('small', 'fx-hero-sub', `⌖ ${knownLocation} · Período ${effPeriodStr}`));
+    const heroActions = el('div', 'fx-hero-actions');
+    heroActions.append(fichaWatchBtn, fichaListBtn, fichaEvoBtn);
+    hero.append(avatar, heroInfo, heroActions);
+    fichaHeadTitle.textContent = 'Ficha 360° do Artista';
 
-    // SEÇÃO 8.2 E 8.3 — DESEMPENHO POR PLATAFORMA & EVOLUÇÃO HISTÓRICA
-    const secPlatformsTitle = el('div', 'studio-ficha-sec-title', '2. Desempenho por Plataforma & 3. Evolução Histórica');
-    fichaBody.append(secPlatformsTitle);
+    // INDICADORES PRINCIPAIS
+    const kpiStrip = el('div', 'fx-kpis');
+    const mkKpi = (label, value, sub, toneCls) => {
+      const k = el('div', `fx-kpi${toneCls ? ' is-' + toneCls : ''}`);
+      k.append(el('span', 'fx-kpi-label', label), el('strong', 'fx-kpi-val', value), el('small', 'fx-kpi-sub', sub || ''));
+      return k;
+    };
+    const tone = v => (v == null ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '');
+
+    // Valores de cada plataforma (alimentam a distribuição da audiência)
+    const netValues = [];
 
     const grid = el('div', 'studio-ficha-grid');
     const specs = [
@@ -1970,6 +2012,7 @@
       const sourceText = primaryObj.source || ns.followers?.source || curRow?.source || (val != null ? 'Observação verificada' : null);
       const cls = primaryObj.classification || (curRow?.source?.includes('API') ? 'oficial' : val != null ? 'observado' : null);
 
+      if (val != null && Number(val) > 0) netValues.push({ net, val: Number(val) });
       const card = el('div', 'studio-net-card');
       card.dataset.net = net;
       const top = el('div', 'studio-net-head');
@@ -2057,10 +2100,73 @@
       card.append(metaFoot);
       grid.append(card);
     }
-    fichaBody.append(grid);
+    const reachTotal = sumMeta?.totalReach || netValues.reduce((acc, x) => acc + x.val, 0);
+    const biggest = [...netValues].sort((a, b) => b.val - a.val)[0];
+    kpiStrip.append(
+      mkKpi('Alcance total', reachTotal ? formatCompact(reachTotal) : '—', 'Soma das plataformas coletadas'),
+      mkKpi(
+        'Crescimento no período',
+        sumMeta?.totalGrowthPct != null ? fmtPct(sumMeta.totalGrowthPct) : '—',
+        sumMeta?.totalGrowthPct != null ? effPeriodStr : 'Aguardando 2ª coleta',
+        tone(sumMeta?.totalGrowthPct)
+      ),
+      mkKpi(
+        'Ganho de seguidores',
+        sumMeta?.totalGrowthAbs != null ? signedCompact(sumMeta.totalGrowthAbs) : '—',
+        'Variação absoluta no período',
+        tone(sumMeta?.totalGrowthAbs)
+      ),
+      mkKpi(
+        'Plataforma destaque',
+        sumMeta?.bestGrowthNet || '—',
+        sumMeta?.bestGrowthNet && sumMeta?.bestGrowthPct != null ? `${fmtPct(sumMeta.bestGrowthPct)} no período` : 'Maior aceleração',
+        sumMeta?.bestGrowthNet ? 'up' : ''
+      ),
+      mkKpi('Maior rede', biggest ? biggest.net : '—', biggest ? `${formatCompact(biggest.val)} de audiência` : 'Sem coleta')
+    );
+
+    const dist = el('div', 'fx-dist');
+    if (netValues.length) {
+      const distTotal = netValues.reduce((acc, x) => acc + x.val, 0) || 1;
+      const bar = el('div', 'fx-dist-bar');
+      const legend = el('div', 'fx-dist-legend');
+      for (const { net, val: v } of [...netValues].sort((a, b) => b.val - a.val)) {
+        const share = (v / distTotal) * 100;
+        const color = palette[net] || MEDIA_BRAND_COLORS[net] || '#a78bfa';
+        const seg = el('span', 'fx-dist-seg');
+        seg.style.width = `${Math.max(share, 1.5)}%`;
+        seg.style.background = color;
+        seg.title = `${net}: ${formatCompact(v)} (${share.toFixed(1).replace('.', ',')}%)`;
+        bar.append(seg);
+        const item = el('span', 'fx-dist-item');
+        const dot = el('i', 'fx-dist-dot');
+        dot.style.background = color;
+        item.append(dot, el('b', null, net), el('span', null, `${formatCompact(v)} · ${share.toFixed(0)}%`));
+        legend.append(item);
+      }
+      dist.append(bar, legend);
+    } else {
+      dist.append(el('p', 'studio-note', 'Aguardando a primeira coleta verificada das plataformas.'));
+    }
+
+    const mkSection = (num, title, sub) => {
+      const h = el('div', 'fx-sec-title');
+      h.append(el('span', 'fx-sec-num', num), el('strong', null, title));
+      if (sub) h.append(el('small', null, sub));
+      return h;
+    };
+
+    fichaBody.append(
+      hero,
+      kpiStrip,
+      mkSection('1', 'Distribuição da audiência', 'Participação de cada plataforma no alcance total'),
+      dist,
+      mkSection('2', 'Desempenho por plataforma', 'Métrica principal, evolução no período, histórico e perfil oficial'),
+      grid
+    );
 
     // SEÇÃO 8.4 — ANÁLISE DE OPORTUNIDADE (Indicadores de crescimento, Plataformas de destaque, Tendências, Potencial de prospecção)
-    const secOpportunityTitle = el('div', 'studio-ficha-sec-title', '4. Análise de Oportunidade & Potencial de Prospecção');
+    const secOpportunityTitle = mkSection('3', 'Análise de oportunidade', 'Leitura do crescimento e potencial de prospecção');
     const oppGrid = el('div', 'studio-opportunity-analysis');
 
     const bestNetTxt = sumMeta?.bestGrowthNet
@@ -2096,7 +2202,26 @@
       oCard.append(el('small', null, kTitle), el('strong', null, kVal), el('span', null, kSub));
       oppGrid.append(oCard);
     }
-    fichaBody.append(secOpportunityTitle, oppGrid);
+    // PROCEDÊNCIA DOS DADOS
+    const prov = el('div', 'fx-prov');
+    const lastObs = sumMeta?.latestObservedDate ? formatBrDate(sumMeta.latestObservedDate) : formatBrDate(effEndIso);
+    for (const [pk, pv] of [
+      ['Período analisado', effPeriodStr],
+      ['Última coleta', lastObs],
+      ['Confiabilidade', sumMeta?.reliabilityLabel || 'Verificado'],
+      ['Plataformas com dados', verifiedNets.length ? verifiedNets.join(', ') : 'Nenhuma ainda'],
+      ['Localização', knownLocation]
+    ]) {
+      const it = el('div', 'fx-prov-item');
+      it.append(el('small', null, pk), el('span', null, pv));
+      prov.append(it);
+    }
+    fichaBody.append(
+      secOpportunityTitle,
+      oppGrid,
+      mkSection('4', 'Procedência dos dados', 'Somente coletas verificadas; o Radar não exibe dados estimados'),
+      prov
+    );
   }
 
   function renderFichaComparison(s1, s2) {
@@ -4893,20 +5018,13 @@
     // Controla visibilidade das seções conforme a Área Ativa (Seção 4) e o Modo Simples / Avançado (Seção 11)
     const isAdvancedMode = document.body.dataset.radarMode === 'advanced';
     fichaPanel.hidden = !fichaExplicitlyOpen;
-    header.style.display = fichaExplicitlyOpen ? 'none' : '';
-    status.style.display = fichaExplicitlyOpen ? 'none' : '';
+    fichaModal.hidden = !fichaExplicitlyOpen;
 
     const geoSection =
       document.getElementById('radar-map-opportunities-section') ||
       document.querySelector('main .geo-grid');
 
-    if (fichaExplicitlyOpen) {
-      // Tela própria da Ficha 360°: esconde filtros, listas, painéis analíticos e mapa
-      discoveryListPanel.hidden = true;
-      monitoredPanel.hidden = true;
-      content.hidden = true;
-      if (geoSection) geoSection.hidden = true;
-    } else if (activeDiscoveryView === 'monitored') {
+    if (activeDiscoveryView === 'monitored') {
       discoveryListPanel.hidden = true;
       monitoredPanel.hidden = false;
       content.hidden = !isAdvancedMode;

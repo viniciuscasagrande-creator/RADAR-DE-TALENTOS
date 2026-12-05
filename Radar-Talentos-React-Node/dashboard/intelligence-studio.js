@@ -29,7 +29,10 @@
 
   // Navegação das 4 Áreas do Ambiente de Descoberta (Seção 4.1 a 4.4)
   let activeDiscoveryView = 'discover'; // 'discover' | 'monitored' | 'rankings' | 'map'
-  let fichaExplicitlyOpen = document.body.dataset.radarMode === 'advanced';
+  // Ajuste reunião 04/12: a Ficha 360° não fica mais embutida abaixo dos filtros.
+  // fichaExplicitlyOpen = "tela da Ficha 360° aberta" (substitui filtros e lista até clicar em Voltar).
+  let fichaExplicitlyOpen = false;
+  let fichaReturnScrollY = 0;
 
   const viewNavBar = el('div', 'studio-view-tabs');
   viewNavBar.setAttribute('role', 'tablist');
@@ -55,8 +58,8 @@
   // 1. Linha Superior: Eyebrow + Título com Tooltip "?" à esquerda | "Limpar filtros" (link) + "Atualizar" (primário) à direita
   const headerTop = el('div', 'studio-top-row');
   const heading = el('div', 'studio-title-wrap');
-  const eyebrowEl = el('span', 'studio-eyebrow', 'AMBIENTE DE DESCOBERTA · INTELIGÊNCIA ARTÍSTICA');
-  const h2TextSpan = el('span', null, 'Descobrir Talentos — Oportunidades em Crescimento ');
+  const eyebrowEl = el('span', 'studio-eyebrow', '');
+  const h2TextSpan = el('span', null, 'Descobrir Talentos ');
   const h2El = el('h2', null);
   const helpTip = el('span', 'studio-help-tip', '?');
   helpTip.tabIndex = 0;
@@ -86,11 +89,10 @@
   goalPicker.id = 'studio-goal-picker';
   goalPicker.setAttribute('aria-label', 'O que você procura?');
   for (const [val, txt] of [
-    ['range_100k_plus', '🎯 Produção (+100 mil seguidores · Todas as plataformas)'],
-    ['expanding_100k_200k', '🟣 100 mil a 200 mil seguidores'],
-    ['range_200k_400k', '🔵 200 mil a 400 mil seguidores'],
-    ['range_500k_10m', '⭐ 500 mil até 10 milhões de seguidores'],
-    ['range_10m_plus', '👑 Acima de 10 milhões de seguidores'],
+    ['expanding_100k_200k', '100 mil a 200 mil seguidores'],
+    ['range_200k_500k', '200 mil a 500 mil seguidores'],
+    ['range_500k_1m', '500 mil a 1 milhão de seguidores'],
+    ['range_1m_plus', 'Acima de 1 milhão de seguidores'],
     ['growth', '🔥 Artistas em crescimento (Todos os portes)'],
     ['high_acceleration', '🚀 Alta aceleração (+7,5% no período)'],
     ['multi_media_growth', '⚡ Crescimento simultâneo em 2+ mídias'],
@@ -99,7 +101,7 @@
   ]) {
     goalPicker.append(new Option(txt, val));
   }
-  goalPicker.value = 'range_100k_plus';
+  goalPicker.value = 'all';
 
   // FILTRO 2 — CATEGORIA (Seção 5)
   const categorySelect = el('select');
@@ -218,13 +220,14 @@
   }
 
   // Porte (seguidores): Padrão inicial de produção acima de 100 mil (0 a 100 mil arquivados na Incubadora Silenciosa com promoção automática > 100 mil)
-  const selectedRangePresets = new Set(['100k_plus']);
+  // Ajuste reunião 04/12: "+100 mil" removido — ele puxava todos e mascarava as demais faixas.
+  // Nenhuma faixa marcada = todos os portes. A faixa considera a MAIOR rede entre as plataformas selecionadas.
+  const selectedRangePresets = new Set();
   const rangeCheckConfigs = [
-    { id: '100k_plus', label: '+100 mil (Produção)', min: 100_001, max: Infinity },
     { id: '100k_200k', label: '100 a 200 mil', min: 100_000, max: 200_000 },
-    { id: '200k_400k', label: '200 a 400 mil', min: 200_000, max: 400_000 },
-    { id: '500k_10m', label: '500 mil a 10M', min: 500_000, max: 10_000_000 },
-    { id: '10m_plus', label: '+10 milhões', min: 10_000_001, max: Infinity },
+    { id: '200k_500k', label: '200 a 500 mil', min: 200_001, max: 500_000 },
+    { id: '500k_1m', label: '500 mil a 1 milhão', min: 500_001, max: 1_000_000 },
+    { id: '1m_plus', label: '+1 milhão', min: 1_000_001, max: Infinity },
     { id: 'custom', label: 'Personalizado', min: null, max: null }
   ];
 
@@ -287,17 +290,16 @@
   const followerRange = el('select');
   followerRange.id = 'studio-follower-range';
   for (const [val, txt] of [
-    ['100k_plus', '+100 mil (Produção)'],
     ['100k_200k', '100 a 200 mil'],
-    ['200k_400k', '200 a 400 mil'],
-    ['500k_10m', '500 mil a 10 milhões'],
-    ['10m_plus', 'Acima de 10 milhões'],
+    ['200k_500k', '200 a 500 mil'],
+    ['500k_1m', '500 mil a 1 milhão'],
+    ['1m_plus', 'Acima de 1 milhão'],
     ['custom', 'Personalizado'],
     ['all', 'Todos os portes']
   ]) {
     followerRange.append(new Option(txt, val));
   }
-  followerRange.value = '100k_plus';
+  followerRange.value = 'all';
 
   const syncCustomFromInline = () => {
     selectedRangePresets.add('custom');
@@ -653,20 +655,8 @@
   sortSelect.id = 'studio-sort-picker';
   sortSelect.setAttribute('aria-label', 'Ordenar artistas por');
   for (const [val, txt] of [
-    ['growth_pct', '📈 Maior crescimento percentual consolidado (%)'],
-    ['growth_abs', '➕ Maior ganho absoluto de seguidores (+volume)'],
-    ['peak_net_pct', '🔥 Maior explosão em uma única mídia (% de ponta)'],
-    ['cross_media', '⚡ Mais mídias crescendo simultaneamente (efeito viral)'],
-    ['cost_benefit', '🎯 Melhor oportunidade 0–200 mil (aceleração × porte)'],
-    ['total_reach', '👑 Maior alcance total consolidado (5 mídias)'],
-    ['media_reach', '📊 Maior alcance na(s) plataforma(s) selecionada(s)'],
-    ['smallest_reach', '🌱 Menor porte / novos talentos primeiro (0 → maior)'],
-    ['net_instagram', '📸 Maior base no Instagram'],
-    ['net_spotify', '🎧 Maior base no Spotify'],
-    ['net_youtube', '▶️ Maior base no YouTube'],
-    ['net_tiktok', '🎵 Maior base no TikTok'],
-    ['net_deezer', '💿 Maior base no Deezer'],
-    ['name_asc', '🔤 Ordem alfabética (A → Z)']
+    ['growth_pct', 'Maior crescimento %'],
+    ['growth_abs', 'Maior ganho de seguidores'],
   ]) {
     sortSelect.append(new Option(txt, val));
   }
@@ -675,16 +665,17 @@
   const limitSelect = el('select');
   limitSelect.id = 'studio-limit-picker';
   limitSelect.setAttribute('aria-label', 'Limite de resultados');
+  // Ajuste reunião 04/12: seletor de quantidade visível na barra de resumo (5 era pouco; agora padrão 20 e opção "Todos")
   for (const [val, txt] of [
-    ['5', 'Top 5'],
-    ['10', 'Top 10'],
-    ['20', 'Top 20'],
-    ['50', 'Top 50'],
-    ['300', 'Todos']
+    ['5', '5'],
+    ['10', '10'],
+    ['20', '20'],
+    ['50', '50'],
+    ['100000', 'Todos']
   ]) {
     limitSelect.append(new Option(txt, val));
   }
-  limitSelect.value = '5';
+  limitSelect.value = '20';
 
   const comparePicker = el('select');
   comparePicker.id = 'studio-compare-picker';
@@ -743,49 +734,47 @@
   // 1. O que você procura? | 2. Categoria | 3. Plataformas | 4. Período | Data Início e Data Final da Pesquisa
   const primaryRow = el('div', 'studio-primary-row');
   primaryRow.append(
-    makeCleanField('1. O que você procura?', goalPicker, 'studio-field-goal'),
-    makeCleanField('2. Categoria', categorySelect, 'studio-field-category'),
-    makeCleanField('3. Plataformas', mediaCheckRow, 'studio-field-medias'),
-    makeCleanField('4. Período', periodSelect, 'studio-field-period'),
-    makeCleanField('Data Início e Data Final da Pesquisa', dateTriggerBtn, 'studio-field-daterange')
+    makeCleanField('Categoria', categorySelect, 'studio-field-category'),
+    makeCleanField('Plataformas', mediaCheckRow, 'studio-field-medias'),
+    makeCleanField('Período', periodSelect, 'studio-field-period'),
+    makeCleanField('Datas', dateTriggerBtn, 'studio-field-daterange')
   );
+  // Menos é mais: o calendário só aparece quando o período é "Personalizado"
+  const dateRangeField = primaryRow.querySelector('.studio-field-daterange');
+  const syncDateFieldVisibility = () => {
+    if (dateRangeField) dateRangeField.style.display = periodSelect.value === 'custom' ? '' : 'none';
+  };
+  syncDateFieldVisibility();
+  periodSelect.addEventListener('change', syncDateFieldVisibility);
 
   // Área Recolhida "FILTROS AVANÇADOS" (Seção 5.1)
   const porteSection = el('div', 'studio-porte-section');
   porteSection.append(
-    makeCleanField('Faixas de seguidores (Porte personalizado)', porteChipsRow, 'studio-field-porte'),
+    makeCleanField('Faixas de seguidores', porteChipsRow, 'studio-field-porte'),
     customRangeInlineRow
   );
 
-  const moreSection = el('div', 'studio-more-section');
-  const moreToggleBtn = el('button', 'studio-more-toggle');
-  moreToggleBtn.type = 'button';
+  // Filtros Avançados sempre abertos (fixos) e destacados — não recolhem mais
+  const moreSection = el('div', 'studio-more-section is-fixed');
+  const moreToggleBtn = el('div', 'studio-more-toggle');
   moreToggleBtn.id = 'studio-more-btn';
-  moreToggleBtn.setAttribute('aria-expanded', 'false');
-  const moreCaret = el('i', 'studio-more-caret', '▸');
-  const moreBtnLabel = el('span', null, ' Filtros Avançados ');
-  const moreSummarySpan = el('span', 'studio-more-summary', '(Porte 0–200 mil · Maior crescimento % · Top 5 · Brasil)');
+  const moreCaret = el('i', 'studio-more-caret', '⚙');
+  const moreBtnLabel = el('span', 'studio-more-title', ' Filtros Avançados ');
+  const moreSummarySpan = el('span', 'studio-more-summary', '(Todos os portes · Maior crescimento % · Brasil)');
   moreSummarySpan.id = 'studio-more-summary';
   moreToggleBtn.append(moreCaret, moreBtnLabel, moreSummarySpan);
 
-  const moreBody = el('div', 'studio-more-body');
+  const moreBody = el('div', 'studio-more-body is-open');
   moreBody.id = 'studio-more-body';
   const moreControlsGrid = el('div', 'studio-more-grid');
   moreControlsGrid.append(
-    makeCleanField('Artista específico', artistPicker),
-    makeCleanField('Ordenação por crescimento', sortSelect),
-    makeCleanField('Limite de resultados', limitSelect),
-    makeCleanField('Comparação de 2º artista', comparePicker),
+    makeCleanField('Ordenar por', sortSelect),
     makeCleanField('Região geográfica', geoRegionSelect),
     makeCleanField('Estado (UF)', geoUfSelect)
   );
+  porteSection.title = 'Nenhuma faixa marcada = todos os portes. Vale a maior rede entre as plataformas selecionadas.';
   moreBody.append(porteSection, moreControlsGrid);
 
-  moreToggleBtn.addEventListener('click', () => {
-    const isExpanded = moreToggleBtn.getAttribute('aria-expanded') === 'true';
-    moreToggleBtn.setAttribute('aria-expanded', String(!isExpanded));
-    moreBody.classList.toggle('is-open', !isExpanded);
-  });
   moreSection.append(moreToggleBtn, moreBody);
 
   // Barra Unificada de Filtros Ativos (Chips removíveis com × + Contador de talentos encontrados)
@@ -794,9 +783,14 @@
   activeFilterBanner.setAttribute('aria-live', 'polite');
   const activeTagsBox = el('div', 'studio-active-tags');
   activeTagsBox.id = 'studio-active-tags';
-  const foundCountSpan = el('span', 'studio-found-count', '0 talentos encontrados');
+  // Resumo da pesquisa em destaque: quantos atendem ao filtro, quantos ficaram fora e o total da base
+  const foundCountSpan = el('div', 'studio-found-count');
   foundCountSpan.id = 'studio-found-count';
-  activeFilterBanner.append(activeTagsBox, foundCountSpan);
+  const limitWrap = el('label', 'studio-limit-inline');
+  limitWrap.append(el('span', null, 'Mostrar'), limitSelect);
+  const summaryRight = el('div', 'studio-summary-right');
+  summaryRight.append(foundCountSpan, limitWrap);
+  activeFilterBanner.append(activeTagsBox, summaryRight);
 
   // Barra Executiva Exclusiva do MODO AVANÇADO (Telemetria Real + Atalhos + Exportação CSV instantânea)
   const advCommandBar = el('div', 'studio-advanced-bar');
@@ -823,10 +817,8 @@
 
   advActionsWrap.append(
     mkAdvJump('◉ Ficha 360°', () => {
-      fichaExplicitlyOpen = true;
-      fichaPanel.hidden = false;
-      loadFicha360();
-      fichaPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const firstId = activeFichaTalentId || getFilteredAndSortedArtists()[0]?.artist?.id || crossArtists[0]?.id;
+      openFichaScreen(firstId);
     }),
     mkAdvJump('📈 Gráfico Visual', () => {
       content.hidden = false;
@@ -866,8 +858,7 @@
   const fichaHead = el('div', 'studio-panel-title');
   const fichaHeadLeft = el('div');
   fichaHeadLeft.append(
-    el('span', 'studio-eyebrow', 'FICHA 360° DO ARTISTA · VISÃO GERAL · PLATAFORMAS · EVOLUÇÃO HISTÓRICA · ANÁLISE DE OPORTUNIDADE'),
-    el('h3', null, 'Ficha 360° do Artista — 5 Plataformas & Análise de Oportunidade')
+    el('h3', null, 'Ficha 360° do Artista')
   );
   const fichaHeadRight = el('div', 'studio-ficha-actions');
   fichaHeadRight.style.display = 'flex';
@@ -878,13 +869,12 @@
   scrollToMapBtn.addEventListener('click', () => {
     switchDiscoveryView('map', true);
   });
-  const closeFichaBtn = el('button', 'secondary-button', '✕ Fechar Ficha 360°');
+  const closeFichaBtn = el('button', 'studio-button', '← Voltar aos resultados');
   closeFichaBtn.type = 'button';
-  closeFichaBtn.addEventListener('click', () => {
-    fichaExplicitlyOpen = false;
-    fichaPanel.hidden = true;
-  });
-  fichaHeadRight.append(scrollToMapBtn, closeFichaBtn);
+  closeFichaBtn.addEventListener('click', () => closeFichaScreen());
+  const fichaCompareWrap = el('label', 'studio-ficha-compare');
+  fichaCompareWrap.append(el('span', null, 'Comparar com'), comparePicker);
+  fichaHeadRight.append(closeFichaBtn, fichaCompareWrap, scrollToMapBtn);
   fichaHead.append(fichaHeadLeft, fichaHeadRight);
   const fichaBody = el('div', 'studio-ficha-body');
   const compareHost = el('div', 'studio-compare-host');
@@ -974,7 +964,7 @@
     { id: '50k_100k', eyebrow: '50 a 100 mil', title: '2. Em Ascensão', sub: 'Artistas rompendo a barreira de 50 a 100 mil', color: '#38bdf8' },
     { id: '100k_200k', eyebrow: '100 a 200 mil', title: '3. Em Expansão', sub: 'Tração forte rumo à consolidação nacional', color: '#e879f9' },
     { id: '200k_plus', eyebrow: '+200 mil', title: '4. Consolidados', sub: 'Artistas acima de 200 mil com crescimento monitorado', color: '#a78bfa' },
-    { id: 'all_tiers', eyebrow: 'Todas as faixas', title: 'Todos por Faixa', sub: 'Visão geral de todas as faixas de evolução', color: '#f3f1f8' }
+    { id: 'all_tiers', eyebrow: 'Todas as faixas', title: 'Todos por Faixa', sub: 'Todos os artistas monitorados, agrupados por faixa', color: '#f3f1f8' }
   ];
 
   for (const tc of monTierConfigs) {
@@ -1245,13 +1235,6 @@
 
     if (selectedRangePresets.size === 1) {
       const only = [...selectedRangePresets][0];
-      if (only === '100k_plus') {
-        followerRange.value = '100k_plus';
-        goalPicker.value = 'range_100k_plus';
-        minFollowersInp.value = '100001';
-        maxFollowersInp.value = '';
-        return;
-      }
       if (only === '100k_200k') {
         followerRange.value = '100k_200k';
         goalPicker.value = 'expanding_100k_200k';
@@ -1259,24 +1242,24 @@
         maxFollowersInp.value = '200000';
         return;
       }
-      if (only === '200k_400k') {
-        followerRange.value = '200k_400k';
-        goalPicker.value = 'range_200k_400k';
-        minFollowersInp.value = '200000';
-        maxFollowersInp.value = '400000';
+      if (only === '200k_500k') {
+        followerRange.value = '200k_500k';
+        goalPicker.value = 'range_200k_500k';
+        minFollowersInp.value = '200001';
+        maxFollowersInp.value = '500000';
         return;
       }
-      if (only === '500k_10m') {
-        followerRange.value = '500k_10m';
-        goalPicker.value = 'range_500k_10m';
-        minFollowersInp.value = '500000';
-        maxFollowersInp.value = '10000000';
+      if (only === '500k_1m') {
+        followerRange.value = '500k_1m';
+        goalPicker.value = 'range_500k_1m';
+        minFollowersInp.value = '500001';
+        maxFollowersInp.value = '1000000';
         return;
       }
-      if (only === '10m_plus') {
-        followerRange.value = '10m_plus';
-        goalPicker.value = 'range_10m_plus';
-        minFollowersInp.value = '10000001';
+      if (only === '1m_plus') {
+        followerRange.value = '1m_plus';
+        goalPicker.value = 'range_1m_plus';
+        minFollowersInp.value = '1000001';
         maxFollowersInp.value = '';
         return;
       }
@@ -1304,20 +1287,17 @@
     let maxUnion = 0;
     let hasUnboundedMax = false;
     for (const id of selectedRangePresets) {
-      if (id === '100k_plus') {
-        minUnion = Math.min(minUnion, 100_001);
-        hasUnboundedMax = true;
-      } else if (id === '100k_200k') {
+      if (id === '100k_200k') {
         minUnion = Math.min(minUnion, 100_000);
         maxUnion = Math.max(maxUnion, 200_000);
-      } else if (id === '200k_400k') {
-        minUnion = Math.min(minUnion, 200_000);
-        maxUnion = Math.max(maxUnion, 400_000);
-      } else if (id === '500k_10m') {
-        minUnion = Math.min(minUnion, 500_000);
-        maxUnion = Math.max(maxUnion, 10_000_000);
-      } else if (id === '10m_plus') {
-        minUnion = Math.min(minUnion, 10_000_001);
+      } else if (id === '200k_500k') {
+        minUnion = Math.min(minUnion, 200_001);
+        maxUnion = Math.max(maxUnion, 500_000);
+      } else if (id === '500k_1m') {
+        minUnion = Math.min(minUnion, 500_001);
+        maxUnion = Math.max(maxUnion, 1_000_000);
+      } else if (id === '1m_plus') {
+        minUnion = Math.min(minUnion, 1_000_001);
         hasUnboundedMax = true;
       } else if (id === 'custom') {
         const cMin = quickCustomMinInp.value !== '' ? Number(quickCustomMinInp.value) : 0;
@@ -1335,24 +1315,20 @@
   goalPicker.addEventListener('change', () => {
     const g = goalPicker.value;
     selectedRangePresets.clear();
-    if (g === 'range_100k_plus') {
-      selectedRangePresets.add('100k_plus');
-      sortSelect.value = 'growth_pct';
-      activeMonitoredBand = 'all_tiers';
-    } else if (g === 'expanding_100k_200k') {
+    if (g === 'expanding_100k_200k') {
       selectedRangePresets.add('100k_200k');
       sortSelect.value = 'growth_pct';
       activeMonitoredBand = '100k_200k';
-    } else if (g === 'range_200k_400k') {
-      selectedRangePresets.add('200k_400k');
+    } else if (g === 'range_200k_500k') {
+      selectedRangePresets.add('200k_500k');
       sortSelect.value = 'growth_pct';
       activeMonitoredBand = '200k_plus';
-    } else if (g === 'range_500k_10m') {
-      selectedRangePresets.add('500k_10m');
+    } else if (g === 'range_500k_1m') {
+      selectedRangePresets.add('500k_1m');
       sortSelect.value = 'growth_pct';
       activeMonitoredBand = '200k_plus';
-    } else if (g === 'range_10m_plus') {
-      selectedRangePresets.add('10m_plus');
+    } else if (g === 'range_1m_plus') {
+      selectedRangePresets.add('1m_plus');
       sortSelect.value = 'total_reach';
       activeMonitoredBand = '200k_plus';
     } else if (g === 'growth') {
@@ -1378,7 +1354,7 @@
 
   function applyRangePresetToInputs(preset) {
     selectedRangePresets.clear();
-    if (['100k_plus', '100k_200k', '200k_400k', '500k_10m', '10m_plus'].includes(preset)) {
+    if (['100k_200k', '200k_500k', '500k_1m', '1m_plus'].includes(preset)) {
       selectedRangePresets.add(preset);
     } else if (preset === 'custom') {
       selectedRangePresets.add('custom');
@@ -1391,11 +1367,10 @@
     if (selectedRangePresets.size === 0) return true;
 
     for (const id of selectedRangePresets) {
-      if (id === '100k_plus' && reachValue > 100_000) return true;
       if (id === '100k_200k' && reachValue >= 100_000 && reachValue <= 200_000) return true;
-      if (id === '200k_400k' && reachValue >= 200_000 && reachValue <= 400_000) return true;
-      if (id === '500k_10m' && reachValue >= 500_000 && reachValue <= 10_000_000) return true;
-      if (id === '10m_plus' && reachValue > 10_000_000) return true;
+      if (id === '200k_500k' && reachValue > 200_000 && reachValue <= 500_000) return true;
+      if (id === '500k_1m' && reachValue > 500_000 && reachValue <= 1_000_000) return true;
+      if (id === '1m_plus' && reachValue > 1_000_000) return true;
       if (id === 'custom') {
         const rawMin = quickCustomMinInp.value !== '' ? quickCustomMinInp.value : minFollowersInp.value;
         const rawMax = quickCustomMaxInp.value !== '' ? quickCustomMaxInp.value : maxFollowersInp.value;
@@ -1537,12 +1512,12 @@
       scrollTarget &&
       (scrollTarget.id === 'geography' || scrollTarget.id === 'radar-map-opportunities-section')
     );
-    if (isMapTarget) {
-      fichaExplicitlyOpen = document.body.dataset.radarMode === 'advanced';
-    } else {
-      fichaExplicitlyOpen = true;
+    if (!isMapTarget) {
+      // Clique no artista: abre a Ficha 360° em tela própria, sem disparar o redesenho do mapa (era o que travava o clique)
+      openFichaScreen(talentId);
+      return;
     }
-    fichaPanel.hidden = !fichaExplicitlyOpen;
+    if (fichaExplicitlyOpen) closeFichaScreen(false, false);
     const found = crossArtists.find(a => a.id === talentId);
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');
     if (mainTalentSel) {
@@ -1709,7 +1684,11 @@
   }
 
   async function loadFicha360() {
-    const tId = selectedFilterArtistId || activeFichaTalentId || crossArtists[0]?.id || '';
+    // Só consulta a Ficha 360° quando a tela dela está aberta (ou o gráfico de linhas de Rankings precisa da série)
+    if (!fichaExplicitlyOpen && activeDiscoveryView !== 'rankings') return;
+    const tId = fichaExplicitlyOpen
+      ? activeFichaTalentId || selectedFilterArtistId || crossArtists[0]?.id || ''
+      : selectedFilterArtistId || activeFichaTalentId || crossArtists[0]?.id || '';
     if (!tId) {
       fichaBody.replaceChildren(
         el('p', 'studio-empty', 'Clique em um artista na lista de resultados para abrir sua Ficha 360°.')
@@ -1772,13 +1751,58 @@
       const found = crossArtists.find(a => a.id === talentId);
       artistPicker.append(new Option(found ? `★ ${found.name}` : talentId, talentId));
     }
+    openFichaScreen(talentId, scrollIntoView);
+  };
+
+  function openFichaScreen(talentId, shouldScroll = true) {
+    if (!talentId) return;
+    if (!fichaExplicitlyOpen) fichaReturnScrollY = window.scrollY;
     activeFichaTalentId = talentId;
     fichaExplicitlyOpen = true;
-    fichaPanel.hidden = false;
+    document.body.classList.add('radar-ficha-screen');
+    const wantedHash = `#ficha-${encodeURIComponent(talentId)}`;
+    if (location.hash !== wantedHash) {
+      try {
+        history.pushState({ radarFicha: talentId }, '', wantedHash);
+      } catch {}
+    }
     render();
     loadFicha360();
-    if (scrollIntoView) {
-      fichaPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (shouldScroll) section.scrollIntoView({ block: 'start' });
+  }
+
+  function closeFichaScreen(fromHistory = false, restoreScroll = true) {
+    if (!fichaExplicitlyOpen) return;
+    fichaExplicitlyOpen = false;
+    document.body.classList.remove('radar-ficha-screen');
+    if (!fromHistory && location.hash.startsWith('#ficha-')) {
+      try {
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch {}
+    }
+    render();
+    if (restoreScroll) window.scrollTo(0, fichaReturnScrollY);
+  }
+
+  window.addEventListener('popstate', () => {
+    const h = location.hash || '';
+    if (h.startsWith('#ficha-')) {
+      const id = decodeURIComponent(h.slice(7));
+      if (id && id !== activeFichaTalentId) openFichaScreen(id);
+    } else {
+      closeFichaScreen(true);
+    }
+  });
+
+  // Ajuste reunião 04/12: card "Talentos monitorados" = artistas marcados em "Monitorar" (respeita a categoria ativa)
+  window.radarStudioUpdateExecKpis = function () {
+    const valEl = document.getElementById('exec-monitored');
+    if (!valEl || !crossArtists.length) return;
+    const n = crossArtists.filter(a => a.isMonitored).length;
+    valEl.textContent = n.toLocaleString('pt-BR');
+    const subEl = document.getElementById('exec-monitored-sub');
+    if (subEl) {
+      subEl.textContent = `${activeCategoryName ? `${activeCategoryName} · ` : ''}Selecionados em "Monitorar" · Clique p/ abrir ↗`;
     }
   };
 
@@ -3175,9 +3199,9 @@
     });
 
     const viewTitles = {
-      discover: ['AMBIENTE DE DESCOBERTA · INTELIGÊNCIA ARTÍSTICA', 'Descobrir Talentos — Oportunidades em Crescimento '],
-      monitored: ['MONITORAMENTO DE CRESCIMENTO POR FAIXAS · 0–50 MIL · 50–100 MIL · 100–200 MIL · +200 MIL', 'Artistas Monitorados — Evolução por Faixa de Seguidores '],
-      rankings: ['AMBIENTE DE DESCOBERTA · ANÁLISE DE DESEMPENHO', 'Rankings e Crescimento — Comparativo & Evolução '],
+      discover: ['', 'Descobrir Talentos '],
+      monitored: ['', 'Artistas Monitorados '],
+      rankings: ['', 'Rankings e Crescimento '],
       map: ['AMBIENTE DE DESCOBERTA · INTELIGÊNCIA GEOGRÁFICA', 'Mapa de Oportunidades — Concentração & Crescimento Regional ']
     };
     const [ebTxt, h2Txt] = viewTitles[activeDiscoveryView] || viewTitles.discover;
@@ -3602,22 +3626,12 @@
   window.addEventListener('radar:experience-mode-change', ev => {
     const mode = ev?.detail?.mode || 'simple';
     if (mode === 'advanced') {
-      moreToggleBtn.setAttribute('aria-expanded', 'true');
-      moreBody.classList.add('is-open');
-      fichaExplicitlyOpen = true;
       if (!crossArtists.length) {
         load(false);
         return;
       }
-      if (!selectedFilterArtistId && !activeFichaTalentId) {
-        const topMatch = getFilteredAndSortedArtists()[0]?.artist || crossArtists[0];
-        if (topMatch) activeFichaTalentId = topMatch.id;
-      }
       render();
-      loadFicha360();
     } else {
-      moreToggleBtn.setAttribute('aria-expanded', 'false');
-      moreBody.classList.remove('is-open');
       render();
     }
   });
@@ -3719,7 +3733,9 @@
       const colActions = el('div', 'studio-disc-col studio-disc-actions');
       colActions.append(createArtistActionButtons(a, false));
 
-      card.append(colIdentity, colGrowth, colPlatforms, colMeta, colActions);
+      // Menos é mais: Período, Localização, Atualizado e Verificado já aparecem no topo; a linha fica só com o essencial
+      card.title = `Período: ${periodStr} · Atualizado: ${lastUpd} · ${meta.reliabilityLabel || ''}`;
+      card.append(colIdentity, colGrowth, colPlatforms, colActions);
       listWrap.append(card);
     }
     discoveryListBody.append(listWrap);
@@ -4424,8 +4440,9 @@
         if (selectedFilterArtistId && a.id !== selectedFilterArtistId) return false;
         if (qNorm && !artistMatchesSearchQuery(a, qNorm)) return false;
         if (activeCategoryName && !(a.categories || []).some(c => c.toLowerCase() === activeCategoryName.toLowerCase())) return false;
-        const hasAnySelectedMedia = activeNets.some(n => a.media?.[n]?.value != null);
-        return a.isMonitored || a.hasCollectedMetric || hasAnySelectedMedia;
+        // Ajuste reunião 04/12: a aba Monitorados mostra SOMENTE quem o usuário marcou em "Monitorar".
+        // As faixas (0–50 mil, 50–100 mil…) agrupam apenas esses artistas; a categoria escolhida também filtra.
+        return Boolean(a.isMonitored);
       })
       .map(artist => {
         const meta = computeArtistSummaryMetrics(artist);
@@ -4743,11 +4760,10 @@
 
   function updateMoreFiltersSummary() {
     const porteLabels = {
-      '100k_plus': 'Produção +100 mil',
       '100k_200k': 'Porte 100–200 mil',
-      '200k_400k': 'Porte 200–400 mil',
-      '500k_10m': 'Porte 500 mil–10M',
-      '10m_plus': 'Porte +10M',
+      '200k_500k': 'Porte 200–500 mil',
+      '500k_1m': 'Porte 500 mil–1 mi',
+      '1m_plus': 'Porte +1 mi',
       custom: 'Porte personalizado'
     };
     const porteTxt =
@@ -4757,13 +4773,12 @@
           ? porteLabels[[...selectedRangePresets][0]] || '1 faixa de porte'
           : `${selectedRangePresets.size} faixas de porte`;
     const ordTxt = sortSelect.selectedOptions?.[0]?.textContent || 'Maior crescimento %';
-    const limTxt = limitSelect.selectedOptions?.[0]?.textContent || 'Top 5';
     const locTxt = geoUfSelect.value || geoRegionSelect.value || 'Brasil';
     const cmpVal = comparePicker.value;
     const cmpTxt = cmpVal
       ? ` · vs. ${(comparePicker.selectedOptions?.[0]?.textContent || '').replace(/^★\s*/, '').replace(/\s*\([^)]*\)$/, '')}`
       : '';
-    moreSummarySpan.textContent = `(${porteTxt} · ${ordTxt} · ${limTxt} · ${locTxt}${cmpTxt})`;
+    moreSummarySpan.textContent = `(${porteTxt} · ${ordTxt} · ${locTxt}${cmpTxt})`;
   }
 
   function render() {
@@ -4819,7 +4834,7 @@
     }
     const limitN = Math.max(1, Number(limitSelect.value) || 5);
     const rowsToRender = filteredList.slice(0, limitN);
-    const topLabelTxt = limitN >= 300 ? `Todos (${rowsToRender.length})` : `Top ${limitN} (${rowsToRender.length} de ${filteredList.length})`;
+    const topLabelTxt = limitN >= 100000 ? `Todos (${rowsToRender.length})` : `Top ${limitN} (${rowsToRender.length} de ${filteredList.length})`;
 
     // Atualiza o seletor "Comparar 2º Artista" com os artistas que atendem aos filtros ativos acima
     const prevComp = comparePicker.value;
@@ -4848,20 +4863,38 @@
     discListSub.textContent = `Período analisado: ${effPeriodLabel} · Clique em "Ficha 360°" para inspecionar métricas por plataforma e potencial de prospecção.`;
     renderDiscoveryList(rowsToRender, effStartIso, effEndIso);
     renderMonitoredView(effStartIso, effEndIso);
+    window.radarStudioUpdateExecKpis();
+
+    // Cards do topo (Monitorados, Perfis, Coletas, Qualidade) só aparecem depois que o usuário aplica algum filtro
+    const userHasFilters = Boolean(
+      activeCategoryId ||
+      selectedRangePresets.size ||
+      (selectedNetworks.size > 0 && selectedNetworks.size < ALL_NETWORKS.length) ||
+      activeSearchQuery ||
+      selectedFilterArtistId ||
+      (goalPicker.value && goalPicker.value !== 'all') ||
+      geoRegionSelect.value ||
+      geoUfSelect.value
+    );
+    document.body.classList.toggle('radar-filters-active', userHasFilters);
 
     // Controla visibilidade das seções conforme a Área Ativa (Seção 4) e o Modo Simples / Avançado (Seção 11)
     const isAdvancedMode = document.body.dataset.radarMode === 'advanced';
-    const shouldShowFicha = Boolean(
-      (activeDiscoveryView !== 'map' && (fichaExplicitlyOpen || selectedFilterArtistId || activeSearchQuery)) ||
-      isAdvancedMode
-    );
-    fichaPanel.hidden = !shouldShowFicha;
+    fichaPanel.hidden = !fichaExplicitlyOpen;
+    header.style.display = fichaExplicitlyOpen ? 'none' : '';
+    status.style.display = fichaExplicitlyOpen ? 'none' : '';
 
     const geoSection =
       document.getElementById('radar-map-opportunities-section') ||
       document.querySelector('main .geo-grid');
 
-    if (activeDiscoveryView === 'monitored') {
+    if (fichaExplicitlyOpen) {
+      // Tela própria da Ficha 360°: esconde filtros, listas, painéis analíticos e mapa
+      discoveryListPanel.hidden = true;
+      monitoredPanel.hidden = true;
+      content.hidden = true;
+      if (geoSection) geoSection.hidden = true;
+    } else if (activeDiscoveryView === 'monitored') {
       discoveryListPanel.hidden = true;
       monitoredPanel.hidden = false;
       content.hidden = !isAdvancedMode;
@@ -4877,12 +4910,13 @@
       content.hidden = !isAdvancedMode;
       if (geoSection) geoSection.hidden = false;
     } else {
-      // 'discover'
+      // 'discover' — ajuste reunião 04/12: somente filtros (em cima) e lista de artistas (embaixo). "Mais nada nessa tela."
       discoveryListPanel.hidden = false;
       monitoredPanel.hidden = true;
-      content.hidden = !isAdvancedMode;
-      if (geoSection) geoSection.hidden = !isAdvancedMode;
+      content.hidden = true;
+      if (geoSection) geoSection.hidden = true;
     }
+    advCommandBar.hidden = !isAdvancedMode || activeDiscoveryView === 'discover';
 
     // Barra de Status com Chips Removíveis (clique no × para tirar) e Contador de Talentos
     const removableTags = [];
@@ -4967,8 +5001,8 @@
       });
     }
 
-    // Mídias ativas como chips removíveis
-    for (const netName of activeNets) {
+    // Mídias ativas como chips removíveis — só quando o usuário escolheu um subconjunto (todas = sem filtro)
+    for (const netName of activeNets.length < ALL_NETWORKS.length ? activeNets : []) {
       removableTags.push({
         label: netName,
         mediaNet: netName,
@@ -5027,8 +5061,21 @@
       }
     }
 
-    foundCountSpan.textContent =
-      filteredList.length === 1 ? '1 talento encontrado' : `${filteredList.length} talentos encontrados`;
+    {
+      const baseTotal = crossArtists.length;
+      const outCount = Math.max(0, baseTotal - filteredList.length);
+      const mk = (num, txt, cls) => {
+        const s = el('span', `studio-sum-item ${cls}`);
+        s.append(el('strong', null, Number(num).toLocaleString('pt-BR')), el('span', null, ` ${txt}`));
+        return s;
+      };
+      foundCountSpan.replaceChildren(
+        mk(filteredList.length, filteredList.length === 1 ? 'atende aos filtros' : 'atendem aos filtros', 'is-match'),
+        mk(outCount, 'fora do filtro', 'is-out'),
+        mk(baseTotal, 'na base', 'is-base')
+      );
+      foundCountSpan.title = 'Atendem aos filtros = perfis que se enquadram no recorte atual (categoria, plataformas e faixa de seguidores pela maior rede selecionada).';
+    }
 
     chart.replaceChildren();
     tableWrap.replaceChildren();
@@ -5263,7 +5310,7 @@
     selectedFilterArtistId = '';
     activeSearchQuery = '';
     artistPicker.value = '';
-    goalPicker.value = 'range_100k_plus';
+    goalPicker.value = 'all';
     periodSelect.value = '30';
     geoRegionSelect.value = '';
     geoUfSelect.value = '';
@@ -5274,12 +5321,11 @@
     periodEndDate = '';
     updateDateTriggerLabel();
     selectedRangePresets.clear();
-    selectedRangePresets.add('100k_plus');
     quickCustomMinInp.value = '';
     quickCustomMaxInp.value = '';
     syncRangeControlsFromCheckboxes();
     sortSelect.value = 'growth_pct';
-    limitSelect.value = '5';
+    limitSelect.value = '20';
     const quickInp = document.getElementById('artist-quick-search');
     if (quickInp) quickInp.value = '';
     const mainTalentSel = document.querySelector('#filters select[name="talent"]');
@@ -5424,7 +5470,8 @@
 
   window.addEventListener('radar:category-change', e => {
     activeCategoryId = e.detail?.categoryId || '';
-    activeCategoryName = e.detail?.categoryName || '';
+    // Sem categoria escolhida o nome fica vazio (antes ficava "Todas as categorias" e zerava a aba Monitorados)
+    activeCategoryName = activeCategoryId ? e.detail?.categoryName || '' : '';
     categorySelect.value = activeCategoryId;
     load(true);
   });

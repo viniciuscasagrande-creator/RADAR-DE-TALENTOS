@@ -36,7 +36,8 @@ import {
   getArtistMediaStats,
   answerRadarAiQuery,
   getMonitoredWatchlist,
-  mutateMonitoredWatchlist
+  mutateMonitoredWatchlist,
+  listRecentCollections
 } from './menu-integration.mjs';
 import {
   buildTerritorialIntelligenceMap,
@@ -1356,6 +1357,17 @@ export function createRadarServer({
             JSON.stringify({ error: err.message || 'Falha ao consultar API Simples do Deezer', spec: DEEZER_API_SPEC })
           );
         }
+        return;
+      }
+
+      if (path === '/api/radar/collections') {
+        if (!database) {
+          res.writeHead(503).end();
+          return;
+        }
+        sendCachedJson(req, res, req.url, 60000, () =>
+          listRecentCollections(database, new URL(req.url, 'http://localhost').searchParams)
+        );
         return;
       }
 

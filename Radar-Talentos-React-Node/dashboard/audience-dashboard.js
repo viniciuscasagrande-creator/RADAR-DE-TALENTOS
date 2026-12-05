@@ -4280,12 +4280,14 @@ function renderOverview20(cross){
  const eo=cross?.executiveOverview;
  if(eo){
   const hhmm=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  if($('exec-monitored'))$('exec-monitored').textContent=fmt(eo.monitoredTalents?.value??cross.total??0);
-  if($('exec-monitored-sub'))$('exec-monitored-sub').textContent=`Alimentação automática (${hhmm}) · Clique p/ abrir Catálogo ↗`;
+  // Ajuste reunião 04/12: "Talentos monitorados" = somente os marcados em "Monitorar" (carteira do usuário).
+  // O número vem do painel Descobrir Talentos (window.radarStudioUpdateExecKpis), que conhece a carteira do usuário.
+  if(typeof window.radarStudioUpdateExecKpis==='function')window.radarStudioUpdateExecKpis();
+  else if($('exec-monitored-sub'))$('exec-monitored-sub').textContent=`Atualizado ${hhmm} · Clique p/ abrir Monitorados ↗`;
   if($('exec-profiles'))$('exec-profiles').textContent=fmt(eo.confirmedProfiles?.value??0);
   if($('exec-profiles-sub'))$('exec-profiles-sub').textContent='Contas oficiais nas 5 mídias · Clique p/ auditar vínculos ↗';
   if($('exec-recent'))$('exec-recent').textContent=fmt(eo.recentCollections?.value??0);
-  if($('exec-recent-sub'))$('exec-recent-sub').textContent=(eo.recentCollections?.subtitle||'Últimos 7 dias')+' · Clique p/ ver log de extrações ↗';
+  if($('exec-recent-sub'))$('exec-recent-sub').textContent=(eo.recentCollections?.subtitle||'Últimos 7 dias')+' · Clique p/ ver todas as coletas ↗';
   if($('exec-quality'))$('exec-quality').textContent=eo.dataQuality?.formatted||eo.dataQuality?.label||'Verificado';
   if($('exec-quality-sub'))$('exec-quality-sub').textContent='Cobertura & matriz das 5 mídias · Ver diagnóstico ↗';
  }
@@ -4298,11 +4300,20 @@ function renderOverview20(cross){
    card.classList.add('exec-kpi-clickable');
    card.setAttribute('role','button');
    card.setAttribute('tabindex','0');
-   card.addEventListener('click',()=>openExecutiveDetailModal(mode));
+   const openCard=()=>{
+    if(mode==='talents'){
+     // Card "Talentos monitorados" abre a aba Artistas Monitorados (somente os selecionados)
+     window.dispatchEvent(new CustomEvent('radar:switch-discovery-view',{detail:{view:'monitored'}}));
+     return;
+    }
+    const catId=field('category')?.value||'';
+    openExecutiveDetailModal(mode,catId,catId?(field('category')?.selectedOptions?.[0]?.textContent||''):'');
+   };
+   card.addEventListener('click',openCard);
    card.addEventListener('keydown',e=>{
     if(e.key==='Enter'||e.key===' '){
      e.preventDefault();
-     openExecutiveDetailModal(mode);
+     openCard();
     }
    });
   });
@@ -4325,6 +4336,18 @@ async function openExecutiveDetailModal(mode='talents',filterCatId='',filterCatN
   const cp=new URLSearchParams({limit:'300'});
   if(filterCatId)cp.set('category',String(filterCatId));
   fullCross=await get('/api/radar/cross-summary?'+cp);
+ }catch(e){
+  host.replaceChildren(el('p','Não foi possível carregar os dados detalhados: '+e.message));
+  return;
+ }
+ // Ajuste reunião 04/12: a tela de Coletas lista TODAS as coletas do período (mesma contagem do card)
+ let collectionsLog=null;
+ try{
+  if(mode==='recent'){
+   const lp=new URLSearchParams({days:'7'});
+   if(filterCatId)lp.set('category',String(filterCatId));
+   collectionsLog=await get('/api/radar/collections?'+lp);
+  }
  }catch(e){
   host.replaceChildren(el('p','Não foi possível carregar os dados detalhados: '+e.message));
   return;
@@ -4370,8 +4393,8 @@ async function openExecutiveDetailModal(mode='talents',filterCatId='',filterCatN
   },
   recent:{
    eyebrow:'3. LOG OPERACIONAL DO MOTOR DE COLETA · ÚLTIMOS 7 DIAS',
-   title:`⚡ Auditoria de Coletas Verificadas Recentes (${counts.recentCollections7d||totalValidated5} extrações auditadas)`,
-   subtitle:'Histórico cronológico das extrações realizadas pelo motor nas 5 plataformas, com variação registrada, data da coleta e fonte oficial.',
+   title:`⚡ Coletas recentes — ${fmt(collectionsLog?.total??counts.recentCollections7d??0)} coletas nos últimos 7 dias${filterCatName?` · ${filterCatName}`:''}`,
+   subtitle:'Todas as coletas registradas pelo motor no período, uma por linha (data, artista, plataforma, indicador e valor).',
    searchPlaceholder:'Digite o nome do artista ou fonte (ex: API Oficial) para filtrar as coletas...'
   },
   quality:{
@@ -4402,7 +4425,7 @@ async function openExecutiveDetailModal(mode='talents',filterCatId='',filterCatN
  for(const [mKey,mLabel] of [
   ['talents',`1. 📋 Catálogo de Talentos (${counts.talents||allItems.length})`],
   ['profiles',`2. 🔗 Perfis Confirmados (${counts.confirmedProfiles||totalConfirmed5})`],
-  ['recent',`3. ⚡ Log de Coletas 7d (${counts.recentCollections7d||totalValidated5})`],
+  ['recent',`3. ⚡ Coletas 7d (${fmt(collectionsLog?.total??counts.recentCollections7d??0)})`],
   ['quality',`4. 🛡 Diagnóstico de Qualidade (${fullCross?.executiveOverview?.dataQuality?.formatted||'99,4%'})`]
  ]){
   const tb=el('button',mLabel);
@@ -4446,14 +4469,13 @@ async function openExecutiveDetailModal(mode='talents',filterCatId='',filterCatN
    specificSummary.append(c);
   }
  }else if(mode==='recent'){
-  const officialCount=allItems.reduce((acc,a)=>acc+EXEC_ALL_NETS.filter(n=>a.media?.[n]?.value!=null&&String(a.media?.[n]?.source||'').toLowerCase().includes('api')).length,0);
-  const verifiedObsCount=totalValidated5-officialCount;
-  const latestDate=fullCross?.period?.end||'Atual';
+  // Ajuste reunião 04/12: removidos "Via API Oficial Direta", "Via Observação Verificada" e "Última Janela" (confusos).
+  const logItems=collectionsLog?.items||[];
+  const artistsCount=new Set(logItems.map(r=>r.talent_id)).size;
+  const sinceBr=collectionsLog?.since?collectionsLog.since.split('-').reverse().join('/'):'';
   for(const [t,v,s] of [
-   ['Extrações nos Últimos 7 Dias',`${fmt(counts.recentCollections7d||totalValidated5)} coletas`,'Snapshots gravados sem erro de validação'],
-   ['Via API Oficial Direta',`${fmt(officialCount)} indicadores`,'YouTube Data API v3, Deezer API & Spotify OAuth'],
-   ['Via Observação Verificada',`${fmt(verifiedObsCount)} indicadores`,'Relatórios auditados com link de evidência'],
-   ['Última Janela Sincronizada',latestDate,'Motor de coleta automática ativo']
+   ['Coletas no período',`${fmt(logItems.length)} coletas`,sinceBr?`De ${sinceBr} até hoje`:'Últimos 7 dias'],
+   ['Artistas coletados',`${fmt(artistsCount)} artistas`,filterCatName?`Categoria: ${filterCatName}`:'Todas as categorias']
   ]){
    const c=el('div');c.className='show-sim-kpi-card cyan-neon';
    const sp=el('span',t);sp.className='kpi-tag';
@@ -4528,9 +4550,8 @@ async function openExecutiveDetailModal(mode='talents',filterCatId='',filterCatN
   ])stateSel.append(new Option(sText,sVal));
  }else if(mode==='recent'){
   for(const [sVal,sText] of [
-   ['all','Todas as coletas verificadas'],
-   ['growing','📈 Apenas coletas com crescimento positivo'],
-   ['official','✓ Apenas fonte API Oficial']
+   ['all','Todas as coletas'],
+   ['followers','Somente seguidores / inscritos / ouvintes']
   ])stateSel.append(new Option(sText,sVal));
  }else{
   for(const [sVal,sText] of [
@@ -4730,77 +4751,52 @@ async function openExecutiveDetailModal(mode='talents',filterCatId='',filterCatN
   // TELA 3: COLETAS RECENTES (Log de extrações e variações nos últimos 7 dias)
   // =========================================================================
   if(mode==='recent'){
-   const flatRows=[];
-   for(const a of allItems){
-    for(const net of EXEC_ALL_NETS){
-     if(netFilter&&net!==netFilter)continue;
-     const m=a.media?.[net];
-     if(!m||m.value==null)continue;
-     const isOfficial=String(m.source||'').toLowerCase().includes('api')||net==='YouTube'||net==='Deezer';
-     const isGrowing=m.growth!=null&&Number(m.growth)>0;
-     if(statusFilter==='growing'&&!isGrowing)continue;
-     if(statusFilter==='official'&&!isOfficial)continue;
-     const matchText=normalize(`${a.name} ${(a.categories||[]).join(' ')} ${net} ${m.source||''} ${m.observed_on||''}`);
-     if(q&&!matchText.includes(q))continue;
-     flatRows.push({artist:a,net,m,isOfficial,isGrowing});
-    }
-   }
-   flatRows.sort((x,y)=>String(y.m.observed_on||'').localeCompare(String(x.m.observed_on||''))||(Number(y.m.growth_pct)||0)-(Number(x.m.growth_pct)||0));
-   if(!flatRows.length){
+   // Ajuste reunião 04/12: todas as coletas do período, uma linha por coleta, sem limite de 250
+   const metricLabels={followers:'Seguidores',subscribers:'Inscritos',monthly_listeners:'Ouvintes mensais',fans:'Fãs',views:'Visualizações',video_count:'Vídeos',albums_count:'Álbuns',likes:'Curtidas',posts:'Publicações',media_count:'Publicações'};
+   const mainMetrics=new Set(['followers','subscribers','monthly_listeners','fans']);
+   const rows=(collectionsLog?.items||[]).filter(r=>{
+    if(netFilter&&r.network!==netFilter)return false;
+    if(statusFilter==='followers'&&!mainMetrics.has(r.metric))return false;
+    if(q&&!normalize(`${r.name} ${(r.categories||[]).join(' ')} ${r.network} ${r.source||''} ${r.observed_on||''}`).includes(q))return false;
+    return true;
+   });
+   if(!rows.length){
     renderEmptyWithProspection(rawQ);
     return;
    }
+   const countLine=el('p',`${fmt(rows.length)} coleta(s) listada(s)`);
+   countLine.className='exec-modal-count-line';
+   bodyWrap.append(countLine);
    const tbl=el('table');
+   tbl.className='exec-collections-table';
    const thead=el('thead'),trH=el('tr');
-   ['Data da Coleta','Artista','Plataforma','Valor Extraído','Variação no Período','Origem / Conector','Evidência','Ações Rápidas'].forEach(h=>trH.append(el('th',h)));
+   ['Data','Artista','Categoria','Plataforma','Indicador','Valor','Fonte',''].forEach(h=>trH.append(el('th',h)));
    thead.append(trH);tbl.append(thead);
    const tbody=el('tbody');
-   for(const {artist,net,m,isOfficial} of flatRows.slice(0,250)){
+   const byId=new Map(allItems.map(a=>[a.id,a]));
+   for(const r of rows){
     const tr=el('tr');
-    const tdDate=el('td',m.observed_on||'Recente');
-    tdDate.style.fontWeight='700';
-    tdDate.style.color='#a5f3fc';
-
-    const nameBtn=el('button',artist.name);
+    const tdDate=el('td',r.observed_on?r.observed_on.split('-').reverse().join('/'):'—');
+    const artist=byId.get(r.talent_id)||{id:r.talent_id,name:r.name,categories:r.categories};
+    const nameBtn=el('button',r.name);
     nameBtn.type='button';nameBtn.className='link';
     nameBtn.addEventListener('click',()=>{dialog.close();focusArtistInOverview(artist);});
     const tdName=el('td');tdName.append(nameBtn);
-
-    const tdNet=el('td',net);
-    tdNet.style.color=evoPalette[net]||'#e9d5ff';
-    tdNet.style.fontWeight='700';
-
-    const tdVal=el('td',`${m.formatted} (${fmt(m.value)})`);
-    tdVal.style.fontWeight='700';
-
-    const tdDelta=el('td');
-    if(m.growth!=null||m.growth_pct!=null){
-     const gp=Number(m.growth_pct||0);
-     const ga=Number(m.growth||0);
-     tdDelta.textContent=`${ga>0?'+':''}${fmt(ga)} (${gp>0?'+':''}${gp.toFixed(1).replace('.',',')}%)`;
-     tdDelta.style.color=ga>=0?'#4ade80':'#f87171';
-     tdDelta.style.fontWeight='700';
-    }else{
-     tdDelta.textContent='1ª fotografia base';
-     tdDelta.style.color='#94a3b8';
-    }
-
-    const tdSrc=el('td',isOfficial?`✓ ${m.source||'API Oficial'}`:`◉ ${m.source||'Observação Verificada'}`);
-    tdSrc.style.color=isOfficial?'#34d399':'#cbd5e1';
-
-    const tdUrl=el('td');
-    if(m.url){
-     const aLink=el('a','Comprovar ↗');
-     aLink.href=m.url;aLink.target='_blank';aLink.rel='noopener noreferrer';
-     tdUrl.append(aLink);
-    }else{
-     tdUrl.textContent='Banco SQLite';
-    }
-
+    const tdCat=el('td',(r.categories||[]).join(' · ')||'—');
+    const tdNet=el('td',r.network);
+    tdNet.style.color=evoPalette[r.network]||'#e9d5ff';
+    const tdMetric=el('td',metricLabels[r.metric]||r.metric);
+    const tdVal=el('td',r.value!=null?fmt(r.value):'—');
+    tdVal.title=r.formatted||'';
+    const tdSrc=el('td',r.source||'—');
+    tdSrc.title=r.source||'';
     const tdAct=el('td');
-    tdAct.append(createModalArtistActions(artist));
-
-    tr.append(tdDate,tdName,tdNet,tdVal,tdDelta,tdSrc,tdUrl,tdAct);
+    if(r.url){
+     const aLink=el('a','Perfil ↗');
+     aLink.href=r.url;aLink.target='_blank';aLink.rel='noopener noreferrer';
+     tdAct.append(aLink);
+    }
+    tr.append(tdDate,tdName,tdCat,tdNet,tdMetric,tdVal,tdSrc,tdAct);
     tbody.append(tr);
    }
    tbl.append(tbody);

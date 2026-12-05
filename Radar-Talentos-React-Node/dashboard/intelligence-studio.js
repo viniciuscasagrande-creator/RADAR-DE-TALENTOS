@@ -1071,6 +1071,9 @@
   const ttTitle = el('h3', null, 'Visão Completa dos Artistas');
   const ttSub = el('span', 'studio-source', 'Indicadores respeitando a métrica original de cada plataforma · Clique no artista para abrir Ficha 360°');
   tt.append(ttTitle, ttSub);
+  // 05/12: com um modo só, o Exportar CSV (antes exclusivo do Modo Avançado) fica no card Visão Completa
+  const ttActions = el('div', 'studio-table-actions');
+  tt.append(ttActions);
   const tableWrap = el('div', 'studio-table-scroll');
   tableCard.append(tt, tableWrap);
 
@@ -3398,8 +3401,9 @@
   });
 
   let lastAdvancedFilteredList = [];
+  ttActions.append(advExportCsvBtn);
   advExportCsvBtn.addEventListener('click', () => {
-    const list = lastAdvancedFilteredList.length ? lastAdvancedFilteredList : getFilteredAndSortedArtists();
+    const list = getFilteredAndSortedArtists();
     const escCsv = v => {
       const s = v == null ? '' : String(v);
       return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

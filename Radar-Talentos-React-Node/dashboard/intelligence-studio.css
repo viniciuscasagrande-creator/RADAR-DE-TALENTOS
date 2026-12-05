@@ -3048,3 +3048,14 @@ body.talent-home.home3-enabled.radar-search-submitted .home3-categories-bar {
 .talent-home .studio-result-cards #category-quick-drawer {
   display: none !important;
 }
+
+/* 05/12: Exportar CSV no card Visão Completa dos Artistas (modo único) */
+.talent-home .studio-table-panel .studio-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.talent-home .studio-table-actions {
+  margin-left: auto;
+}

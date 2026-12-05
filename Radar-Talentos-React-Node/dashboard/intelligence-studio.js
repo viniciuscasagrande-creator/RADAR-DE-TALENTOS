@@ -57,6 +57,9 @@
 
   // 1. Linha Superior: Eyebrow + Título com Tooltip "?" à esquerda | "Limpar filtros" (link) + "Atualizar" (primário) à direita
   const headerTop = el('div', 'studio-top-row');
+  // Alertas Inteligentes de Aceleração (Rankings): oculto por decisão de produto (04/12). Para reativar, troque para true.
+  const SHOW_SMART_ALERTS = false;
+
   const heading = el('div', 'studio-title-wrap');
   const eyebrowEl = el('span', 'studio-eyebrow', '');
   const h2TextSpan = el('span', null, 'Descobrir Talentos ');
@@ -828,10 +831,14 @@
       content.hidden = false;
       tableCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }),
-    mkAdvJump('🚀 Emergentes', () => {
-      content.hidden = false;
-      emergingPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }),
+    ...(SHOW_SMART_ALERTS
+      ? [
+          mkAdvJump('🚀 Emergentes', () => {
+            content.hidden = false;
+            emergingPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          })
+        ]
+      : []),
     mkAdvJump('🗺 Mapa Territorial', () => {
       const gSec = document.getElementById('radar-map-opportunities-section') || document.querySelector('main .geo-grid');
       if (gSec) {
@@ -1133,7 +1140,13 @@
     ro.observe(advChartHost);
   }
 
-  bottomSplit.append(chartCard, emergingPanel);
+  if (SHOW_SMART_ALERTS) {
+    bottomSplit.append(chartCard, emergingPanel);
+  } else {
+    // Sem os alertas, o Panorama ocupa a largura toda
+    bottomSplit.classList.add('is-single');
+    bottomSplit.append(chartCard);
+  }
   content.append(advVisualChartPanel, mediaComparePanel, tableCard, bottomSplit);
 
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
@@ -5082,7 +5095,7 @@
 
     ttTitle.textContent = `Ranking Geral & Multi-Plataforma — ${topLabelTxt} · Período: ${effPeriodLabel}`;
     ttSub.textContent = `Fotografia real verificada na Data Início (${formatBrDate(effStartIso)}) vs. Data Final (${formatBrDate(effEndIso)}) + Variação no período · Clique no artista para abrir Ficha 360°`;
-    chartH3.textContent = `PANORAMA VISUAL GERAL — ${topLabelTxt} (${formatBrDate(effStartIso)} → ${formatBrDate(effEndIso)})`;
+    chartH3.textContent = 'Panorama visual';
 
     // 1. Renderiza o Ranking Visual (Barras) respeitando o Top selecionado (Top 5, Top 10, Top 20, Top 50)
     const barCandidates = rowsToRender.filter(({ meta }) => meta.relevantReach > 0).slice(0, limitN);
@@ -5093,11 +5106,11 @@
     } else {
       const maxBar = Math.max(1, ...barCandidates.map(x => x.meta.relevantReach));
       chartInfo.textContent = network.value
-        ? `${network.value} · Período ${effPeriodLabel} · Top ${barCandidates.length} talentos no recorte.`
-        : `Alcance Consolidado · Período ${effPeriodLabel} · Top ${barCandidates.length} talentos no recorte.`;
+        ? `Alcance no ${network.value} · clique na barra para abrir a Ficha 360°.`
+        : 'Alcance consolidado · clique na barra para abrir a Ficha 360°.';
 
       const highlightedId = selectedFilterArtistId || activeFichaTalentId;
-      for (const { artist: a, meta } of rowsToRender) {
+      for (const { artist: a, meta } of barCandidates) {
         const row = el('div', 'studio-barrow');
         row.dataset.artistId = a.id;
         if (a.id === highlightedId) {
@@ -5141,7 +5154,8 @@
         track.append(fill);
 
         const rightCol = el('div', 'studio-bar-right');
-        rightCol.append(el('b', 'studio-amount', formatCompact(meta.relevantReach)), createArtistActionButtons(a, true));
+        // Botões Salvar/360°/Mapa ficam só no Ranking acima (sem repetir); a barra abre a Ficha 360°
+        rightCol.append(el('b', 'studio-amount', formatCompact(meta.relevantReach)));
 
         row.append(label, track, rightCol);
         row.style.cursor = 'pointer';
@@ -5301,7 +5315,7 @@
       tableWrap.append(el('p', 'studio-empty', 'Nenhum talento encontrado para os filtros selecionados.'));
     }
 
-    renderEmergingTable(rowsToRender, limitN);
+    if (SHOW_SMART_ALERTS) renderEmergingTable(rowsToRender, limitN);
 
     status.textContent = `Recorte ativo: ${topLabelTxt} · Período consultado no banco: ${effPeriodLabel}${activeCategoryName ? ` · Categoria: ${activeCategoryName}` : ''}. Dados reais auditados por data de coleta.`;
   }

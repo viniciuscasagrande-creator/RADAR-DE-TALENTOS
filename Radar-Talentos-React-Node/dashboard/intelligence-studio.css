@@ -2621,3 +2621,8 @@ body.talent-home:not(.radar-filters-active) #executive-kpis {
   .talent-home .studio-primary-row,
   .talent-home .studio-disc-row { grid-template-columns: 1fr; }
 }
+
+/* Alertas Inteligentes ocultos: Panorama visual em largura total */
+.talent-home .studio-bottom-split.is-single {
+  grid-template-columns: 1fr;
+}

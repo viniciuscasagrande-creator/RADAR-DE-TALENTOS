@@ -881,9 +881,8 @@
   const closeFichaBtn = el('button', 'studio-button', '← Voltar aos resultados');
   closeFichaBtn.type = 'button';
   closeFichaBtn.addEventListener('click', () => closeFichaScreen());
-  const fichaCompareWrap = el('label', 'studio-ficha-compare');
-  fichaCompareWrap.append(el('span', null, 'Comparar com'), comparePicker);
-  fichaHeadRight.append(closeFichaBtn, fichaCompareWrap, scrollToMapBtn);
+  // "Comparar com 2º artista" removido da Ficha 360° (menos é mais); comparePicker fica só em memória, sem 2º artista
+  fichaHeadRight.append(closeFichaBtn, scrollToMapBtn);
   fichaHead.append(fichaHeadLeft, fichaHeadRight);
   const fichaBody = el('div', 'studio-ficha-body');
   const compareHost = el('div', 'studio-compare-host');

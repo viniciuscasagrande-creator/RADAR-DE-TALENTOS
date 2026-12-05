@@ -2551,10 +2551,6 @@ body.radar-ficha-screen .studio-ficha-360 {
   color: #a7f3d0;
 }
 
-/* Cards executivos do topo só aparecem depois que o usuário aplica um filtro */
-body.talent-home:not(.radar-filters-active) #executive-kpis {
-  display: none !important;
-}
 
 /* Filtros Avançados fixos e em destaque */
 .talent-home .studio-more-section.is-fixed {
@@ -2984,4 +2980,71 @@ body.radar-ficha-modal-open {
     height: 56px;
     font-size: 20px;
   }
+}
+
+/* Esboço 05/12: busca na linha dos filtros + cards do Radar só depois do Buscar
+   (evita que os números sejam lidos como resultado antes da pesquisa) */
+.talent-home .studio-primary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.talent-home .studio-primary-row > .studio-field-category { flex: 0 1 240px; }
+.talent-home .studio-primary-row > .studio-field-medias { flex: 0 0 auto; }
+.talent-home .studio-primary-row > .studio-field-period { flex: 0 1 180px; }
+.talent-home .studio-primary-row > .studio-field-daterange { flex: 0 0 auto; }
+.talent-home .studio-primary-row > .studio-field-search { flex: 1 1 300px; min-width: 260px; }
+.talent-home .studio-search-inline {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.talent-home .studio-search-inline #artist-quick-search {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #7c3aed;
+  background: #120f1b;
+  color: #f5f3ff;
+  font-size: 14px;
+}
+.talent-home .studio-search-inline #artist-quick-btn {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #a78bfa;
+  background: #7c3aed;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.talent-home .studio-search-inline #artist-quick-btn:hover {
+  background: #8b5cf6;
+}
+
+.talent-home .studio-result-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.talent-home .studio-result-cards:empty {
+  display: none;
+}
+body.talent-home:not(.radar-search-submitted) #executive-kpis,
+body.talent-home:not(.radar-search-submitted) .home3-categories-bar {
+  display: none !important;
+}
+body.talent-home.radar-search-submitted #executive-kpis {
+  display: grid !important;
+}
+body.talent-home.home3-enabled.radar-search-submitted .home3-categories-bar {
+  display: flex !important;
+}
+
+/* A gaveta "Categoria Selecionada" repete a lista de artistas abaixo; fica oculta na área de cards (esboço 05/12) */
+.talent-home .studio-result-cards #category-quick-drawer {
+  display: none !important;
 }

@@ -1020,7 +1020,7 @@
 
   const tableCard = el('article', 'studio-panel studio-table-panel');
   const tt = el('div', 'studio-panel-title');
-  const ttTitle = el('h3', null, 'Ranking Geral & Por Plataforma (5 Mídias + Variação no Período)');
+  const ttTitle = el('h3', null, 'Visão Completa dos Artistas');
   const ttSub = el('span', 'studio-source', 'Indicadores respeitando a métrica original de cada plataforma · Clique no artista para abrir Ficha 360°');
   tt.append(ttTitle, ttSub);
   const tableWrap = el('div', 'studio-table-scroll');
@@ -5093,7 +5093,7 @@
     chart.replaceChildren();
     tableWrap.replaceChildren();
 
-    ttTitle.textContent = `Ranking Geral & Multi-Plataforma — ${topLabelTxt} · Período: ${effPeriodLabel}`;
+    ttTitle.textContent = `Visão Completa dos Artistas — ${topLabelTxt} · Período: ${effPeriodLabel}`;
     ttSub.textContent = `Fotografia real verificada na Data Início (${formatBrDate(effStartIso)}) vs. Data Final (${formatBrDate(effEndIso)}) + Variação no período · Clique no artista para abrir Ficha 360°`;
     chartH3.textContent = 'Panorama visual';
 

@@ -59,6 +59,8 @@
   const headerTop = el('div', 'studio-top-row');
   // Alertas Inteligentes de Aceleração (Rankings): oculto por decisão de produto (04/12). Para reativar, troque para true.
   const SHOW_SMART_ALERTS = false;
+  // Panorama visual (Rankings): oculto (04/12) — a informação fica concentrada no card do Ranking. Para reativar, troque para true.
+  const SHOW_PANORAMA = false;
 
   const heading = el('div', 'studio-title-wrap');
   const eyebrowEl = el('span', 'studio-eyebrow', '');
@@ -1140,14 +1142,12 @@
     ro.observe(advChartHost);
   }
 
-  if (SHOW_SMART_ALERTS) {
-    bottomSplit.append(chartCard, emergingPanel);
-  } else {
-    // Sem os alertas, o Panorama ocupa a largura toda
-    bottomSplit.classList.add('is-single');
-    bottomSplit.append(chartCard);
-  }
-  content.append(advVisualChartPanel, mediaComparePanel, tableCard, bottomSplit);
+  // Cada card só entra se a sua chave estiver ligada; com apenas um, ele ocupa a largura toda
+  const bottomCards = [...(SHOW_PANORAMA ? [chartCard] : []), ...(SHOW_SMART_ALERTS ? [emergingPanel] : [])];
+  if (bottomCards.length === 1) bottomSplit.classList.add('is-single');
+  bottomSplit.append(...bottomCards);
+  content.append(advVisualChartPanel, mediaComparePanel, tableCard);
+  if (bottomCards.length) content.append(bottomSplit);
 
   const status = el('p', 'studio-status', 'Base Nacional Sincronizada.');
   status.setAttribute('role', 'status');

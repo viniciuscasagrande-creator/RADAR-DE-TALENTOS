@@ -868,9 +868,13 @@
   advCommandBar.append(advTopRow, advMetricsStrip);
 
   // Esboço 05/12: cards do Radar (indicadores + categorias) ficam abaixo dos filtros e só aparecem depois do Buscar
+  const searchPrompt = el('div', 'studio-search-prompt');
+  searchPrompt.id = 'studio-search-prompt';
+  searchPrompt.setAttribute('role', 'status');
+  searchPrompt.setAttribute('aria-live', 'polite');
   const resultCardsHost = el('div', 'studio-result-cards');
   resultCardsHost.id = 'studio-result-cards';
-  header.append(viewNavBar, headerTop, primaryRow, moreSection, resultCardsHost, activeFilterBanner, advCommandBar);
+  header.append(viewNavBar, headerTop, primaryRow, moreSection, searchPrompt, resultCardsHost, activeFilterBanner, advCommandBar);
 
   function mountResultCards() {
     const execKpisEl = document.getElementById('executive-kpis');
@@ -879,15 +883,51 @@
     if (catBar && catBar.parentElement !== resultCardsHost) resultCardsHost.append(catBar);
   }
 
+  // 05/12: no Descobrir nada de resultado aparece antes do Buscar. O Buscar faz o Radar consultar as APIs de novo
+  // e só depois mostra indicadores, categorias, resumo e lista.
   let searchSubmitted = false;
+  let searchInProgress = false;
+  function renderSearchPrompt() {
+    searchPrompt.replaceChildren();
+    if (searchInProgress) {
+      searchPrompt.classList.add('is-loading');
+      searchPrompt.append(
+        el('span', 'studio-search-spinner'),
+        el('strong', null, 'Buscando nas plataformas…'),
+        el('span', null, 'O Radar está consultando Instagram, Spotify, YouTube, TikTok e Deezer para o seu filtro.')
+      );
+    } else {
+      searchPrompt.classList.remove('is-loading');
+      searchPrompt.append(
+        el('strong', null, 'Escolha os filtros e clique em Buscar'),
+        el('span', null, 'O Radar só consulta e mostra os artistas depois da sua busca.')
+      );
+    }
+  }
+  renderSearchPrompt();
   function setSearchSubmitted(on) {
     searchSubmitted = Boolean(on);
     document.body.classList.toggle('radar-search-submitted', searchSubmitted);
     if (searchSubmitted) mountResultCards();
   }
-  quickSearchBtn?.addEventListener('click', () => setSearchSubmitted(true));
+  async function runRadarSearch() {
+    if (searchInProgress) return;
+    searchInProgress = true;
+    setSearchSubmitted(false);
+    renderSearchPrompt();
+    render();
+    try {
+      await load(false);
+    } finally {
+      searchInProgress = false;
+      renderSearchPrompt();
+      setSearchSubmitted(true);
+      render();
+    }
+  }
+  quickSearchBtn?.addEventListener('click', () => runRadarSearch());
   quickSearchInput?.addEventListener('keydown', ev => {
-    if (ev.key === 'Enter') setSearchSubmitted(true);
+    if (ev.key === 'Enter') runRadarSearch();
   });
 
   // =========================================================================
@@ -1593,8 +1633,14 @@
     }
     const mapArtistSel = document.getElementById('map-direct-artist');
     if (mapArtistSel) {
-      if (![...mapArtistSel.options].some(o => o.value === talentId) && found) {
-        mapArtistSel.add(new Option(`★ ${found.name}`, found.id));
+      // O campo de artista do Mapa hoje é um input oculto (não um select): antes isso quebrava o botão "Mapa"
+      if (mapArtistSel.tagName === 'SELECT') {
+        if (![...mapArtistSel.options].some(o => o.value === talentId) && found) {
+          mapArtistSel.add(new Option(`★ ${found.name}`, found.id));
+        }
+      } else {
+        const mapArtistInput = document.getElementById('map-direct-artist-input');
+        if (mapArtistInput && found) mapArtistInput.value = found.name;
       }
       mapArtistSel.value = talentId;
       mapArtistSel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -5078,12 +5124,19 @@
       if (geoSection) geoSection.hidden = false;
     } else {
       // 'discover' — ajuste reunião 04/12: somente filtros (em cima) e lista de artistas (embaixo). "Mais nada nessa tela."
-      discoveryListPanel.hidden = false;
+      // 05/12: a lista só aparece depois do Buscar
+      discoveryListPanel.hidden = !searchSubmitted;
       monitoredPanel.hidden = true;
       content.hidden = true;
       if (geoSection) geoSection.hidden = true;
     }
     advCommandBar.hidden = !isAdvancedMode || activeDiscoveryView === 'discover';
+    const isDiscoverBeforeSearch = activeDiscoveryView === 'discover' && !searchSubmitted;
+    searchPrompt.style.display = isDiscoverBeforeSearch ? '' : 'none';
+    activeFilterBanner.style.display = isDiscoverBeforeSearch ? 'none' : '';
+    // Aviso de status do mapa acompanha a visibilidade do Mapa
+    const mapStatusMsg = document.getElementById('message');
+    if (mapStatusMsg) mapStatusMsg.style.display = geoSection && geoSection.hidden ? 'none' : '';
 
     // Barra de Status com Chips Removíveis (clique no × para tirar) e Contador de Talentos
     const removableTags = [];
@@ -5746,7 +5799,10 @@
     loadFicha360();
   });
   clearFiltersBtn.addEventListener('click', resetAllStudioFilters);
-  clearFiltersBtn.addEventListener('click', () => setSearchSubmitted(false));
+  clearFiltersBtn.addEventListener('click', () => {
+    setSearchSubmitted(false);
+    render();
+  });
   refresh.addEventListener('click', async () => {
     refresh.disabled = true;
     refresh.textContent = '⚙ Coletando APIs...';
